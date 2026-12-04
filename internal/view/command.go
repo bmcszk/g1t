@@ -27,6 +27,8 @@ const (
 
 	commitShortCmd = "commits"
 
+	statusShortCmd = "status"
+
 	aliasCmd resource.GVR = "aliases"
 )
 
@@ -68,6 +70,7 @@ func (c *Command) Init(path string) error {
 	}
 	customViewers = loadCustomViewers()
 	c.alias.Define(string(commitCmd), commitShortCmd)
+	c.alias.Define(string(statusCmd), statusShortCmd)
 
 	return c.alias.LoadFile(path)
 }

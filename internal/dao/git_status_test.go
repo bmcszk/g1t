@@ -85,3 +85,15 @@ func statusRows(t *testing.T, rows []any) []dao.StatusRow {
 
 	return status
 }
+
+func TestDirtyCount_CountsTheLoadedFixtureOnce(t *testing.T) {
+	// given
+	rows := statusRows(t, listRows(t, "git/status", worktree()))
+	require.Len(t, rows, 5)
+
+	// when
+	dirty := dao.DirtyCount(rows)
+
+	// then
+	assert.Equal(t, 4, dirty)
+}

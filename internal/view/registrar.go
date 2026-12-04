@@ -17,6 +17,9 @@ func gitViewers(vv MetaViewers) {
 	vv[commitCmd] = MetaViewer{
 		viewerFn: NewCommits,
 	}
+	vv[statusCmd] = MetaViewer{
+		viewerFn: NewStatus,
+	}
 }
 
 func miscViewers(vv MetaViewers) {
