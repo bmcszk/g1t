@@ -1,0 +1,329 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+package gitops
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/bmcszk/g1t/internal/git"
+)
+
+const (
+	journalLimit = 32
+	endOfOptions = "--"
+	branchCmd    = "branch"
+	pushCmd      = "push"
+	messageFlag  = "-m"
+)
+
+// OpKind names one write operation the undo layer can rewind.
+type OpKind string
+
+const (
+	OpStage              OpKind = "stage"
+	OpUnstage            OpKind = "unstage"
+	OpDiscardUnstaged    OpKind = "discard-unstaged"
+	OpDiscardUntracked   OpKind = "discard-untracked"
+	OpCommit             OpKind = "commit"
+	OpAmend              OpKind = "amend"
+	OpBranchCreate       OpKind = "branch-create"
+	OpBranchDelete       OpKind = "branch-delete"
+	OpBranchRename       OpKind = "branch-rename"
+	OpCheckout           OpKind = "checkout"
+	OpStashPush          OpKind = "stash-push"
+	OpStashPop           OpKind = "stash-pop"
+	OpStashApply         OpKind = "stash-apply"
+	OpStashDrop          OpKind = "stash-drop"
+	OpPush               OpKind = "push"
+	OpPushForce          OpKind = "push-force"
+	OpPull               OpKind = "pull"
+	OpFetch              OpKind = "fetch"
+	OpRemoteBranchDelete OpKind = "remote-branch-delete"
+)
+
+var (
+	ErrReadOnly        = errors.New("repository is in read-only mode")
+	ErrDeclined        = errors.New("declined")
+	ErrOpInProgress    = errors.New("a merge, rebase, or cherry-pick is in progress")
+	ErrDeleteHead      = errors.New("refusing to delete the checked-out branch")
+	ErrAlreadyOnBranch = errors.New("already on that branch")
+	ErrNoPaths         = errors.New("no paths given")
+	ErrGitTooOld       = errors.New("git release is too old")
+	ErrEmptyMessage    = errors.New("empty commit message")
+	ErrNoEditor        = errors.New("no editor configured")
+	ErrHeadMoved       = errors.New("HEAD moved since the operation")
+	ErrNoRemote        = errors.New("no remote named")
+	ErrNoBranch        = errors.New("no branch named")
+	ErrStashMoved      = errors.New("the stash entry is no longer the newest one")
+)
+
+// Confirmer asks the user to approve one operation; a false answer leaves the repository untouched.
+type Confirmer func(title, body string) bool
+
+// Acker asks the user to repeat phrase verbatim before a sharp-edged operation runs.
+type Acker func(title, body, phrase string) bool
+
+// Editor opens path and returns once the user closed it.
+type Editor func(path string) error
+
+// Deps are the seams the views inject; a nil Confirmer or Acker declines every question.
+type Deps struct {
+	Confirm Confirmer
+	Ack     Acker
+	Editor  Editor
+}
+
+// Snapshot is the commit and tree one op started or ended at.
+type Snapshot struct {
+	Head string
+	Tree string
+}
+
+// Inverse re-runs an operation backwards; it refuses once the repository moved on.
+type Inverse func(ctx context.Context) error
+
+// OpRecord is one finished write operation, as the undo layer sees it.
+type OpRecord struct {
+	Kind     OpKind
+	Before   Snapshot
+	After    Snapshot
+	Undoable bool
+	Inverse  Inverse
+}
+
+// Ops runs the write operations of one worktree.
+type Ops struct {
+	repo     git.Repo
+	deps     Deps
+	versions *git.VersionCache
+
+	mx       sync.Mutex
+	readOnly bool
+	journal  []OpRecord
+}
+
+// New returns the write layer of one worktree.
+func New(repo git.Repo, deps Deps) *Ops {
+	return &Ops{repo: repo, deps: deps, versions: new(git.VersionCache)}
+}
+
+// SetReadOnly opens or closes the write gate, mirroring the app's config flag.
+func (o *Ops) SetReadOnly(readOnly bool) {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+
+	o.readOnly = readOnly
+}
+
+// Journal returns the recorded operations, newest first.
+func (o *Ops) Journal() []OpRecord {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+
+	records := make([]OpRecord, len(o.journal))
+	for i, record := range o.journal {
+		records[len(o.journal)-1-i] = record
+	}
+
+	return records
+}
+
+// opPlan is one git invocation a write op is about to run.
+type opPlan struct {
+	kind    OpKind
+	args    []string
+	undo    bool
+	inverse func(record *OpRecord) Inverse
+}
+
+func (o *Ops) apply(ctx context.Context, plan opPlan) (OpRecord, error) {
+	before, err := o.snapshot(ctx)
+	if err != nil {
+		return OpRecord{}, err
+	}
+	runErr := o.repo.Command(plan.args...).Run(ctx)
+	if runErr != nil {
+		return OpRecord{}, runErr
+	}
+	after, err := o.snapshot(ctx)
+	if err != nil {
+		return OpRecord{}, err
+	}
+	record := OpRecord{Kind: plan.kind, Before: before, After: after, Undoable: plan.undo, Inverse: inverseOf(plan, before, after)}
+
+	return o.record(&record), nil
+}
+
+func inverseOf(plan opPlan, before, after Snapshot) Inverse {
+	if !plan.undo || plan.inverse == nil {
+		return nil
+	}
+	record := OpRecord{Kind: plan.kind, Before: before, After: after, Undoable: true}
+
+	return plan.inverse(&record)
+}
+
+func (o *Ops) record(record *OpRecord) OpRecord {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+
+	o.journal = append(o.journal, *record)
+	if len(o.journal) > journalLimit {
+		o.journal = o.journal[len(o.journal)-journalLimit:]
+	}
+
+	return *record
+}
+
+// snapshot reads the commit and tree the worktree stands at; an unborn branch yields empty fields.
+func (o *Ops) snapshot(ctx context.Context) (Snapshot, error) {
+	head, err := o.revParse(ctx, "HEAD")
+	if err != nil {
+		return Snapshot{}, err
+	}
+	if head == "" {
+		return Snapshot{}, nil
+	}
+	tree, err := o.revParse(ctx, "HEAD^{tree}")
+	if err != nil {
+		return Snapshot{}, err
+	}
+
+	return Snapshot{Head: head, Tree: tree}, nil
+}
+
+// revParse returns the object name, or "" for a ref that does not exist yet.
+func (o *Ops) revParse(ctx context.Context, rev string) (string, error) {
+	out, err := o.repo.Command("rev-parse", "-q", "--verify", rev).Output(ctx)
+	if err != nil {
+		if isExit(err, 1) {
+			return "", nil
+		}
+
+		return "", err
+	}
+
+	return strings.TrimSpace(string(out)), nil
+}
+
+// guarded refuses the inverse once HEAD or the tree moved past the recorded op.
+func (o *Ops) guarded(record *OpRecord, run func(context.Context) error) Inverse {
+	return func(ctx context.Context) error {
+		now, err := o.snapshot(ctx)
+		if err != nil {
+			return err
+		}
+		if now != record.After {
+			return fmt.Errorf("%s: %w", record.Kind, ErrHeadMoved)
+		}
+
+		return run(ctx)
+	}
+}
+
+// rewrite is the inverse of a commit: a soft reset back to the recorded HEAD, staged content kept.
+func (o *Ops) rewrite(record *OpRecord) Inverse {
+	return o.guarded(record, func(ctx context.Context) error {
+		if record.Before.Head == "" {
+			return o.repo.Command("update-ref", "-d", "HEAD").Run(ctx)
+		}
+
+		return o.repo.Command("reset", "--soft", record.Before.Head).Run(ctx)
+	})
+}
+
+// preparePaths validates the path list and gates a path-based op.
+func (o *Ops) preparePaths(ctx context.Context, kind OpKind, requireClean bool, paths []string) ([]string, error) {
+	named, err := pathArgs(paths)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", kind, err)
+	}
+	if err := o.admit(ctx, kind, requireClean); err != nil {
+		return nil, err
+	}
+
+	return named, nil
+}
+
+// admit gates one mutating call: read-only, then argument validity, then repo state.
+func (o *Ops) admit(ctx context.Context, kind OpKind, requireClean bool) error {
+	if err := o.writable(kind); err != nil {
+		return err
+	}
+	if !requireClean {
+		return nil
+	}
+
+	return o.cleanState(ctx, kind)
+}
+
+func (o *Ops) writable(kind OpKind) error {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+	if o.readOnly {
+		return fmt.Errorf("%s: %w", kind, ErrReadOnly)
+	}
+
+	return nil
+}
+
+// cleanState refuses the op while porcelain reports unmerged paths, which is how a merge, rebase, or cherry-pick in
+// progress shows up without reading the git directory.
+func (o *Ops) cleanState(ctx context.Context, kind OpKind) error {
+	out, err := o.repo.Command("status").PorcelainV2().Output(ctx)
+	if err != nil {
+		return err
+	}
+	status, err := git.ParseStatus(string(out))
+	if err != nil {
+		return err
+	}
+	for i := range status.Changes {
+		if status.Changes[i].Kind == git.ChangeUnmerged {
+			return fmt.Errorf("%s: %w", kind, ErrOpInProgress)
+		}
+	}
+
+	return nil
+}
+
+func (o *Ops) ask(title, body string) bool {
+	if o.deps.Confirm == nil {
+		return false
+	}
+
+	return o.deps.Confirm(title, body)
+}
+
+func (o *Ops) acknowledge(title, body, phrase string) bool {
+	if o.deps.Ack == nil {
+		return false
+	}
+
+	return o.deps.Ack(title, body, phrase)
+}
+
+// isExit reports whether git exited with code.
+func isExit(err error, code int) bool {
+	var exitErr *git.ExitError
+
+	return errors.As(err, &exitErr) && exitErr.Code == code
+}
+
+func pathArgs(paths []string) ([]string, error) {
+	if len(paths) == 0 {
+		return nil, ErrNoPaths
+	}
+	for _, path := range paths {
+		if strings.TrimSpace(path) == "" {
+			return nil, fmt.Errorf("%w: blank path", ErrNoPaths)
+		}
+	}
+
+	return paths, nil
+}
