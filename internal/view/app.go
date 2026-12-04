@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"sort"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -21,7 +22,9 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/ui/dialog"
@@ -45,6 +48,10 @@ type App struct {
 	showHeader    bool
 	showLogo      bool
 	showCrumbs    bool
+	repoPath      string
+	repoMx        sync.Mutex
+	catalog       *git.Catalog
+	catalogMx     sync.Mutex
 }
 
 // NewApp returns a K9s app instance.
@@ -167,13 +174,130 @@ func (a *App) suggestCommand() model.SuggestionFunc {
 				entries = append(entries, suggest)
 			}
 		}
-		entries = append(entries, cmd.SuggestSubCommand(s, nil, nil)...)
+		entries = append(entries, a.suggestInstance(s)...)
 		if len(entries) == 0 {
 			return nil
 		}
 		entries.Sort()
 		return
 	}
+}
+
+// suggestInstance completes the argument slot of a git command from the repository's own names: the revisions a view
+// opens at, and the `<rev>:<path>` instances the file views take. k8s completed namespaces and contexts here; a git
+// address has neither. The catalog is read once per repository, so a keystroke never shells out.
+func (a *App) suggestInstance(line string) []string {
+	p := cmd.NewInterpreter(line)
+	if p.IsDirCmd() {
+		return suggestRepo(a.RepoPath(), line)
+	}
+	target, ok := a.command.alias.Resolve(p.Cmd())
+	if !ok || !resource.GVR(target).IsGit() {
+		return nil
+	}
+	catalog, err := a.instanceCatalog()
+	if err != nil {
+		return nil
+	}
+	arg := p.Args()
+	if i := strings.IndexRune(arg, ' '); i >= 0 {
+		arg = strings.TrimSpace(arg[i:])
+	}
+
+	suggests := make([]string, 0, len(catalog.Instances(target)))
+	for _, instance := range catalog.Instances(target) {
+		if suggest, ok := cmd.ShouldAddSuggest(arg, instance); ok && suggest != "" {
+			suggests = append(suggests, suggest)
+		}
+	}
+
+	return suggests
+}
+
+// suggestRepo completes the repo switcher; v1 serves the session's repository only, so that is the one candidate.
+func suggestRepo(root, line string) []string {
+	p := cmd.NewInterpreter(line)
+	arg, ok := p.DirArg()
+	if !ok || root == "" {
+		return nil
+	}
+	if suggest, ok := cmd.ShouldAddSuggest(arg, root); ok {
+		return []string{suggest}
+	}
+
+	return nil
+}
+
+// instanceCatalog answers the repository's addressable names, loading them on first use.
+func (a *App) instanceCatalog() (git.Catalog, error) {
+	a.catalogMx.Lock()
+	defer a.catalogMx.Unlock()
+
+	if a.catalog != nil {
+		return *a.catalog, nil
+	}
+	repo, err := a.worktree()
+	if err != nil {
+		return git.Catalog{}, err
+	}
+	catalog, err := git.LoadCatalog(context.Background(), repo)
+	if err != nil {
+		return git.Catalog{}, err
+	}
+	a.catalog = &catalog
+
+	return catalog, nil
+}
+
+// worktree resolves the repository the session reads from: the picked directory, else the working directory.
+func (a *App) worktree() (git.Repo, error) {
+	a.repoMx.Lock()
+	defer a.repoMx.Unlock()
+
+	return a.worktreeLocked()
+}
+
+func (a *App) worktreeLocked() (git.Repo, error) {
+	if a.repoPath != "" {
+		return git.OpenWorktree(context.Background(), a.repoPath)
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return git.Repo{}, err
+	}
+
+	return git.OpenWorktree(context.Background(), wd)
+}
+
+// RepoPath answers the repository root every git view reads from; it is the worktree path the seams take, and the
+// resolver below is where the session's repo choice lands.
+func (a *App) RepoPath() string {
+	a.repoMx.Lock()
+	defer a.repoMx.Unlock()
+
+	repo, err := a.worktreeLocked()
+	if err != nil {
+		return ""
+	}
+	a.repoPath = repo.Path
+
+	return repo.Path
+}
+
+// switchRepo points the session at another worktree and forgets the names cached for the old one.
+func (a *App) switchRepo(path string) error {
+	repo, err := git.OpenWorktree(context.Background(), path)
+	if err != nil {
+		return err
+	}
+	a.repoMx.Lock()
+	a.repoPath = repo.Path
+	a.repoMx.Unlock()
+	a.catalogMx.Lock()
+	a.catalog = nil
+	a.catalogMx.Unlock()
+
+	return nil
 }
 
 func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
@@ -493,6 +617,8 @@ func (a *App) cowCmd(msg string) {
 	dialog.ShowError(&d, a.Content.Pages, msg)
 }
 
+// dirCmd is the repository switcher: a directory inside a worktree points the session at that repo and opens its
+// history, anything else still browses the directory.
 func (a *App) dirCmd(path string, pushCmd bool) error {
 	slog.Debug("Exec Dir command", slogs.Path, path)
 	_, err := os.Stat(path)
@@ -508,8 +634,25 @@ func (a *App) dirCmd(path string, pushCmd bool) error {
 	if pushCmd {
 		a.cmdHistory.Push("dir " + path)
 	}
+	if _, err := a.worktreeOfDir(path); err == nil {
+		if err := a.switchRepo(path); err != nil {
+			return err
+		}
+		a.Flash().Infof("Reading repository %q", a.RepoPath())
+
+		return a.gotoHome()
+	}
 
 	return a.inject(NewDir(path), true)
+}
+
+func (*App) worktreeOfDir(path string) (git.Repo, error) {
+	return git.OpenWorktree(context.Background(), path)
+}
+
+// gotoHome opens the session home view in the repository the session now reads.
+func (a *App) gotoHome() error {
+	return a.command.defaultCmd(true)
 }
 
 func (a *App) quitCmd(evt *tcell.EventKey) *tcell.EventKey {

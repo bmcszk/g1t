@@ -52,10 +52,10 @@ func (r *Remotes) Init(ctx context.Context) error {
 	if err := r.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	r.loadPath = r.App().Config.ActiveNamespace()
+	r.loadPath = r.App().RepoPath()
 	r.path = r.loadPath
 	r.app = r.App()
-	r.worktree = func() (string, error) { return worktreeOf(&r.path, r.loadPath) }
+	r.worktree = func() (string, error) { return worktreeOf(r.App(), &r.path, r.loadPath) }
 	r.reload = r.load
 	r.deps = r.dialogs()
 	r.GetTable().SetModel(r.model)

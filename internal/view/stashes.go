@@ -46,10 +46,10 @@ func (s *Stashes) Init(ctx context.Context) error {
 	if err := s.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	s.loadPath = s.App().Config.ActiveNamespace()
+	s.loadPath = s.App().RepoPath()
 	s.path = s.loadPath
 	s.app = s.App()
-	s.worktree = func() (string, error) { return worktreeOf(&s.path, s.loadPath) }
+	s.worktree = func() (string, error) { return worktreeOf(s.App(), &s.path, s.loadPath) }
 	s.reload = s.load
 	s.deps = s.dialogs()
 	s.GetTable().SetModel(s.model)

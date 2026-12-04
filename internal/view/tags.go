@@ -55,10 +55,10 @@ func (t *Tags) Init(ctx context.Context) error {
 	if err := t.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	t.loadPath = t.App().Config.ActiveNamespace()
+	t.loadPath = t.App().RepoPath()
 	t.path = t.loadPath
 	t.app = t.App()
-	t.worktree = func() (string, error) { return worktreeOf(&t.path, t.loadPath) }
+	t.worktree = func() (string, error) { return worktreeOf(t.App(), &t.path, t.loadPath) }
 	t.reload = t.load
 	t.deps = t.dialogs()
 	t.GetTable().SetModel(t.model)

@@ -19,7 +19,6 @@ import (
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
-	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/resource"
@@ -106,22 +105,19 @@ func onEventLoop(app *App, f func()) {
 }
 
 // worktreeOf resolves the repository root once per view, so a session started in a subdirectory still reads the whole
-// repo. A path that already left the configured namespace is the cached answer.
-func worktreeOf(path *string, loadPath string) (string, error) {
+// repo. The session's repo answer is the one the view keeps: `:dir` moves it, and every view opened afterwards reads
+// where the session points.
+func worktreeOf(app *App, path *string, loadPath string) (string, error) {
 	if *path != loadPath {
 		return *path, nil
 	}
-	wd, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("worktree: %w", err)
+	root := app.RepoPath()
+	if root == "" {
+		return "", fmt.Errorf("worktree: no repository in %q", loadPath)
 	}
-	repo, err := git.OpenWorktree(context.Background(), wd)
-	if err != nil {
-		return "", fmt.Errorf("worktree: %w", err)
-	}
-	*path = repo.Path
+	*path = root
 
-	return repo.Path, nil
+	return root, nil
 }
 
 // AsKey maps a string representation of a key to a tcell key.

@@ -52,7 +52,7 @@ func (c *Commits) Init(ctx context.Context) error {
 	if err := c.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	c.loadPath = c.App().Config.ActiveNamespace()
+	c.loadPath = c.App().RepoPath()
 	c.path = c.loadPath
 	c.GetTable().SetModel(c.model)
 	c.GetTable().SetSortCol(colOrdinal, true)
@@ -142,7 +142,7 @@ func (c *Commits) draw() {
 }
 
 func (c *Commits) readPage() ([]dao.CommitRow, error) {
-	path, err := worktreeOf(&c.path, c.loadPath)
+	path, err := worktreeOf(c.App(), &c.path, c.loadPath)
 	if err != nil {
 		return nil, err
 	}

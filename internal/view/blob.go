@@ -50,7 +50,7 @@ func (b *Blob) Init(ctx context.Context) error {
 	if err := b.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	b.loadPath = b.App().Config.ActiveNamespace()
+	b.loadPath = b.App().RepoPath()
 	b.path = b.loadPath
 	b.rev = treeRev(b.rev)
 	b.GetTable().SetModel(b.model)
@@ -110,7 +110,7 @@ func (b *Blob) load() {
 }
 
 func (b *Blob) readRows() ([]dao.BlobRow, error) {
-	path, err := worktreeOf(&b.path, b.loadPath)
+	path, err := worktreeOf(b.App(), &b.path, b.loadPath)
 	if err != nil {
 		return nil, err
 	}

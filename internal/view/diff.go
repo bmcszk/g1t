@@ -86,7 +86,7 @@ func (d *Diff) Init(ctx context.Context) error {
 	if err := d.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	d.loadPath = d.App().Config.ActiveNamespace()
+	d.loadPath = d.App().RepoPath()
 	d.path = d.loadPath
 	d.GetTable().SetModel(d.model)
 	d.GetTable().SetSortCol(colOrdinal, true)
@@ -423,7 +423,7 @@ func worktreeLines(ctx context.Context, repo git.Repo, req diffRequest) ([]gitpi
 }
 
 func (d *Diff) repo() (git.Repo, error) {
-	path, err := worktreeOf(&d.path, d.loadPath)
+	path, err := worktreeOf(d.App(), &d.path, d.loadPath)
 	if err != nil {
 		return git.Repo{}, err
 	}

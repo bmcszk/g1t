@@ -56,7 +56,7 @@ func (t *Tree) Init(ctx context.Context) error {
 	if err := t.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	t.loadPath = t.App().Config.ActiveNamespace()
+	t.loadPath = t.App().RepoPath()
 	t.path = t.loadPath
 	t.rev = treeRev(t.rev)
 	t.GetTable().SetModel(t.model)
@@ -118,7 +118,7 @@ func (t *Tree) load() {
 }
 
 func (t *Tree) readRows() ([]dao.TreeRow, error) {
-	path, err := worktreeOf(&t.path, t.loadPath)
+	path, err := worktreeOf(t.App(), &t.path, t.loadPath)
 	if err != nil {
 		return nil, err
 	}

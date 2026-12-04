@@ -56,10 +56,10 @@ func (b *Blame) Init(ctx context.Context) error {
 	if err := b.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	b.loadPath = b.App().Config.ActiveNamespace()
+	b.loadPath = b.App().RepoPath()
 	b.path = b.loadPath
 	b.app = b.App()
-	b.worktree = func() (string, error) { return worktreeOf(&b.path, b.loadPath) }
+	b.worktree = func() (string, error) { return worktreeOf(b.App(), &b.path, b.loadPath) }
 	b.reload = b.load
 	b.deps = b.dialogs()
 	b.GetTable().SetModel(b.model)
