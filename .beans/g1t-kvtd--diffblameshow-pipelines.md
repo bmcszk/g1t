@@ -5,7 +5,7 @@ status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T17:13:40Z
+updated_at: 2026-12-04T18:24:04Z
 parent: g1t-jqse
 blocked_by:
     - g1t-z7jn
