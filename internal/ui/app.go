@@ -8,8 +8,8 @@ import (
 	"os"
 	"sync"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
@@ -103,7 +103,7 @@ func (*App) BufferChanged(_, _ string) {}
 
 // BufferActive indicates the buff activity changed.
 func (a *App) BufferActive(state bool, _ model.BufferKind) {
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
+	flex, ok := a.Main.GetPage("main").(*Flex)
 	if !ok {
 		return
 	}
@@ -122,7 +122,7 @@ func (*App) SuggestionChanged([]string) {}
 // StylesChanged notifies the skin changed.
 func (a *App) StylesChanged(s *config.Styles) {
 	a.Main.SetBackgroundColor(s.BgColor())
-	if f, ok := a.Main.GetPrimitive("main").(*tview.Flex); ok {
+	if f, ok := a.Main.GetPage("main").(*Flex); ok {
 		f.SetBackgroundColor(s.BgColor())
 		if !a.Config.K9s.IsHeadless() {
 			if h, ok := f.ItemAt(0).(*tview.Flex); ok {
@@ -138,11 +138,11 @@ func (a *App) StylesChanged(s *config.Styles) {
 
 func (a *App) bindKeys() {
 	a.actions = NewKeyActionsFromMap(KeyMap{
-		KeyColon:       NewKeyAction("Cmd", a.activateCmd, false),
-		tcell.KeyCtrlR: NewKeyAction("Redraw", a.redrawCmd, false),
-		tcell.KeyCtrlP: NewKeyAction("Persist", a.saveCmd, false),
-		tcell.KeyCtrlU: NewSharedKeyAction("Clear Filter", a.clearCmd, false),
-		tcell.KeyCtrlQ: NewSharedKeyAction("Clear Filter", a.clearCmd, false),
+		KeyColon: NewKeyAction("Cmd", a.activateCmd, false),
+		KeyCtrlR: NewKeyAction("Redraw", a.redrawCmd, false),
+		KeyCtrlP: NewKeyAction("Persist", a.saveCmd, false),
+		KeyCtrlU: NewSharedKeyAction("Clear Filter", a.clearCmd, false),
+		KeyCtrlQ: NewSharedKeyAction("Clear Filter", a.clearCmd, false),
 	})
 }
 
@@ -281,6 +281,9 @@ func (a *App) Flash() *model.Flash {
 // AsKey converts rune to keyboard key.
 func AsKey(evt *tcell.EventKey) tcell.Key {
 	if evt.Key() != tcell.KeyRune {
+		if key, ok := controlKey(evt); ok {
+			return key
+		}
 		return evt.Key()
 	}
 	key := tcell.Key(evt.Rune())
@@ -288,4 +291,13 @@ func AsKey(evt *tcell.EventKey) tcell.Key {
 		key = tcell.Key(int16(evt.Rune()) * int16(evt.Modifiers()))
 	}
 	return key
+}
+
+// controlKey folds upstream tcell's KeyCtrlA+64 range onto the ASCII control
+// codes the pre-convergence fork reported.
+func controlKey(evt *tcell.EventKey) (tcell.Key, bool) {
+	if evt.Key() < tcell.KeyCtrlSpace || evt.Key() > tcell.KeyCtrlUnderscore {
+		return 0, false
+	}
+	return evt.Key() - tcell.KeyCtrlSpace, true
 }

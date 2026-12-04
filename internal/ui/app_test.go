@@ -6,6 +6,7 @@ package ui_test
 import (
 	"testing"
 
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/bmcszk/g1t/internal/config"
@@ -76,4 +77,27 @@ func TestAppViews(t *testing.T) {
 	assert.NotNil(t, a.Logo())
 	assert.NotNil(t, a.Prompt())
 	assert.NotNil(t, a.Menu())
+}
+
+func TestAsKeyFoldsControlKeyOntoItsOwnKey(t *testing.T) {
+	// given
+	ctrlS := tcell.NewEventKey(tcell.KeyRune, 's', tcell.ModCtrl)
+
+	// when
+	key := ui.AsKey(ctrlS)
+
+	// then
+	assert.Equal(t, ui.KeyCtrlS, key)
+	assert.NotEqual(t, ui.KeyShiftS, key)
+}
+
+func TestAsKeyKeepsShiftedLetterOnShiftKey(t *testing.T) {
+	// given
+	shiftS := tcell.NewEventKey(tcell.KeyRune, 'S', tcell.ModNone)
+
+	// when
+	key := ui.AsKey(shiftS)
+
+	// then
+	assert.Equal(t, ui.KeyShiftS, key)
 }

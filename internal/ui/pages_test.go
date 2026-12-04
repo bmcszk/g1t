@@ -18,8 +18,9 @@ func TestPagesPush(t *testing.T) {
 	p.Push(c1)
 	p.Push(c2)
 
+	_, front := p.GetFrontPage()
 	assert.Equal(t, 2, p.GetPageCount())
-	assert.Equal(t, c2, p.CurrentPage().Item)
+	assert.Equal(t, c2, front)
 }
 
 func TestPagesPop(t *testing.T) {
@@ -30,6 +31,7 @@ func TestPagesPop(t *testing.T) {
 	p.Push(c2)
 	p.Pop()
 
+	_, front := p.GetFrontPage()
 	assert.Equal(t, 1, p.GetPageCount())
-	assert.Equal(t, c1, p.CurrentPage().Item)
+	assert.Equal(t, c1, front)
 }

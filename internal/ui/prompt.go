@@ -8,8 +8,8 @@ import (
 	"sync"
 	"unicode"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
@@ -17,7 +17,6 @@ import (
 
 const (
 	defaultPrompt = "%c%c [::b]%s"
-	defaultSpacer = 4
 )
 
 var (
@@ -86,7 +85,6 @@ type Prompt struct {
 	prefix  rune
 	styles  *config.Styles
 	model   PromptModel
-	spacer  int
 	mx      sync.RWMutex
 }
 
@@ -97,10 +95,6 @@ func NewPrompt(app *App, noIcons bool, styles *config.Styles) *Prompt {
 		styles:   styles,
 		noIcons:  noIcons,
 		TextView: tview.NewTextView(),
-		spacer:   defaultSpacer,
-	}
-	if noIcons {
-		p.spacer--
 	}
 	p.SetWordWrap(true)
 	p.SetWrap(true)
@@ -210,7 +204,6 @@ func (p *Prompt) InCmdMode() bool {
 
 func (p *Prompt) activate() {
 	p.Clear()
-	p.SetCursorIndex(len(p.model.GetText()))
 	p.write(p.model.GetText(), p.model.GetSuggestion())
 	p.model.Notify(false)
 }
@@ -238,7 +231,6 @@ func (p *Prompt) write(text, suggest string) {
 	p.mx.Lock()
 	defer p.mx.Unlock()
 
-	p.SetCursorIndex(p.spacer + len(text))
 	if suggest != "" {
 		text += fmt.Sprintf("[%s::-]%s", p.styles.Prompt().SuggestColor, suggest)
 	}
@@ -267,7 +259,6 @@ func (p *Prompt) SuggestionChanged(text, suggestion string) {
 // BufferActive indicates the buff activity changed.
 func (p *Prompt) BufferActive(activate bool, kind model.BufferKind) {
 	if activate {
-		p.ShowCursor(true)
 		p.SetBorder(true)
 		p.SetTextColor(p.styles.FgColor())
 		p.SetBorderColor(p.colorFor(kind))
@@ -276,7 +267,6 @@ func (p *Prompt) BufferActive(activate bool, kind model.BufferKind) {
 		return
 	}
 
-	p.ShowCursor(false)
 	p.SetBorder(false)
 	p.SetBackgroundColor(p.styles.BgColor())
 	p.Clear()
