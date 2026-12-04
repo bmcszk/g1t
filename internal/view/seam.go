@@ -1,0 +1,198 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+package view
+
+import (
+	"context"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/git"
+	"github.com/bmcszk/g1t/internal/gitops"
+	"github.com/bmcszk/g1t/internal/ui/dialog"
+)
+
+// pickFunc answers the selection dialog; tests replace it to choose without a terminal.
+type pickFunc func(title string, options []string) (int, bool)
+
+// promptFunc answers the one-line prompt; tests replace it to type without a terminal.
+type promptFunc func(title, label string) (string, bool)
+
+// writeSeam runs a view's write operations off the event loop and answers the questions the ops layer asks.
+type writeSeam struct {
+	app      *App
+	worktree func() (string, error)
+	reload   func()
+
+	ops    *gitops.Ops
+	deps   gitops.Deps
+	pick   pickFunc
+	prompt promptFunc
+}
+
+func (w *writeSeam) dialogs() gitops.Deps {
+	return gitops.Deps{
+		Confirm: w.confirm,
+		Ack:     w.acknowledge,
+		Editor:  w.edit,
+	}
+}
+
+// write runs one write op off the event loop: the confirm, ack, and editor dialogs an op asks for are answered on the
+// loop, so blocking there would freeze the view. Before the app runs, as in a test, the op runs inline.
+func (w *writeSeam) write(work func(context.Context, *gitops.Ops) error) {
+	if !w.app.IsRunning() {
+		w.runWrite(work)
+		return
+	}
+	go w.runWrite(work)
+}
+
+func (w *writeSeam) runWrite(work func(context.Context, *gitops.Ops) error) {
+	err := w.apply(work)
+	w.onLoop(w.reload)
+	if err != nil {
+		w.app.Flash().Err(err)
+	}
+}
+
+func (w *writeSeam) apply(work func(context.Context, *gitops.Ops) error) error {
+	ops, err := w.writeOps()
+	if err != nil {
+		return err
+	}
+
+	return work(context.Background(), ops)
+}
+
+// onLoop runs f on the event loop while the app runs, and inline before it, which is how the tests drive the views.
+func (w *writeSeam) onLoop(f func()) {
+	if !w.app.IsRunning() {
+		f()
+		return
+	}
+	w.app.QueueUpdateDraw(f)
+}
+
+func (w *writeSeam) writeOps() (*gitops.Ops, error) {
+	if w.ops != nil {
+		return w.ops, nil
+	}
+	path, err := w.worktree()
+	if err != nil {
+		return nil, err
+	}
+	w.ops = gitops.New(git.Repo{Path: path}, w.deps)
+
+	return w.ops, nil
+}
+
+// confirm asks on the event loop, because the write op that waits for the answer runs off it.
+func (w *writeSeam) confirm(title, body string) bool {
+	answer := make(chan bool, 1)
+	w.onLoop(func() {
+		d := w.app.Styles.Dialog()
+		dialog.ShowConfirm(&d, w.app.Content.Pages, title, body, reply(answer, true), reply(answer, false))
+	})
+
+	return <-answer
+}
+
+// acknowledge asks for the phrase to be typed back before a sharp-edged operation runs.
+func (w *writeSeam) acknowledge(title, body, phrase string) bool {
+	answer := make(chan bool, 1)
+	w.onLoop(func() {
+		dialog.ShowConfirmAck(w.app.App, w.app.Content.Pages, phrase, true, title, body, reply(answer, true), reply(answer, false))
+	})
+
+	return <-answer
+}
+
+// choose shows the selection dialog and reports the picked index; without a terminal there is nothing to pick.
+func (w *writeSeam) choose(title string, options []string) (int, bool) {
+	if w.pick != nil {
+		return w.pick(title, options)
+	}
+	if !w.app.IsRunning() {
+		return 0, false
+	}
+	answer := make(chan int, 1)
+	w.onLoop(func() {
+		d := w.app.Styles.Dialog()
+		dialog.ShowSelection(&d, w.app.Content.Pages, title, options, func(i int) {
+			select {
+			case answer <- i:
+			default:
+			}
+		})
+	})
+	index := <-answer
+
+	return index, index >= 0
+}
+
+// ask gates one action through the injected confirmer, so a test can decline without a terminal.
+func (w *writeSeam) ask(title, body string) bool {
+	if w.deps.Confirm != nil {
+		return w.deps.Confirm(title, body)
+	}
+
+	return w.confirm(title, body)
+}
+
+// askName asks for one line of text; without a terminal nothing is asked.
+func (w *writeSeam) askName(title, label string) (string, bool) {
+	if w.prompt != nil {
+		return w.prompt(title, label)
+	}
+	if !w.app.IsRunning() {
+		return "", false
+	}
+	answer := make(chan string, 1)
+	w.onLoop(func() {
+		d := w.app.Styles.Dialog()
+		inputs := []config.PluginInput{{Name: label, Type: config.InputTypeString, Required: true}}
+		dialog.ShowPluginInputs(&d, w.app.Content.Pages, title, inputs, nil,
+			func(values dialog.PluginInputValues) { replyName(answer, values[label]) },
+			func() { replyName(answer, "") },
+		)
+	})
+	typed := <-answer
+
+	return typed, typed != ""
+}
+
+func replyName(answer chan<- string, name string) {
+	select {
+	case answer <- name:
+	default:
+	}
+}
+
+// reply records the first answer only: the dialogs call their accept and cancel callbacks together.
+func reply(answer chan<- bool, value bool) func() {
+	return func() {
+		select {
+		case answer <- value:
+		default:
+		}
+	}
+}
+
+// edit hands the terminal to the editor git resolved and comes back once the user closed it.
+func (w *writeSeam) edit(path string) error {
+	ops, err := w.writeOps()
+	if err != nil {
+		return err
+	}
+	editor, err := ops.DefaultEditor(context.Background())
+	if err != nil {
+		return err
+	}
+	var editErr error
+	w.app.Halt()
+	defer w.app.Resume()
+	w.app.Suspend(func() { editErr = editor(path) })
+
+	return editErr
+}

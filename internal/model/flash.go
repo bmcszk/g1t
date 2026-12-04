@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 
 	"github.com/bmcszk/g1t/internal/slogs"
@@ -60,6 +61,15 @@ type Flash struct {
 	cancel  context.CancelFunc
 	delay   time.Duration
 	msgChan chan LevelMessage
+	mx      sync.RWMutex
+}
+
+// Last returns the message currently shown.
+func (f *Flash) Last() LevelMessage {
+	f.mx.RLock()
+	defer f.mx.RUnlock()
+
+	return f.msg
 }
 
 // NewFlash returns a new instance.
@@ -150,6 +160,9 @@ func (f *Flash) refresh(ctx context.Context) {
 }
 
 func (f *Flash) setLevelMessage(msg LevelMessage) {
+	f.mx.Lock()
+	defer f.mx.Unlock()
+
 	f.msg = msg
 }
 

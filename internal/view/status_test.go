@@ -148,7 +148,7 @@ func TestStatus_DiscardDeclinedLeavesTheChange(t *testing.T) {
 	writeFile(t, dir, "README.md", "changed\n")
 	t.Chdir(dir)
 	v := launchStatus(t)
-	answers := &statusAnswers{confirm: false}
+	answers := &fakeAnswers{confirm: false}
 	v.deps = answers.deps()
 	selectChange(t, v, "unstaged", "README.md")
 
@@ -167,7 +167,7 @@ func TestStatus_DiscardRestoresTheWorktreeCopy(t *testing.T) {
 	writeFile(t, dir, "README.md", "changed\n")
 	t.Chdir(dir)
 	v := launchStatus(t)
-	v.deps = (&statusAnswers{confirm: true}).deps()
+	v.deps = (&fakeAnswers{confirm: true}).deps()
 	selectChange(t, v, "unstaged", "README.md")
 
 	// when
@@ -185,7 +185,7 @@ func TestStatus_DiscardOnAStagedRowEmptiesTheIndex(t *testing.T) {
 	runGit(t, dir, "add", "README.md")
 	t.Chdir(dir)
 	v := launchStatus(t)
-	v.deps = (&statusAnswers{confirm: true}).deps()
+	v.deps = (&fakeAnswers{confirm: true}).deps()
 	selectChange(t, v, "staged", "README.md")
 
 	// when
@@ -202,7 +202,7 @@ func TestStatus_DiscardUntrackedNeedsTheAckPhrase(t *testing.T) {
 	writeFile(t, dir, "notes.txt", "scratch\n")
 	t.Chdir(dir)
 	v := launchStatus(t)
-	answers := &statusAnswers{ack: false}
+	answers := &fakeAnswers{ack: false}
 	v.deps = answers.deps()
 	selectChange(t, v, "untracked", "notes.txt")
 
@@ -220,7 +220,7 @@ func TestStatus_DiscardUntrackedDeletesThePathWhenAcked(t *testing.T) {
 	writeFile(t, dir, "notes.txt", "scratch\n")
 	t.Chdir(dir)
 	v := launchStatus(t)
-	v.deps = (&statusAnswers{ack: true}).deps()
+	v.deps = (&fakeAnswers{ack: true}).deps()
 	selectChange(t, v, "untracked", "notes.txt")
 
 	// when
@@ -238,7 +238,7 @@ func TestStatus_CommitRunsThroughTheEditorSeam(t *testing.T) {
 	runGit(t, dir, "add", "README.md")
 	t.Chdir(dir)
 	v := launchStatus(t)
-	v.deps = (&statusAnswers{message: statusMessage}).deps()
+	v.deps = (&fakeAnswers{message: statusMessage}).deps()
 
 	// when
 	press(t, v, ui.KeyC)
@@ -255,7 +255,7 @@ func TestStatus_AmendReplacesTheNewestCommit(t *testing.T) {
 	dir := buildStatusRepo(t)
 	t.Chdir(dir)
 	v := launchStatus(t)
-	v.deps = (&statusAnswers{message: "reword the base"}).deps()
+	v.deps = (&fakeAnswers{message: "reword the base"}).deps()
 
 	// when
 	press(t, v, ui.KeyShiftA)
@@ -286,7 +286,7 @@ func TestStatus_EditCycleRunsThroughTheBoundKeys(t *testing.T) {
 	writeFile(t, dir, "notes.txt", "scratch\n")
 	t.Chdir(dir)
 	v := launchStatus(t)
-	answers := &statusAnswers{message: statusMessage}
+	answers := &fakeAnswers{message: statusMessage}
 	v.deps = answers.deps()
 	selectChange(t, v, "untracked", "notes.txt")
 
@@ -305,8 +305,8 @@ func TestStatus_EditCycleRunsThroughTheBoundKeys(t *testing.T) {
 // ----------------------------------------------------------------------------
 // Helpers...
 
-// statusAnswers stands in for the tview dialogs the write layer asks; it is the ops-layer seam the view injects.
-type statusAnswers struct {
+// fakeAnswers stands in for the tview dialogs the write layer asks; it is the ops-layer seam the view injects.
+type fakeAnswers struct {
 	confirm  bool
 	ack      bool
 	message  string
@@ -316,7 +316,7 @@ type statusAnswers struct {
 	editPath string
 }
 
-func (a *statusAnswers) deps() gitops.Deps {
+func (a *fakeAnswers) deps() gitops.Deps {
 	return gitops.Deps{
 		Confirm: func(title, _ string) bool {
 			a.asked++

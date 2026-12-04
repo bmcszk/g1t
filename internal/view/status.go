@@ -18,7 +18,6 @@ import (
 	"github.com/bmcszk/g1t/internal/render"
 	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/bmcszk/g1t/internal/ui/dialog"
 )
 
 const (
@@ -30,13 +29,12 @@ const (
 // Status represents one worktree's staged, unstaged, and untracked changes.
 type Status struct {
 	ResourceViewer
+	writeSeam
 
 	model    *model.Table
 	path     string
 	loadPath string
 	rows     map[string]dao.StatusRow
-	deps     gitops.Deps
-	ops      *gitops.Ops
 }
 
 // NewStatus returns a new status view.
@@ -58,6 +56,9 @@ func (s *Status) Init(ctx context.Context) error {
 	}
 	s.loadPath = s.App().Config.ActiveNamespace()
 	s.path = s.loadPath
+	s.app = s.App()
+	s.worktree = func() (string, error) { return worktreeOf(&s.path, s.loadPath) }
+	s.reload = s.load
 	s.deps = s.dialogs()
 	s.GetTable().SetModel(s.model)
 	s.GetTable().SetSortCol(colOrdinal, true)
@@ -217,42 +218,6 @@ func (s *Status) unstagedPaths() []string {
 	return paths
 }
 
-// write runs one write op off the event loop: the confirm, ack, and editor dialogs an op asks for are answered on the
-// loop, so blocking there would freeze the view. Before the app runs, as in a test, the op runs inline.
-func (s *Status) write(work func(context.Context, *gitops.Ops) error) {
-	if !s.App().IsRunning() {
-		s.runWrite(work)
-		return
-	}
-	go s.runWrite(work)
-}
-
-func (s *Status) runWrite(work func(context.Context, *gitops.Ops) error) {
-	err := s.apply(work)
-	s.onLoop(s.load)
-	if err != nil {
-		s.App().Flash().Err(err)
-	}
-}
-
-func (s *Status) apply(work func(context.Context, *gitops.Ops) error) error {
-	ops, err := s.writeOps()
-	if err != nil {
-		return err
-	}
-
-	return work(context.Background(), ops)
-}
-
-// onLoop runs f on the event loop while the app runs, and inline before it, which is how the tests drive the view.
-func (s *Status) onLoop(f func()) {
-	if !s.App().IsRunning() {
-		f()
-		return
-	}
-	s.App().QueueUpdateDraw(f)
-}
-
 func (s *Status) load() {
 	rows, err := s.readRows()
 	if err != nil {
@@ -352,75 +317,4 @@ func statusEvents(rows []dao.StatusRow) (*model1.RowEvents, error) {
 	}
 
 	return model1.NewRowEventsWithEvts(ee...), nil
-}
-
-// dialogs wires the write layer's questions to the tview dialogs; tests replace the deps with fakes.
-func (s *Status) dialogs() gitops.Deps {
-	return gitops.Deps{
-		Confirm: s.confirm,
-		Ack:     s.acknowledge,
-		Editor:  s.edit,
-	}
-}
-
-func (s *Status) writeOps() (*gitops.Ops, error) {
-	if s.ops != nil {
-		return s.ops, nil
-	}
-	path, err := worktreeOf(&s.path, s.loadPath)
-	if err != nil {
-		return nil, err
-	}
-	s.ops = gitops.New(git.Repo{Path: path}, s.deps)
-
-	return s.ops, nil
-}
-
-// confirm asks on the event loop, because the write op that waits for the answer runs off it.
-func (s *Status) confirm(title, body string) bool {
-	answer := make(chan bool, 1)
-	s.App().QueueUpdateDraw(func() {
-		d := s.App().Styles.Dialog()
-		dialog.ShowConfirm(&d, s.App().Content.Pages, title, body, reply(answer, true), reply(answer, false))
-	})
-
-	return <-answer
-}
-
-// acknowledge asks for the phrase to be typed back before a sharp-edged operation runs.
-func (s *Status) acknowledge(title, body, phrase string) bool {
-	answer := make(chan bool, 1)
-	s.App().QueueUpdateDraw(func() {
-		dialog.ShowConfirmAck(s.App().App, s.App().Content.Pages, phrase, true, title, body, reply(answer, true), reply(answer, false))
-	})
-
-	return <-answer
-}
-
-// reply records the first answer only: the dialogs call their accept and cancel callbacks together.
-func reply(answer chan<- bool, value bool) func() {
-	return func() {
-		select {
-		case answer <- value:
-		default:
-		}
-	}
-}
-
-// edit hands the terminal to the editor git resolved and comes back once the user closed it.
-func (s *Status) edit(path string) error {
-	ops, err := s.writeOps()
-	if err != nil {
-		return err
-	}
-	editor, err := ops.DefaultEditor(context.Background())
-	if err != nil {
-		return err
-	}
-	var editErr error
-	s.App().Halt()
-	defer s.App().Resume()
-	s.App().Suspend(func() { editErr = editor(path) })
-
-	return editErr
 }
