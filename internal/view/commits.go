@@ -116,8 +116,13 @@ func (c *Commits) load() {
 		return
 	}
 	page := commitPage(rows)
+	events, err := commitEvents(page)
+	if err != nil {
+		c.App().Flash().Err(err)
+		return
+	}
 	c.GetTable().SetColorerFn(render.NewCommit(page).ColorerFunc())
-	c.model.Update(c.tableData(page))
+	c.model.Update(c.tableData(events))
 	c.draw()
 }
 
@@ -167,13 +172,16 @@ func (c *Commits) worktree() (string, error) {
 	return c.path, nil
 }
 
-func (c *Commits) tableData(page []render.CommitRes) *model1.TableData {
-	data := model1.NewTableDataWithRows(commitCmd, commitHeader(), commitEvents(page))
-	data.SetHeader(c.path, commitHeader())
+func (c *Commits) tableData(events *model1.RowEvents) *model1.TableData {
+	header := commitHeader()
+	data := model1.NewTableDataWithRows(commitCmd, header, events)
+	data.SetHeader(c.path, header)
 
 	return data
 }
 
+// commitHeader appends a hidden log-order column: the table sorts rows, and sorting a visible column would
+// reorder the page away from `git log` and break the graph lanes drawn from it.
 func commitHeader() model1.Header {
 	return append(render.NewCommit(nil).Header(""), model1.HeaderColumn{Name: colOrdinal, Attrs: model1.Attrs{Hide: true}})
 }
@@ -194,15 +202,14 @@ func commitPage(rows []dao.CommitRow) []render.CommitRes {
 	return page
 }
 
-func commitEvents(page []render.CommitRes) *model1.RowEvents {
+func commitEvents(page []render.CommitRes) (*model1.RowEvents, error) {
 	oo := make([]resource.Object, 0, len(page))
 	for _, res := range page {
 		oo = append(oo, res)
 	}
 	rendered := make(model1.Rows, len(oo))
-	re := render.NewCommit(page)
-	if err := model1.Hydrate("", oo, rendered, re); err != nil {
-		return model1.NewRowEvents(0)
+	if err := model1.Hydrate("", oo, rendered, render.NewCommit(page)); err != nil {
+		return nil, fmt.Errorf("render commits: %w", err)
 	}
 	ee := make([]model1.RowEvent, 0, len(rendered))
 	for i, row := range rendered {
@@ -210,5 +217,5 @@ func commitEvents(page []render.CommitRes) *model1.RowEvents {
 		ee = append(ee, model1.NewRowEvent(model1.EventAdd, row))
 	}
 
-	return model1.NewRowEventsWithEvts(ee...)
+	return model1.NewRowEventsWithEvts(ee...), nil
 }
