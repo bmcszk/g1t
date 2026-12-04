@@ -73,3 +73,14 @@ func TestMenuHintBlank(t *testing.T) {
 		})
 	}
 }
+
+func TestMenuHintDisplayMarksDangerous(t *testing.T) {
+	// given
+	hint := model.MenuHint{Mnemonic: "d", Description: "Discard", Dangerous: true}
+
+	// when
+	got := hint.Display()
+
+	// then
+	assert.Equal(t, "! Discard", got)
+}

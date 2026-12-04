@@ -161,6 +161,7 @@ func (m *Menu) formatMenu(h model.MenuHint, size int) string {
 	if h.Mnemonic == "" || h.Description == "" {
 		return ""
 	}
+	h.Description = h.Display()
 	styles := m.styles.Frame()
 	i, err := strconv.Atoi(h.Mnemonic)
 	if err == nil {

@@ -34,17 +34,22 @@ func TestNewCrumbs(t *testing.T) {
 // Helpers...
 
 type c struct {
-	name string
+	name  string
+	hints model.MenuHints
 }
 
 func makeComponent(n string) c {
 	return c{name: n}
 }
 
+func makeHinted(n string, hh model.MenuHints) c {
+	return c{name: n, hints: hh}
+}
+
 func (c) SetCommand(*cmd.Interpreter)                                {}
 func (c) InCmdMode() bool                                            { return false }
 func (c) HasFocus() bool                                             { return true }
-func (c) Hints() model.MenuHints                                     { return nil }
+func (c c) Hints() model.MenuHints                                   { return c.hints }
 func (c) ExtraHints() map[string]string                              { return nil }
 func (c c) Name() string                                             { return c.name }
 func (c) Draw(tcell.Screen)                                          {}

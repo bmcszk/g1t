@@ -191,12 +191,21 @@ func (a *KeyActions) Delete(kk ...tcell.Key) {
 
 // Hints returns a collection of hints.
 func (a *KeyActions) Hints() model.MenuHints {
+	return a.hints(func(k KeyAction) bool { return !k.Opts.Shared })
+}
+
+// HotKeyHints returns the hints of the actions bound from the hotkeys file.
+func (a *KeyActions) HotKeyHints() model.MenuHints {
+	return a.hints(func(k KeyAction) bool { return k.Opts.HotKey })
+}
+
+func (a *KeyActions) hints(keep func(KeyAction) bool) model.MenuHints {
 	a.mx.RLock()
 	defer a.mx.RUnlock()
 
 	kk := make([]tcell.Key, 0, len(a.actions))
 	for k := range a.actions {
-		if !a.actions[k].Opts.Shared {
+		if keep(a.actions[k]) {
 			kk = append(kk, k)
 		}
 	}
@@ -210,6 +219,7 @@ func (a *KeyActions) Hints() model.MenuHints {
 					Mnemonic:    name,
 					Description: a.actions[k].Description,
 					Visible:     a.actions[k].Opts.Visible,
+					Dangerous:   a.actions[k].Opts.Dangerous,
 				},
 			)
 		} else {

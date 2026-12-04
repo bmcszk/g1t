@@ -7,11 +7,24 @@ import (
 	"strconv"
 )
 
+// dangerMark flags a hint whose key destroys work.
+const dangerMark = "! "
+
 // MenuHint represents keyboard mnemonic.
 type MenuHint struct {
 	Mnemonic    string
 	Description string
 	Visible     bool
+	Dangerous   bool
+}
+
+// Display returns the description, marked when the action destroys work.
+func (m MenuHint) Display() string {
+	if !m.Dangerous {
+		return m.Description
+	}
+
+	return dangerMark + m.Description
 }
 
 // IsBlank checks if menu hint is a place holder.

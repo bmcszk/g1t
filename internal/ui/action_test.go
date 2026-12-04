@@ -24,3 +24,16 @@ func TestKeyActionsHints(t *testing.T) {
 	assert.Len(t, hh, 3)
 	assert.Equal(t, model.MenuHint{Mnemonic: "b", Description: "blee", Visible: true}, hh[0])
 }
+
+func TestKeyActionsHintsDangerous(t *testing.T) {
+	// given
+	kk := ui.NewKeyActionsFromMap(ui.KeyMap{
+		ui.KeyD: ui.NewKeyActionWithOpts("discard", nil, ui.ActionOpts{Visible: true, Dangerous: true}),
+	})
+
+	// when
+	hh := kk.Hints()
+
+	// then
+	assert.Equal(t, model.MenuHint{Mnemonic: "d", Description: "discard", Visible: true, Dangerous: true}, hh[0])
+}
