@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 
 	"github.com/adrg/xdg"
+
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/slogs"
 )

@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/render"
-	"github.com/derailed/tview"
 )
 
 // StatusIndicator represents a status indicator when main header is collapsed.
@@ -45,8 +46,6 @@ func (s *StatusIndicator) StylesChanged(styles *config.Styles) {
 	s.SetBackgroundColor(styles.BgColor())
 	s.SetTextColor(styles.FgColor())
 }
-
-const statusIndicatorFmt = "[%s::b]K9s [%s::]%s [%s::]%s:%s:%s [%s::]%s[%s::]::[%s::]%s"
 
 // ClusterInfoUpdated notifies the cluster meta was updated.
 func (s *StatusIndicator) SetPermanent(info string) {

@@ -10,11 +10,12 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/derailed/tcell/v2"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/ui/dialog"
-	"github.com/derailed/tcell/v2"
 )
 
 // AllScopes represents actions available for all views.
@@ -43,7 +44,7 @@ func includes(aliases []string, s string) bool {
 	return slices.Contains(aliases, s)
 }
 
-func inScope(scopes []string, aliases []string) bool {
+func inScope(scopes, aliases []string) bool {
 	if hasAll(scopes) {
 		return true
 	}

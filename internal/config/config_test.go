@@ -4,17 +4,17 @@
 package config_test
 
 import (
-	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func init() {
@@ -34,26 +34,10 @@ func mountTestContexts(t *testing.T) *config.Config {
 	return c
 }
 
+// copyTree copies the fixture tree into dst. os.CopyFS picks its own modes (0666/0777 before umask);
+// the fixtures are read-only inputs.
 func copyTree(src, dst string) error {
-	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(src, p)
-		if err != nil {
-			return err
-		}
-		target := filepath.Join(dst, rel)
-		if d.IsDir() {
-			return os.MkdirAll(target, data.DefaultDirMod)
-		}
-		bb, err := os.ReadFile(p)
-		if err != nil {
-			return err
-		}
-
-		return os.WriteFile(target, bb, data.DefaultFileMod)
-	})
+	return os.CopyFS(dst, os.DirFS(src))
 }
 
 func TestConfigSave(t *testing.T) {
@@ -163,7 +147,7 @@ func TestFavNamespaces(t *testing.T) {
 		e  []string
 	}{
 		"empty": {},
-		// A context with no config on disk is generated, so it has the default favourite.
+		// A context with no config on disk is generated, so it has the default favorite.
 		"blank-context": {ct: "fred", e: []string{data.DefaultNamespace}},
 		"happy":         {ct: "ct-1-1", e: []string{"default", "ns-1", "ns-2"}},
 	}
@@ -209,7 +193,7 @@ func TestContextPluginsPath(t *testing.T) {
 	withContext, err := c.ContextPluginsPath()
 
 	// then
-	assert.EqualError(t, noContextErr, "no active context available")
+	require.EqualError(t, noContextErr, "no active context available")
 	require.NoError(t, err)
 	assert.Equal(t, filepath.Join(config.AppContextsDir, "ct-1-1", "plugins.yaml"), withContext)
 }

@@ -8,9 +8,10 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/derailed/tcell/v2"
+
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/derailed/tcell/v2"
 )
 
 type (

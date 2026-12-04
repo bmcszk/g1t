@@ -8,11 +8,12 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/model"
-	"github.com/bmcszk/g1t/internal/view/cmd"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 func init() {

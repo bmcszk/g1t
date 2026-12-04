@@ -12,9 +12,10 @@ import (
 	"path/filepath"
 	"sync"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/bmcszk/g1t/internal/config/json"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"gopkg.in/yaml.v3"
 )
 
 // Dir tracks context configurations.

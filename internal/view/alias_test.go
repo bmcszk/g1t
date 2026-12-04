@@ -8,6 +8,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/derailed/tcell/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
@@ -15,9 +19,6 @@ import (
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view"
-	"github.com/derailed/tcell/v2"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestAliasNew(t *testing.T) {
@@ -70,7 +71,7 @@ func (b *buffL) BufferActive(bool, model.BufferKind) {
 	b.active++
 }
 
-func makeContext(t testing.TB) context.Context {
+func makeContext(_ testing.TB) context.Context {
 	a := view.NewApp(config.NewConfig())
 	ctx := context.WithValue(context.Background(), internal.KeyApp, a)
 	return context.WithValue(ctx, internal.KeyStyles, a.Styles)

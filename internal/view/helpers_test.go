@@ -9,12 +9,13 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal"
-	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/derailed/tcell/v2"
 	"github.com/sahilm/fuzzy"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
 func init() {

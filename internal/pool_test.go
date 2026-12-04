@@ -6,8 +6,9 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal"
 )
 
 func TestWorkerPoolPlain(t *testing.T) {

@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/derailed/tcell/v2"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
@@ -17,7 +19,6 @@ import (
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
 )
 
 // Table represents a table viewer.

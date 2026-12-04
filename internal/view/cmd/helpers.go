@@ -53,7 +53,7 @@ func ShouldAddSuggest(command, suggest string) (string, bool) {
 }
 
 // SuggestSubCommand suggests namespaces or contexts based on current command.
-func SuggestSubCommand(command string, namespaces []string, contexts []string) []string {
+func SuggestSubCommand(command string, namespaces, contexts []string) []string {
 	p := NewInterpreter(command)
 	var suggests []string
 	switch {

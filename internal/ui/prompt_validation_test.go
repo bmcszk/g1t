@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"testing"
 
+	"github.com/derailed/tcell/v2"
+	"github.com/stretchr/testify/assert"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/derailed/tcell/v2"
-	"github.com/stretchr/testify/assert"
 )
 
 // TestPrompt_FiltersControlCharacters tests that control characters from

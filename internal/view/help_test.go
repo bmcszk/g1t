@@ -8,11 +8,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/view"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestHelp(t *testing.T) {
@@ -29,7 +30,7 @@ func TestHelp(t *testing.T) {
 	assert.Equal(t, 20, v.GetRowCount())
 	assert.Equal(t, 8, v.GetColumnCount())
 	// The first menu row names the screen dump view's first hint.
-	assert.True(t, strings.TrimSpace(v.GetCell(1, 1).Text) != "")
+	assert.NotEmpty(t, strings.TrimSpace(v.GetCell(1, 1).Text))
 }
 
 func makeCtx(t testing.TB) context.Context {

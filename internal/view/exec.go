@@ -16,9 +16,10 @@ import (
 	"strings"
 	"syscall"
 
+	"github.com/google/shlex"
+
 	"github.com/bmcszk/g1t/internal/render"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/google/shlex"
 )
 
 const (
@@ -195,26 +196,6 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 	}
 
 	return nil
-}
-
-func oneShoot(ctx context.Context, opts *shellOpts) (string, error) {
-	if opts.clear {
-		clearScreen()
-	}
-
-	slog.Debug("Executing command",
-		slogs.Bin, opts.binary,
-		slogs.Args, strings.Join(opts.args, " "),
-	)
-	cmd := exec.CommandContext(ctx, opts.binary, opts.args...)
-
-	var err error
-	buff := bytes.NewBufferString("")
-	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, buff, buff
-	_, _ = cmd.Stdout.Write([]byte(opts.banner))
-	err = cmd.Run()
-
-	return strings.Trim(buff.String(), "\n"), err
 }
 
 func clearScreen() {

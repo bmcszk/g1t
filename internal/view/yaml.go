@@ -12,10 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/derailed/tview"
 )
 
 var (

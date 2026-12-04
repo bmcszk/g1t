@@ -6,8 +6,9 @@ package ui
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
 func TestMaxColumn(t *testing.T) {

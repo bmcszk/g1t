@@ -4,8 +4,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bmcszk/g1t/internal/tchart"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/tchart"
 )
 
 func TestSeriesAdd(t *testing.T) {

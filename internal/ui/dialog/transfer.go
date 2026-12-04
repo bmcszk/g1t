@@ -7,9 +7,10 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/derailed/tview"
 )
 
 const confirmKey = "confirm"

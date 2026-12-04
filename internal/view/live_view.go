@@ -10,14 +10,15 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/derailed/tcell/v2"
+	"github.com/derailed/tview"
+	"github.com/sahilm/fuzzy"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
-	"github.com/sahilm/fuzzy"
 )
 
 const (
@@ -249,7 +250,7 @@ func (v *LiveView) Start() {
 	}
 }
 
-func (v *LiveView) defaultCtx() context.Context {
+func (*LiveView) defaultCtx() context.Context {
 	return context.Background()
 }
 

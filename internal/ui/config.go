@@ -11,11 +11,12 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/fsnotify/fsnotify"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/fsnotify/fsnotify"
 )
 
 // Synchronizer manages ui event queue.

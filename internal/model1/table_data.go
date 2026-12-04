@@ -12,11 +12,12 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/sahilm/fuzzy"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/sahilm/fuzzy"
 )
 
 // SortFn represent a function that can sort columnar data.
@@ -59,7 +60,7 @@ func NewTableData(gvr string) *TableData {
 	}
 }
 
-func NewTableDataFull(gvr string, ns string, h Header, re *RowEvents) *TableData {
+func NewTableDataFull(gvr, ns string, h Header, re *RowEvents) *TableData {
 	t := NewTableDataWithRows(gvr, h, re)
 	t.namespace = ns
 
@@ -305,13 +306,13 @@ func (t *TableData) Labelize(labels []string) *TableData {
 	if t.namespace != data.BlankNamespace && t.namespace != data.NamespaceAll && t.namespace != data.ClusterScope {
 		cols = cols[1:]
 	}
-	data := TableData{
+	labelized := TableData{
 		namespace: t.namespace,
 		header:    t.header.Labelize(cols, idx, t.rowEvents),
 	}
-	data.rowEvents = t.rowEvents.Labelize(cols, idx, labels)
+	labelized.rowEvents = t.rowEvents.Labelize(cols, idx, labels)
 
-	return &data
+	return &labelized
 }
 
 // ComputeSortCol computes the best matched sort column.

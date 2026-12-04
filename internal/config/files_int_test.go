@@ -9,9 +9,10 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func Test_initXDGLocs(t *testing.T) {

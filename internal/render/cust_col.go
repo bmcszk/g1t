@@ -8,9 +8,10 @@ import (
 	"log/slog"
 	"regexp"
 
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/derailed/tview"
 )
 
 var (
@@ -112,7 +113,7 @@ func relaxedJSONPathExpression(pathExpression string) (string, error) {
 		return "", fmt.Errorf("unexpected submatch list: %v", mm)
 	}
 	fieldSpec := mm[1]
-	if len(fieldSpec) == 0 {
+	if fieldSpec == "" {
 		fieldSpec = mm[2]
 	}
 

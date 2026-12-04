@@ -11,10 +11,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func TestAliasClear(t *testing.T) {

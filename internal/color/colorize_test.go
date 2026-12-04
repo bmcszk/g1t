@@ -6,8 +6,9 @@ package color_test
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/color"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/color"
 )
 
 func TestColorize(t *testing.T) {

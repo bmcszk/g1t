@@ -12,16 +12,16 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/derailed/tcell/v2"
+	"github.com/derailed/tview"
+	"github.com/sahilm/fuzzy"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
-	"github.com/bmcszk/g1t/internal/render"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
-	"github.com/sahilm/fuzzy"
 )
 
 func isBailoutEvt(evt *tcell.EventKey) bool {
@@ -79,7 +79,7 @@ func defaultEnv(path string, header model1.Header, row *model1.Row) Env {
 }
 
 // TODO(t1_3): seam — describing a row needs the neutral repo handle.
-func describeResource(app *App, _ ui.Tabular, gvr, path string) {
+func describeResource(app *App, _ ui.Tabular, _, _ string) {
 	v := newLiveView(app, "Describe")
 	if err := app.inject(v, false); err != nil {
 		app.Flash().Err(err)
@@ -147,43 +147,6 @@ func fqn(ns, n string) string {
 		return n
 	}
 	return ns + "/" + n
-}
-
-func decorateCpuMemHeaderRows(app *App, data *model1.TableData) {
-	for colIndex, header := range data.Header() {
-		var check string
-		if header.Name == "%CPU/L" {
-			check = config.CPU
-		}
-		if header.Name == "%MEM/L" {
-			check = config.MEM
-		}
-		if check == "" {
-			continue
-		}
-		data.RowsRange(func(_ int, re model1.RowEvent) bool {
-			if re.Row.Fields[colIndex] == render.NAValue {
-				return true
-			}
-			n, err := strconv.Atoi(re.Row.Fields[colIndex])
-			if err != nil {
-				return true
-			}
-			if n > 100 {
-				n = 100
-			}
-			severity := app.Config.K9s.Thresholds.LevelFor(check, n)
-			if severity == config.SeverityLow {
-				return true
-			}
-			color := app.Config.K9s.Thresholds.SeverityColor(check, n)
-			if color != "" {
-				re.Row.Fields[colIndex] = "[" + color + "::b]" + re.Row.Fields[colIndex]
-			}
-
-			return true
-		})
-	}
 }
 
 func matchTag(i int, s string) string {

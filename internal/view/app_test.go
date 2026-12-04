@@ -6,10 +6,11 @@ package view_test
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/view"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/view"
 )
 
 func TestAppNew(t *testing.T) {

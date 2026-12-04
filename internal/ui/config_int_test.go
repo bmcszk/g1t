@@ -7,9 +7,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func Test_activeConfig(t *testing.T) {

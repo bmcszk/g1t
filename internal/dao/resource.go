@@ -18,13 +18,13 @@ type Resource struct {
 }
 
 // List returns a collection of resources.
-func (r *Resource) List(ctx context.Context, ns string) ([]any, error) {
+func (r *Resource) List(_ context.Context, ns string) ([]any, error) {
 	return r.getFactory().List(r.GVR(), ns, false, nil)
 }
 
 // Get returns a resource instance if found, else an error.
-func (r *Resource) Get(_ context.Context, path string) (any, error) {
-	return r.getFactory().Get(r.GVR(), path, true, nil)
+func (r *Resource) Get(_ context.Context, p string) (any, error) {
+	return r.getFactory().Get(r.GVR(), p, true, nil)
 }
 
 // Repo represents the backing resource store.

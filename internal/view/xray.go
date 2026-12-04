@@ -7,13 +7,13 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/bmcszk/g1t/internal"
+	"github.com/derailed/tcell/v2"
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
 )
 
 const xrayTitle = "Xray"
@@ -110,7 +110,7 @@ func (x *Xray) viewCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-func (x *Xray) describeCmd(evt *tcell.EventKey) *tcell.EventKey {
+func (x *Xray) describeCmd(_ *tcell.EventKey) *tcell.EventKey {
 	if err := x.app.inject(NewDetails(x.app, "Describe", x.gvr, contentYAML, true).Update(""), false); err != nil {
 		x.app.Flash().Err(err)
 	}
@@ -122,7 +122,7 @@ func (x *Xray) describeCmd(evt *tcell.EventKey) *tcell.EventKey {
 func (*Xray) TreeNodeSelected() {}
 
 // BufferCompleted indicates input was accepted.
-func (x *Xray) BufferCompleted(string, string) {}
+func (*Xray) BufferCompleted(string, string) {}
 
 // BufferChanged indicates the buffer was changed.
 func (*Xray) BufferChanged(_, _ string) {}
@@ -133,10 +133,6 @@ func (x *Xray) BufferActive(state bool, k model.BufferKind) {
 	if !state {
 		x.app.SetFocus(x)
 	}
-}
-
-func (x *Xray) defaultContext() context.Context {
-	return context.WithValue(context.Background(), internal.KeyApp, x.app)
 }
 
 // Start starts the view.

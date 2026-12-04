@@ -15,8 +15,6 @@ import (
 	"github.com/bmcszk/g1t/internal/model1"
 )
 
-const initRefreshRate = 300 * time.Millisecond
-
 // TableListener represents a table model listener.
 type TableListener interface {
 	// TableNoData notifies listener no data was found.

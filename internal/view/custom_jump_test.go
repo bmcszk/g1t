@@ -7,8 +7,9 @@ import (
 	"context"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal"
 )
 
 // TestChainContext verifies context chaining preserves existing values and adds field selector.

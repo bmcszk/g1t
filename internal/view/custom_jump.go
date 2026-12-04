@@ -32,7 +32,7 @@ func chainContext(existingCtxFn ContextFunc, fieldSelector string) ContextFunc {
 }
 
 // customJump handles custom jumps between resources based on user configuration.
-func customJump(app *App, sourceGVR, sourcePath string, rule *config.JumpRule) error {
+func customJump(app *App, _, sourcePath string, rule *config.JumpRule) error {
 	sourceObj, err := fetchResourceObject(app, sourcePath)
 	if err != nil {
 		return fmt.Errorf("failed to fetch source resource: %w", err)
@@ -51,9 +51,9 @@ func customJump(app *App, sourceGVR, sourcePath string, rule *config.JumpRule) e
 		v = NewBrowser(targetGVR)
 	}
 
+	var labelStr string
 	if rule.LabelSelector != "" {
-		labelStr, err := applyTemplate(rule.LabelSelector, sourceObj)
-		if err != nil {
+		if labelStr, err = applyTemplate(rule.LabelSelector, sourceObj); err != nil {
 			return fmt.Errorf("failed to process label selector template: %w", err)
 		}
 		v.SetLabelSelector(labelStr, true)

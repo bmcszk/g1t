@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/model"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model"
 )
 
 func TestHistoryClear(t *testing.T) {

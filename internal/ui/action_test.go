@@ -6,9 +6,10 @@ package ui_test
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/stretchr/testify/assert"
 )
 
 func TestKeyActionsHints(t *testing.T) {

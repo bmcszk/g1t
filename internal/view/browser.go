@@ -14,6 +14,8 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/derailed/tcell/v2"
+
 	"github.com/bmcszk/g1t/internal"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/dao"
@@ -23,7 +25,6 @@ import (
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/ui/dialog"
 	"github.com/bmcszk/g1t/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
 )
 
 // Browser represents a generic resource browser.
@@ -480,21 +481,6 @@ func (b *Browser) describeCmd(evt *tcell.EventKey) *tcell.EventKey {
 		return evt
 	}
 	describeResource(b.app, b.GetModel(), b.GVR(), path)
-
-	return nil
-}
-
-func (b *Browser) editCmd(evt *tcell.EventKey) *tcell.EventKey {
-	path := b.GetSelectedItem()
-	if path == "" {
-		return evt
-	}
-
-	b.Stop()
-	defer b.Start()
-	if err := editRes(b.app, b.GVR(), path); err != nil {
-		b.App().Flash().Err(err)
-	}
 
 	return nil
 }

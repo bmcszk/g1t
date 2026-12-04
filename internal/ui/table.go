@@ -9,6 +9,9 @@ import (
 	"log/slog"
 	"sync"
 
+	"github.com/derailed/tcell/v2"
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
@@ -16,8 +19,6 @@ import (
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
 )
 
 const maxTruncate = 50

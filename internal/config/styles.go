@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/bmcszk/g1t/internal/config/data"
-	"github.com/bmcszk/g1t/internal/config/json"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/config/json"
 )
 
 // StyleListener represents a skin's listener.

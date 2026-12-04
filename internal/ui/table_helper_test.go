@@ -6,8 +6,10 @@ package ui
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/render"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/render"
 )
 
 func TestTruncate(t *testing.T) {
@@ -56,7 +58,7 @@ func TestExtractLabelSelector(t *testing.T) {
 			sel, err := ExtractLabelSelector(u.sel)
 
 			// then
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Equal(t, u.e, sel)
 		})
 	}

@@ -16,11 +16,12 @@ import (
 	"strings"
 
 	"github.com/adrg/xdg"
+	"github.com/karrick/godirwalk"
+	"gopkg.in/yaml.v3"
+
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/config/json"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/karrick/godirwalk"
-	"gopkg.in/yaml.v3"
 )
 
 type plugins map[string]Plugin

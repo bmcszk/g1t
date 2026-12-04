@@ -6,9 +6,10 @@ package config_test
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func TestHotKeyLoad(t *testing.T) {

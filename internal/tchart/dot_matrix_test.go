@@ -4,8 +4,9 @@ import (
 	"strconv"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/tchart"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/tchart"
 )
 
 func TestDial3x3(t *testing.T) {

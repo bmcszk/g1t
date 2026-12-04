@@ -12,14 +12,15 @@ import (
 	"strconv"
 	"time"
 
+	"github.com/lmittmann/tint"
+	"github.com/mattn/go-colorable"
+	"github.com/spf13/cobra"
+
 	"github.com/bmcszk/g1t/internal/color"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/view"
-	"github.com/lmittmann/tint"
-	"github.com/mattn/go-colorable"
-	"github.com/spf13/cobra"
 )
 
 const (

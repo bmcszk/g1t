@@ -8,11 +8,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func TestShowPrompt(t *testing.T) {

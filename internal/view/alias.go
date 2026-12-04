@@ -6,10 +6,11 @@ package view
 import (
 	"context"
 
+	"github.com/derailed/tcell/v2"
+
 	"github.com/bmcszk/g1t/internal"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/derailed/tcell/v2"
 )
 
 const aliasTitle = "Aliases"

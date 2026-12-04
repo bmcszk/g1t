@@ -7,11 +7,12 @@ import (
 	"context"
 	"log/slog"
 
+	"github.com/derailed/tcell/v2"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/derailed/tcell/v2"
 )
 
 const screenDumpCmd = "screendump"
@@ -46,7 +47,7 @@ func (s *ScreenDump) dirContext(ctx context.Context) context.Context {
 	return context.WithValue(ctx, internal.KeyDir, dir)
 }
 
-func (s *ScreenDump) edit(app *App, _ ui.Tabular, _ string, path string) {
+func (s *ScreenDump) edit(app *App, _ ui.Tabular, _, path string) {
 	slog.Debug("ScreenDump selection", slogs.FQN, path)
 
 	s.Stop()

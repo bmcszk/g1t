@@ -8,12 +8,13 @@ import (
 	"log/slog"
 	"os"
 
+	"github.com/spf13/cobra"
+	"gopkg.in/yaml.v3"
+
 	"github.com/bmcszk/g1t/internal/color"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/spf13/cobra"
-	"gopkg.in/yaml.v3"
 )
 
 func infoCmd() *cobra.Command {

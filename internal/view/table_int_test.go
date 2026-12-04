@@ -13,6 +13,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/derailed/tview"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
@@ -20,9 +24,6 @@ import (
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/derailed/tview"
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestHeaderIndex(t *testing.T) {

@@ -5,18 +5,13 @@ package model
 
 import (
 	"context"
-	"time"
+
+	"github.com/derailed/tview"
+	"github.com/sahilm/fuzzy"
 
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/view/cmd"
-	"github.com/derailed/tview"
-	"github.com/sahilm/fuzzy"
-)
-
-const (
-	maxReaderRetryInterval   = 2 * time.Minute
-	defaultReaderRefreshRate = 5 * time.Second
 )
 
 // ResourceViewerListener listens to viewing resource events.

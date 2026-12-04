@@ -6,8 +6,9 @@ package internal_test
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal"
 )
 
 func TestIsLabelSelector(t *testing.T) {

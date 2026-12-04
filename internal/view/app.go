@@ -14,6 +14,9 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/derailed/tcell/v2"
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
@@ -23,8 +26,6 @@ import (
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/ui/dialog"
 	"github.com/bmcszk/g1t/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
 )
 
 // ExitStatus indicates UI exit conditions.
@@ -108,11 +109,6 @@ func (a *App) Init(version string, _ int) error {
 	a.ReloadStyles()
 
 	return nil
-}
-
-func (a *App) clearHistory() {
-	a.cmdHistory.Clear()
-	a.filterHistory.Clear()
 }
 
 func (a *App) layout(ctx context.Context) {

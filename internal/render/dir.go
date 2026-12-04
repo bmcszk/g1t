@@ -8,9 +8,10 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/derailed/tcell/v2"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model1"
-	"github.com/derailed/tcell/v2"
 )
 
 // Dir renders a directory entry to screen.

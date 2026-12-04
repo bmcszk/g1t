@@ -7,9 +7,10 @@ import (
 	"fmt"
 	"log/slog"
 
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"github.com/derailed/tview"
 )
 
 // Pages represents a stack of view pages.

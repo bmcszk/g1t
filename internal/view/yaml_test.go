@@ -6,8 +6,9 @@ package view
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func TestYaml(t *testing.T) {

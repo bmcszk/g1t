@@ -6,8 +6,9 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/bmcszk/g1t/internal/color"
 	"github.com/spf13/cobra"
+
+	"github.com/bmcszk/g1t/internal/color"
 )
 
 func versionCmd() *cobra.Command {

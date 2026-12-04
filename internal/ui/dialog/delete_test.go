@@ -6,10 +6,11 @@ package dialog
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func TestDeleteDialog(t *testing.T) {

@@ -10,11 +10,12 @@ import (
 	"log/slog"
 	"os"
 
+	"gopkg.in/yaml.v3"
+
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/config/json"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/view/cmd"
-	"gopkg.in/yaml.v3"
 )
 
 // Config tracks K9s configuration options.

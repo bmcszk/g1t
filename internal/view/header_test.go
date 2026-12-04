@@ -8,12 +8,13 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func newHeaderTestApp(t *testing.T) (*App, *tview.Flex, tcell.SimulationScreen) {

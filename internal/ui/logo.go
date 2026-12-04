@@ -9,9 +9,10 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/bmcszk/g1t/internal/config"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 const (

@@ -13,8 +13,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/fvbommel/sortorder"
+
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 var ErrCustomColumn = errors.New("custom column resolution error")
@@ -182,7 +183,7 @@ func runesToNum(rr []rune) int64 {
 }
 
 // ParseCapacity converts a capacity string to a base-unit number.
-// TODO(t1_3): seam — replaces k8s resource.Quantity; only common suffixes are honoured.
+// TODO(t1_3): seam — replaces k8s resource.Quantity; only common suffixes are honored.
 func ParseCapacity(capacity string) (int64, bool) {
 	n := capacityToNumber(capacity)
 
@@ -190,7 +191,7 @@ func ParseCapacity(capacity string) (int64, bool) {
 }
 
 // capacityToNumber converts a capacity string to a base-unit number for sorting.
-// TODO(t1_3): seam — replaces k8s resource.Quantity; only common suffixes are honoured.
+// TODO(t1_3): seam — replaces k8s resource.Quantity; only common suffixes are honored.
 func capacityToNumber(capacity string) int64 {
 	s := strings.TrimSpace(capacity)
 	if s == "" {

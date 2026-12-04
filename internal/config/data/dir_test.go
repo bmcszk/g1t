@@ -9,10 +9,11 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func init() {

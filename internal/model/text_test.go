@@ -6,9 +6,10 @@ package model_test
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/model"
 	"github.com/sahilm/fuzzy"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model"
 )
 
 func TestNewText(t *testing.T) {

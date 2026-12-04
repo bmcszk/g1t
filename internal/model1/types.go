@@ -6,8 +6,9 @@ package model1
 import (
 	"context"
 
-	"github.com/bmcszk/g1t/internal/config"
 	"github.com/derailed/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 const (

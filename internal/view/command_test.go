@@ -3,10 +3,12 @@ package view
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/view/cmd"
-	"github.com/stretchr/testify/assert"
 )
 
 func Test_viewMetaFor(t *testing.T) {
@@ -59,7 +61,7 @@ func Test_viewMetaFor(t *testing.T) {
 				assert.EqualError(t, err, u.err)
 				return
 			}
-			assert.NoError(t, err)
+			require.NoError(t, err)
 			assert.Equal(t, u.gvr, gvr)
 		})
 	}

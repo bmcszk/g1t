@@ -9,9 +9,10 @@ import (
 	"path"
 	"slices"
 
+	"github.com/derailed/tcell/v2"
+
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/derailed/tcell/v2"
 )
 
 const (
@@ -96,26 +97,6 @@ func isManifest(s string) bool {
 	return ext == ".yml" || ext == ".yaml"
 }
 
-func (d *Dir) editCmd(evt *tcell.EventKey) *tcell.EventKey {
-	sel := d.GetTable().GetSelectedItem()
-	if sel == "" {
-		return evt
-	}
-
-	if !isManifest(sel) {
-		d.App().Flash().Errf("you must select a manifest")
-		return nil
-	}
-
-	d.Stop()
-	defer d.Start()
-	if !edit(d.App(), &shellOpts{clear: true, args: []string{sel}}) {
-		d.App().Flash().Errf("Failed to launch editor")
-	}
-
-	return nil
-}
-
 func (d *Dir) gotoCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if d.GetTable().CmdBuff().IsActive() {
 		return d.GetTable().activateCmd(evt)
@@ -151,24 +132,6 @@ func isKustomized(sel string) bool {
 	kk := []string{kustomizeNoExt, kustomizeYAML, kustomizeYML}
 	for _, f := range ff {
 		if slices.Contains(kk, f.Name()) {
-			return true
-		}
-	}
-
-	return false
-}
-
-func containsDir(sel string) bool {
-	if isManifest(sel) {
-		return false
-	}
-
-	ff, err := os.ReadDir(sel)
-	if err != nil {
-		return false
-	}
-	for _, f := range ff {
-		if f.IsDir() {
 			return true
 		}
 	}

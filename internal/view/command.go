@@ -24,7 +24,7 @@ const (
 	aliasCmd = "aliases"
 )
 
-// TODO(t1_3): seam — the resource catalogue arrives with the neutral resource type.
+// TODO(t1_3): seam — the resource catalog arrives with the neutral resource type.
 var defaultView = podCmd
 
 var (
@@ -130,7 +130,7 @@ func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 }
 
 // TODO(t1_3): seam — xray needs the neutral resource tree; the command resolves nothing yet.
-func (c *Command) xrayCmd(*cmd.Interpreter, bool) error {
+func (*Command) xrayCmd(*cmd.Interpreter, bool) error {
 	return errors.New("xray is not available yet")
 }
 

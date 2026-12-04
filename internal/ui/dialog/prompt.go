@@ -6,9 +6,10 @@ package dialog
 import (
 	"context"
 
+	"github.com/derailed/tview"
+
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/ui"
-	"github.com/derailed/tview"
 )
 
 type promptAction func(ctx context.Context)
