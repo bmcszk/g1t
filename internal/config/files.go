@@ -215,48 +215,51 @@ func initXDGLocs() error {
 	return nil
 }
 
+// Context paths carry no cluster segment: the shell resolves a context, not a cluster.
+// TODO(t1_3): seam — was cluster/context; the repo handle decides the identity layout.
+
 // AppContextDir generates a valid context config dir.
-func AppContextDir(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context))
+func AppContextDir(context string) string {
+	return filepath.Join(AppContextsDir, data.SanitizeFileName(context))
 }
 
 // AppContextAliasesFile generates a valid context specific aliases file path.
-func AppContextAliasesFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "aliases.yaml")
+func AppContextAliasesFile(context string) string {
+	return filepath.Join(AppContextDir(context), "aliases.yaml")
 }
 
 // AppContextPluginsFile generates a valid context specific plugins file path.
-func AppContextPluginsFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "plugins.yaml")
+func AppContextPluginsFile(context string) string {
+	return filepath.Join(AppContextDir(context), "plugins.yaml")
 }
 
 // AppContextHotkeysFile generates a valid context specific hotkeys file path.
-func AppContextHotkeysFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "hotkeys.yaml")
+func AppContextHotkeysFile(context string) string {
+	return filepath.Join(AppContextDir(context), "hotkeys.yaml")
 }
 
 // AppContextConfig generates a valid context config file path.
-func AppContextConfig(cluster, context string) string {
-	return filepath.Join(AppContextDir(cluster, context), data.MainConfigFile)
+func AppContextConfig(context string) string {
+	return filepath.Join(AppContextDir(context), data.MainConfigFile)
 }
 
 // DumpsDir generates a valid context dump directory.
-func DumpsDir(cluster, context string) (string, error) {
-	dir := filepath.Join(AppDumpsDir, data.SanitizeContextSubpath(cluster, context))
+func DumpsDir(context string) (string, error) {
+	dir := filepath.Join(AppDumpsDir, data.SanitizeFileName(context))
 
 	return dir, data.EnsureDirPath(dir, data.DefaultDirMod)
 }
 
 // EnsureBenchmarksDir generates a valid benchmark results directory.
-func EnsureBenchmarksDir(cluster, context string) (string, error) {
-	dir := filepath.Join(AppBenchmarksDir, data.SanitizeContextSubpath(cluster, context))
+func EnsureBenchmarksDir(context string) (string, error) {
+	dir := filepath.Join(AppBenchmarksDir, data.SanitizeFileName(context))
 
 	return dir, data.EnsureDirPath(dir, data.DefaultDirMod)
 }
 
 // EnsureBenchmarksCfgFile generates a valid benchmark file.
-func EnsureBenchmarksCfgFile(cluster, context string) (string, error) {
-	f := filepath.Join(AppContextDir(cluster, context), "benchmarks.yaml")
+func EnsureBenchmarksCfgFile(context string) (string, error) {
+	f := filepath.Join(AppContextDir(context), "benchmarks.yaml")
 	if err := data.EnsureDirPath(f, data.DefaultDirMod); err != nil {
 		return "", err
 	}

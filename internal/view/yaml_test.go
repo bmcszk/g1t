@@ -49,8 +49,8 @@ func TestYaml(t *testing.T) {
 			"[#4682b4::b]fred.blee[#ffffff::-]: [#ffefd5::] <none>",
 		},
 		{
-			"certmanager.k8s.io/cluster-issuer: nameOfClusterIssuer",
-			"[#4682b4::b]certmanager.k8s.io/cluster-issuer[#ffffff::-]: [#ffefd5::]nameOfClusterIssuer",
+			"certmanager.example.com/cluster-issuer: nameOfClusterIssuer",
+			"[#4682b4::b]certmanager.example.com/cluster-issuer[#ffffff::-]: [#ffefd5::]nameOfClusterIssuer",
 		},
 		{
 			"Message: Pod The node was low on resource: [DiskPressure].",

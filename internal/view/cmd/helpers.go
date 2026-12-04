@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 // ToLabels converts a string into a map of labels.
@@ -53,7 +53,7 @@ func ShouldAddSuggest(command, suggest string) (string, bool) {
 }
 
 // SuggestSubCommand suggests namespaces or contexts based on current command.
-func SuggestSubCommand(command string, namespaces client.NamespaceNames, contexts []string) []string {
+func SuggestSubCommand(command string, namespaces []string, contexts []string) []string {
 	p := NewInterpreter(command)
 	var suggests []string
 	switch {
@@ -98,13 +98,13 @@ func SuggestSubCommand(command string, namespaces client.NamespaceNames, context
 	return suggests
 }
 
-func completeNS(s string, nn client.NamespaceNames) []string {
+func completeNS(s string, nn []string) []string {
 	s = strings.ToLower(s)
 	var suggests []string
-	if suggest, ok := ShouldAddSuggest(s, client.NamespaceAll); ok {
+	if suggest, ok := ShouldAddSuggest(s, data.NamespaceAll); ok {
 		suggests = append(suggests, suggest)
 	}
-	for ns := range nn {
+	for _, ns := range nn {
 		if suggest, ok := ShouldAddSuggest(s, ns); ok {
 			suggests = append(suggests, suggest)
 		}

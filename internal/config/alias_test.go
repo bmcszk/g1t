@@ -11,10 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/config/data"
-	"github.com/bmcszk/g1t/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -36,9 +34,9 @@ func TestAliasKeys(t *testing.T) {
 func TestAliasShortNames(t *testing.T) {
 	a := testAliases()
 	ess := config.ShortNames{
-		gvr1: []string{"a1", "a11"},
-		gvr2: []string{"a2"},
-		gvr3: []string{"a3"},
+		"one":   []string{"a1", "a11"},
+		"two":   []string{"a2"},
+		"three": []string{"a3"},
 	}
 	ss := a.ShortNames()
 	assert.Len(t, ss, len(ess))
@@ -52,41 +50,41 @@ func TestAliasShortNames(t *testing.T) {
 
 func TestAliasDefine(t *testing.T) {
 	type aliasDef struct {
-		gvr     *client.GVR
+		target  string
 		aliases []string
 	}
 
 	uu := map[string]struct {
 		aliases            []aliasDef
-		registeredCommands map[string]*client.GVR
+		registeredCommands map[string]string
 	}{
 		"simple": {
 			aliases: []aliasDef{
 				{
-					gvr:     client.NewGVR("one"),
+					target:  "one",
 					aliases: []string{"blee", "duh"},
 				},
 			},
-			registeredCommands: map[string]*client.GVR{
-				"blee": client.NewGVR("one"),
-				"duh":  client.NewGVR("one"),
+			registeredCommands: map[string]string{
+				"blee": "one",
+				"duh":  "one",
 			},
 		},
 		"duplicates": {
 			aliases: []aliasDef{
 				{
-					gvr:     client.NewGVR("one"),
+					target:  "one",
 					aliases: []string{"blee", "duh"},
 				}, {
-					gvr:     client.NewGVR("two"),
+					target:  "two",
 					aliases: []string{"blee", "duh", "fred", "zorg"},
 				},
 			},
-			registeredCommands: map[string]*client.GVR{
-				"blee": client.NewGVR("one"),
-				"duh":  client.NewGVR("one"),
-				"fred": client.NewGVR("two"),
-				"zorg": client.NewGVR("two"),
+			registeredCommands: map[string]string{
+				"blee": "one",
+				"duh":  "one",
+				"fred": "two",
+				"zorg": "two",
 			},
 		},
 	}
@@ -97,13 +95,13 @@ func TestAliasDefine(t *testing.T) {
 			configAlias := config.NewAliases()
 			for _, aliases := range u.aliases {
 				for _, a := range aliases.aliases {
-					configAlias.Define(aliases.gvr, a)
+					configAlias.Define(aliases.target, a)
 				}
 			}
-			for alias, cmd := range u.registeredCommands {
+			for alias, target := range u.registeredCommands {
 				v, ok := configAlias.Get(alias)
 				assert.True(t, ok)
-				assert.Equal(t, cmd, v, "Wrong command for alias "+alias)
+				assert.Equal(t, target, v, "Wrong command for alias "+alias)
 			}
 		})
 	}
@@ -114,7 +112,8 @@ func TestAliasesLoad(t *testing.T) {
 	a := config.NewAliases()
 	require.NoError(t, a.Load(path.Join(config.AppConfigDir, "plain.yaml")))
 
-	assert.Len(t, a.Alias, 55)
+	// The built-in k8s alias table died with the resource model; only file entries remain.
+	assert.Len(t, a.Alias, 9)
 }
 
 func TestAliasesLoadFileInvalidYAML(t *testing.T) {
@@ -151,161 +150,32 @@ func TestAliasesSave(t *testing.T) {
 	assert.Len(t, a.Alias, c)
 }
 
+// TestAliasResolve covers plain alias resolution; the chained GVR/namespace resolver
+// died with the k8s resource model (delete-only strip, t1_2).
 func TestAliasResolve(t *testing.T) {
-	uu := map[string]struct {
-		exp string
-		ok  bool
-		gvr *client.GVR
-		cmd *cmd.Interpreter
-	}{
-		"gvr": {
-			exp: "v1/pods",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods"),
-		},
-
-		"kind": {
-			exp: "pod",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods"),
-		},
-
-		"plural": {
-			exp: "pods",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods"),
-		},
-
-		"short-name": {
-			exp: "po",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods"),
-		},
-
-		"short-name-with-args": {
-			exp: "po 'a in (b,c)' @zorb bozo",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods 'a in (b,c)' @zorb bozo"),
-		},
-
-		"alias": {
-			exp: "pipo",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods"),
-		},
-
-		"toast-command": {
-			exp: "zorg",
-		},
-
-		"alias-no-args": {
-			exp: "wkl",
-			ok:  true,
-			gvr: client.WkGVR,
-			cmd: cmd.NewInterpreter("workloads"),
-		},
-
-		"alias-ns-arg": {
-			exp: "pp",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods default"),
-		},
-
-		"multi-alias-ns-inception": {
-			exp: "ppo",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods 'a=b,b=c' default"),
-		},
-
-		"full-alias": {
-			exp: "ppc",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods @fred 'app=fred' default"),
-		},
-
-		"plain-filter": {
-			exp: "po /fred @bozo ns-1",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods /fred @bozo ns-1"),
-		},
-
-		"alias-filter": {
-			exp: "pipo /fred @bozo ns-1",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods /fred @bozo ns-1"),
-		},
-
-		"complex-filter": {
-			exp: "ppc /fred @bozo ns-1",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods @bozo /fred 'app=fred' ns-1"),
-		},
-
-		"filtered": {
-			exp: "pc",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods /cilium kube-system"),
-		},
-
-		"labels-in": {
-			exp: "ppp",
-			ok:  true,
-			gvr: client.PodGVR,
-			cmd: cmd.NewInterpreter("v1/pods 'app in (be,fe)'"),
-		},
-	}
-
+	// given
 	a := config.NewAliases()
-	a.Define(client.PodGVR, "po", "pipo", "pod")
-	a.Define(client.PodGVR, client.PodGVR.String())
-	a.Define(client.PodGVR, client.PodGVR.AsResourceName())
-	a.Define(client.WkGVR, client.WkGVR.String(), "workload", "wkl")
-	a.Define(client.NewGVR("pod default"), "pp")
-	a.Define(client.NewGVR("pipo a=b,b=c default"), "ppo")
-	a.Define(client.NewGVR("pod default app=fred @fred"), "ppc")
-	a.Define(client.NewGVR("pod /cilium kube-system"), "pc")
-	a.Define(client.NewGVR("pod 'app in (be,fe)'"), "ppp")
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			p := cmd.NewInterpreter(u.exp)
-			gvr, ok := a.Resolve(p)
-			assert.Equal(t, u.ok, ok)
-			if ok {
-				assert.Equal(t, u.gvr, gvr)
-				assert.Equal(t, u.cmd.GetLine(), p.GetLine())
-			}
-		})
-	}
+	a.Define("v1/pods", "po")
+
+	// when
+	target, ok := a.Resolve("po")
+
+	// then
+	require.True(t, ok)
+	assert.Equal(t, "v1/pods", target)
+
+	_, ok = a.Resolve("unknown")
+	assert.False(t, ok)
 }
 
 // Helpers...
 
-var (
-	gvr1 = client.NewGVR("gvr1")
-	gvr2 = client.NewGVR("gvr2")
-	gvr3 = client.NewGVR("gvr3")
-)
-
 func testAliases() *config.Aliases {
 	a := config.NewAliases()
-	a.Alias["a1"] = gvr1
-	a.Alias["a11"] = gvr1
-	a.Alias["a2"] = gvr2
-	a.Alias["a3"] = gvr3
+	a.Alias["a1"] = "one"
+	a.Alias["a11"] = "one"
+	a.Alias["a2"] = "two"
+	a.Alias["a3"] = "three"
 
 	return a
 }

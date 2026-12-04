@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bmcszk/g1t/internal/config/mock"
+	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/stretchr/testify/assert"
@@ -25,7 +25,7 @@ func TestFlash(t *testing.T) {
 		"err":  {l: model.FlashErr, i: "hello", e: "😡 hello\n"},
 	}
 
-	a := ui.NewApp(mock.NewMockConfig(t), "test")
+	a := ui.NewApp(config.NewConfig(), "test")
 	f := ui.NewFlash(a)
 	f.SetTestMode(true)
 	ctx, cancel := context.WithCancel(context.Background())

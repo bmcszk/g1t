@@ -9,7 +9,6 @@ import (
 	"sort"
 	"strconv"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/render"
@@ -17,10 +16,10 @@ import (
 	"github.com/bmcszk/g1t/internal/view/cmd"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"k8s.io/apimachinery/pkg/labels"
 )
 
 const (
+	helpCmdName  = "help"
 	helpTitle    = "Help"
 	helpTitleFmt = " [aqua::b]%s "
 )
@@ -40,14 +39,14 @@ type Help struct {
 // NewHelp returns a new help viewer.
 func NewHelp(app *App) *Help {
 	return &Help{
-		Table: NewTable(client.HlpGVR),
+		Table: NewTable(helpCmdName),
 		hints: app.Content.Top().Hints,
 	}
 }
 
-func (*Help) SetCommand(*cmd.Interpreter)            {}
-func (*Help) SetFilter(string, bool)                 {}
-func (*Help) SetLabelSelector(labels.Selector, bool) {}
+func (*Help) SetCommand(*cmd.Interpreter) {}
+func (*Help) SetFilter(string, bool)      {}
+func (*Help) SetLabelSelector(any, bool)  {}
 
 // Init initializes the component.
 func (h *Help) Init(ctx context.Context) error {

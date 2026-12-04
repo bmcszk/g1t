@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -20,7 +19,7 @@ apiVersion: v1
     the secret name you want to quote to use tls.","title":"secretName","type":"string"}},"required":["http","class","classInSpec"],"type":"object"}
 `
 
-	v := NewLiveView(NewApp(mock.NewMockConfig(t)), "fred", nil)
+	v := newLiveView(NewApp(config.NewConfig()), "fred")
 	require.NoError(t, v.Init(context.Background()))
 	v.text.SetText(colorizeYAML(config.Yaml{}, s))
 

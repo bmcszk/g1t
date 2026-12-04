@@ -5,22 +5,39 @@ package model1
 
 import (
 	"errors"
-	"fmt"
 	"log/slog"
 	"math"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/fvbommel/sortorder"
-	"k8s.io/apimachinery/pkg/api/resource"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	k8sruntime "k8s.io/apimachinery/pkg/runtime"
 )
 
 var ErrCustomColumn = errors.New("custom column resolution error")
+
+// capacityScales maps a quantity suffix to its multiplier.
+var capacityScales = map[string]float64{
+	"":   1,
+	"n":  1e-9,
+	"u":  1e-6,
+	"m":  1e-3,
+	"k":  1e3,
+	"M":  1e6,
+	"G":  1e9,
+	"T":  1e12,
+	"P":  1e15,
+	"E":  1e18,
+	"Ki": 1 << 10,
+	"Mi": 1 << 20,
+	"Gi": 1 << 30,
+	"Ti": 1 << 40,
+	"Pi": 1 << 50,
+	"Ei": 1 << 60,
+}
 
 // parallelRender fans work across NumCPU batch workers.
 func parallelRender(n int, fn func(i int) error) error {
@@ -60,21 +77,9 @@ func parallelRender(n int, fn func(i int) error) error {
 	return firstErr
 }
 
-func Hydrate(ns string, oo []k8sruntime.Object, rr Rows, re Renderer) error {
+func Hydrate(ns string, oo []any, rr Rows, re Renderer) error {
 	return parallelRender(len(oo), func(i int) error {
 		return handleRenderErr(re.Render(oo[i], ns, &rr[i]))
-	})
-}
-
-func GenericHydrate(ns string, table *metav1.Table, rr Rows, re Renderer) error {
-	gr, ok := re.(Generic)
-	if !ok {
-		return fmt.Errorf("expecting generic renderer but got %T", re)
-	}
-	gr.SetTable(ns, table)
-
-	return parallelRender(len(table.Rows), func(i int) error {
-		return handleRenderErr(gr.Render(table.Rows[i], ns, &rr[i]))
 	})
 }
 
@@ -176,17 +181,35 @@ func runesToNum(rr []rune) int64 {
 	return r
 }
 
+// ParseCapacity converts a capacity string to a base-unit number.
+// TODO(t1_3): seam — replaces k8s resource.Quantity; only common suffixes are honoured.
+func ParseCapacity(capacity string) (int64, bool) {
+	n := capacityToNumber(capacity)
+
+	return n, n != math.MaxInt64
+}
+
+// capacityToNumber converts a capacity string to a base-unit number for sorting.
+// TODO(t1_3): seam — replaces k8s resource.Quantity; only common suffixes are honoured.
 func capacityToNumber(capacity string) int64 {
-	if strings.TrimSpace(capacity) == "" {
+	s := strings.TrimSpace(capacity)
+	if s == "" {
 		return 0
 	}
-	// Placeholders such as n/a or <none>, or any other text, are not quantities
-	// and sort last, like placeholder ages do.
-	quantity, err := resource.ParseQuantity(strings.TrimSpace(capacity))
+	i := len(s)
+	for i > 0 && (s[i-1] < '0' || s[i-1] > '9') && s[i-1] != '.' {
+		i--
+	}
+	num, err := strconv.ParseFloat(s[:i], 64)
 	if err != nil {
 		return math.MaxInt64
 	}
-	return quantity.Value()
+	scale, ok := capacityScales[s[i:]]
+	if !ok {
+		return math.MaxInt64
+	}
+
+	return int64(num * scale)
 }
 
 // Less return true if v1 sorts before v2.

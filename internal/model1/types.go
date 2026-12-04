@@ -8,7 +8,6 @@ import (
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/derailed/tcell/v2"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const (
@@ -55,16 +54,4 @@ type Renderer interface {
 
 	// Healthy checks if the resource is healthy.
 	Healthy(ctx context.Context, o any) error
-}
-
-// Generic represents a generic resource.
-type Generic interface {
-	// SetTable sets up the resource tabular definition.
-	SetTable(ns string, table *metav1.Table)
-
-	// Header returns a resource header.
-	Header(ns string) Header
-
-	// Render renders the resource.
-	Render(o any, ns string, row *Row) error
 }

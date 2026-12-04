@@ -12,8 +12,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config/data"
+	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
@@ -33,7 +33,7 @@ func computeFilename(dumpPath, ns, title, path string) (string, error) {
 	}
 
 	var fName string
-	if ns == client.ClusterScope {
+	if ns == cfgdata.ClusterScope {
 		fName = fmt.Sprintf(ui.NoNSFmat, name, now)
 	} else {
 		fName = fmt.Sprintf(ui.FullFmat, name, ns, now)
@@ -44,8 +44,8 @@ func computeFilename(dumpPath, ns, title, path string) (string, error) {
 
 func saveTable(dir, title, path string, mdata *model1.TableData) (string, error) {
 	ns := mdata.GetNamespace()
-	if client.IsClusterWide(ns) {
-		ns = client.NamespaceAll
+	if ns == cfgdata.BlankNamespace || ns == cfgdata.NamespaceAll || ns == cfgdata.ClusterScope {
+		ns = cfgdata.NamespaceAll
 	}
 
 	fPath, err := computeFilename(dir, ns, title, path)
@@ -55,7 +55,7 @@ func saveTable(dir, title, path string, mdata *model1.TableData) (string, error)
 	slog.Debug("Saving table to disk", slogs.FileName, fPath)
 
 	mod := os.O_CREATE | os.O_WRONLY
-	out, err := os.OpenFile(fPath, mod, 0600)
+	out, err := os.OpenFile(fPath, mod, 0o600)
 	if err != nil {
 		return "", err
 	}

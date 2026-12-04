@@ -11,10 +11,12 @@ import (
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/derailed/tview"
-	"k8s.io/kubectl/pkg/cmd/get"
 )
 
-var fullRX = regexp.MustCompile(`^([\w\s%/-]+):?([\w\W]*?)(?:\|([NTWSLRH]{0,3}))?$`)
+var (
+	fullRX     = regexp.MustCompile(`^([\w\s%/-]+):?([\w\W]*?)(?:\|([NTWSLRH]{0,3}))?$`)
+	jsonPathRX = regexp.MustCompile(`^\{\.?([^{}]+)\}$|^\.?([^{}]+)$`)
+)
 
 type colAttr byte
 
@@ -80,10 +82,11 @@ type colDef struct {
 func parse(s string) (colDef, error) {
 	mm := fullRX.FindStringSubmatch(s)
 	if len(mm) == 4 {
-		spec, err := get.RelaxedJSONPathExpression(mm[2])
+		spec, err := relaxedJSONPathExpression(mm[2])
 		if err != nil {
 			return colDef{idx: -1}, err
 		}
+
 		return colDef{
 			name:     mm[1],
 			idx:      -1,
@@ -93,6 +96,27 @@ func parse(s string) (colDef, error) {
 	}
 
 	return colDef{idx: -1}, fmt.Errorf("invalid column definition %q", s)
+}
+
+// relaxedJSONPathExpression normalizes a jsonpath expression to {.field.subfield},
+// accepting the same relaxed forms as kubectl custom columns.
+func relaxedJSONPathExpression(pathExpression string) (string, error) {
+	if pathExpression == "" {
+		return pathExpression, nil
+	}
+	mm := jsonPathRX.FindStringSubmatch(pathExpression)
+	if mm == nil {
+		return "", fmt.Errorf("unexpected path string, expected a 'name1.name2' or '.name1.name2' or '{name1.name2}' or '{.name1.name2}'")
+	}
+	if len(mm) != 3 {
+		return "", fmt.Errorf("unexpected submatch list: %v", mm)
+	}
+	fieldSpec := mm[1]
+	if len(fieldSpec) == 0 {
+		fieldSpec = mm[2]
+	}
+
+	return fmt.Sprintf("{.%s}", fieldSpec), nil
 }
 
 func (c colDef) toHeaderCol() model1.HeaderColumn {

@@ -6,13 +6,17 @@ package view_test
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config/mock"
+	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/view"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestAppNew(t *testing.T) {
-	a := view.NewApp(mock.NewMockConfig(t))
+	// The app writes aliases/context configs relative to the config dirs.
+	t.Setenv(config.K9sEnvConfigDir, t.TempDir())
+	require.NoError(t, config.InitLocs())
+	a := view.NewApp(config.NewConfig())
 	_ = a.Init("blee", 10)
 
 	assert.Equal(t, 14, a.GetActions().Len())

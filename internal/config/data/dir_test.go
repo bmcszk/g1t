@@ -10,11 +10,9 @@ import (
 	"testing"
 
 	"github.com/bmcszk/g1t/internal/config/data"
-	"github.com/bmcszk/g1t/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
 
 func init() {
@@ -23,39 +21,33 @@ func init() {
 
 func TestDirLoad(t *testing.T) {
 	uu := map[string]struct {
-		dir   string
-		flags *genericclioptions.ConfigFlags
-		err   error
-		cfg   *data.Config
+		dir string
+		ct  string
+		err error
+		cfg *data.Config
 	}{
 		"happy-cl-1-ct-1": {
-			dir:   "testdata/data/k9s",
-			flags: makeFlags("cl-1", "ct-1-1"),
-			cfg:   mustLoadConfig("testdata/configs/ct-1-1.yaml"),
+			dir: "testdata/data/k9s/cl-1",
+			ct:  "ct-1-1",
+			cfg: mustLoadConfig("testdata/configs/ct-1-1.yaml"),
 		},
 
 		"happy-cl-1-ct2": {
-			dir:   "testdata/data/k9s",
-			flags: makeFlags("cl-1", "ct-1-2"),
-			cfg:   mustLoadConfig("testdata/configs/ct-1-2.yaml"),
+			dir: "testdata/data/k9s/cl-1",
+			ct:  "ct-1-2",
+			cfg: mustLoadConfig("testdata/configs/ct-1-2.yaml"),
 		},
 
 		"happy-cl-2": {
-			dir:   "testdata/data/k9s",
-			flags: makeFlags("cl-2", "ct-2-1"),
-			cfg:   mustLoadConfig("testdata/configs/ct-2-1.yaml"),
+			dir: "testdata/data/k9s/cl-2",
+			ct:  "ct-2-1",
+			cfg: mustLoadConfig("testdata/configs/ct-2-1.yaml"),
 		},
 
 		"toast": {
-			dir:   "/tmp/data/k9s",
-			flags: makeFlags("cl-test", "ct-test-1"),
-			cfg:   mustLoadConfig("testdata/configs/def_ct.yaml"),
-		},
-
-		"non-sanitized-path": {
-			dir:   "/tmp/data/k9s",
-			flags: makeFlags("arn:aws:eks:eu-central-1:xxx:cluster/fred-blee", "fred-blee"),
-			cfg:   mustLoadConfig("testdata/configs/aws_ct.yaml"),
+			dir: "/tmp/data/k9s",
+			ct:  "ct-test-1",
+			cfg: mustLoadConfig("testdata/configs/def_ct.yaml"),
 		},
 	}
 
@@ -67,19 +59,14 @@ func TestDirLoad(t *testing.T) {
 				return
 			}
 
-			ks := mock.NewMockKubeSettings(u.flags)
 			if strings.Index(u.dir, "/tmp") == 0 {
-				require.NoError(t, mock.EnsureDir(u.dir))
+				require.NoError(t, ensureDir(u.dir))
 			}
 
-			d := data.NewDir(u.dir)
-			ct, err := ks.CurrentContext()
-			require.NoError(t, err)
-			if err != nil {
-				return
-			}
+			// when
+			cfg, err := data.NewDir(u.dir).Load(u.ct)
 
-			cfg, err := d.Load(*u.flags.Context, ct)
+			// then
 			assert.Equal(t, u.err, err)
 			if u.err == nil {
 				assert.Equal(t, u.cfg, cfg)
@@ -90,11 +77,14 @@ func TestDirLoad(t *testing.T) {
 
 // Helpers...
 
-func makeFlags(cl, ct string) *genericclioptions.ConfigFlags {
-	return &genericclioptions.ConfigFlags{
-		ClusterName: &cl,
-		Context:     &ct,
+func ensureDir(d string) error {
+	if _, err := os.Stat(d); err == nil {
+		if e := os.RemoveAll(d); e != nil {
+			return e
+		}
 	}
+
+	return os.MkdirAll(d, 0o700)
 }
 
 func mustLoadConfig(cfg string) *data.Config {

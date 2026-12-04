@@ -6,9 +6,6 @@ package data
 import (
 	"os"
 	"sync"
-
-	"github.com/bmcszk/g1t/internal/client"
-	"k8s.io/client-go/tools/clientcmd/api"
 )
 
 // Context tracks K9s context configuration.
@@ -33,24 +30,6 @@ func NewContext() *Context {
 	}
 }
 
-// NewContextFromConfig returns a config based on a kubecontext.
-func NewContextFromConfig(cfg *api.Context) *Context {
-	ct := NewContext()
-	ct.Namespace, ct.ClusterName = NewActiveNamespace(cfg.Namespace), cfg.Cluster
-
-	return ct
-}
-
-// NewContextFromKubeConfig returns a new instance based on kubesettings or an error.
-func NewContextFromKubeConfig(ks KubeSettings) (*Context, error) {
-	ct, err := ks.CurrentContext()
-	if err != nil {
-		return nil, err
-	}
-
-	return NewContextFromConfig(ct), nil
-}
-
 func (c *Context) merge(old *Context) {
 	if old == nil || old.Namespace == nil {
 		return
@@ -69,11 +48,10 @@ func (c *Context) GetClusterName() string {
 }
 
 // Validate ensures a context config is tip top.
-func (c *Context) Validate(conn client.Connection, _, clusterName string) {
+func (c *Context) Validate() {
 	c.mx.Lock()
 	defer c.mx.Unlock()
 
-	c.ClusterName = clusterName
 	if b := os.Getenv(envFGNodeShell); b != "" {
 		c.FeatureGates.NodeShell = defaultFGNodeShell()
 	}
@@ -81,7 +59,6 @@ func (c *Context) Validate(conn client.Connection, _, clusterName string) {
 	if c.Namespace == nil {
 		c.Namespace = NewNamespace()
 	}
-	c.Namespace.Validate(conn)
 
 	if c.View == nil {
 		c.View = NewView()

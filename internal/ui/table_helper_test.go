@@ -8,7 +8,6 @@ import (
 
 	"github.com/bmcszk/g1t/internal/render"
 	"github.com/stretchr/testify/assert"
-	"k8s.io/apimachinery/pkg/labels"
 )
 
 func TestTruncate(t *testing.T) {
@@ -35,28 +34,29 @@ func TestTruncate(t *testing.T) {
 }
 
 func TestExtractLabelSelector(t *testing.T) {
-	sel, _ := labels.Parse("app=fred,env=blee")
 	uu := map[string]struct {
 		sel string
-		err error
-		e   labels.Selector
+		e   string
 	}{
 		"cool": {
 			sel: "-l app=fred,env=blee",
-			e:   sel,
+			e:   "app=fred,env=blee",
 		},
 
 		"no-space": {
 			sel: "-lapp=fred,env=blee",
-			e:   sel,
+			e:   "app=fred,env=blee",
 		},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
+			// when
 			sel, err := ExtractLabelSelector(u.sel)
-			assert.Equal(t, u.err, err)
+
+			// then
+			assert.NoError(t, err)
 			assert.Equal(t, u.e, sel)
 		})
 	}

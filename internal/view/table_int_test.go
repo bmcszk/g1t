@@ -14,9 +14,7 @@ import (
 	"time"
 
 	"github.com/bmcszk/g1t/internal"
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/config/mock"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
@@ -25,9 +23,6 @@ import (
 	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 func TestHeaderIndex(t *testing.T) {
@@ -59,7 +54,7 @@ func TestHeaderIndex(t *testing.T) {
 
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
-			ta := NewTable(client.NewGVR("test"))
+			ta := NewTable("test")
 			require.NoError(t, ta.Init(makeContext(t)))
 			for i, c := range u.cells {
 				ta.AddHeaderCell(i, model1.HeaderColumn{Name: c})
@@ -73,7 +68,7 @@ func TestHeaderIndex(t *testing.T) {
 }
 
 func TestTableSave(t *testing.T) {
-	v := NewTable(client.NewGVR("test"))
+	v := NewTable("test")
 	require.NoError(t, v.Init(makeContext(t)))
 	v.SetTitle("k9s-test")
 
@@ -95,17 +90,17 @@ func TestComputeFilenameKeepsDirCase(t *testing.T) {
 	assert.Equal(t, dir, filepath.Dir(f))
 	assert.True(t, strings.HasPrefix(filepath.Base(f), "pods-default-"), filepath.Base(f))
 
-	f, err = saveTable(dir, "Pods", "", model1.NewTableData(client.PodGVR))
+	f, err = saveTable(dir, "Pods", "", model1.NewTableData("v1/pods"))
 	require.NoError(t, err)
 	assert.FileExists(t, f)
 }
 
 func TestTableNew(t *testing.T) {
-	v := NewTable(client.NewGVR("test"))
+	v := NewTable("test")
 	require.NoError(t, v.Init(makeContext(t)))
 
 	data := model1.NewTableDataWithRows(
-		client.NewGVR("test"),
+		"test",
 		model1.Header{
 			model1.HeaderColumn{Name: "NAMESPACE"},
 			model1.HeaderColumn{Name: "NAME", Attrs: model1.Attrs{Align: tview.AlignRight}},
@@ -132,7 +127,7 @@ func TestTableNew(t *testing.T) {
 }
 
 func TestTableViewFilter(t *testing.T) {
-	v := NewTable(client.NewGVR("test"))
+	v := NewTable("test")
 	require.NoError(t, v.Init(makeContext(t)))
 	v.SetModel(&mockTableModel{})
 	v.Refresh()
@@ -144,7 +139,7 @@ func TestTableViewFilter(t *testing.T) {
 }
 
 func TestTableViewSort(t *testing.T) {
-	v := NewTable(client.NewGVR("test"))
+	v := NewTable("test")
 	require.NoError(t, v.Init(makeContext(t)))
 	v.SetModel(new(mockTableModel))
 
@@ -194,8 +189,8 @@ var _ ui.Tabular = (*mockTableModel)(nil)
 
 func (*mockTableModel) SetViewSetting(context.Context, *config.ViewSetting) {}
 func (*mockTableModel) SetInstance(string)                                  {}
-func (*mockTableModel) SetLabelSelector(labels.Selector)                    {}
-func (*mockTableModel) GetLabelSelector() labels.Selector                   { return nil }
+func (*mockTableModel) SetLabelSelector(any)                                {}
+func (*mockTableModel) GetLabelSelector() any                               { return nil }
 func (*mockTableModel) Empty() bool                                         { return false }
 func (*mockTableModel) RowCount() int                                       { return 1 }
 func (*mockTableModel) HasMetrics() bool                                    { return true }
@@ -208,15 +203,18 @@ func (*mockTableModel) ToggleToast()                                        {}
 func (*mockTableModel) AddListener(model.TableListener)                     {}
 func (*mockTableModel) RemoveListener(model.TableListener)                  {}
 func (*mockTableModel) Watch(context.Context) error                         { return nil }
-func (*mockTableModel) Get(context.Context, string) (runtime.Object, error) {
+func (*mockTableModel) Get(context.Context, string) (any, error) {
 	return nil, nil
 }
-func (*mockTableModel) Delete(context.Context, string, *metav1.DeletionPropagation, dao.Grace) error {
+
+func (*mockTableModel) Delete(context.Context, string, any, dao.Grace) error {
 	return nil
 }
+
 func (*mockTableModel) Describe(context.Context, string) (string, error) {
 	return "", nil
 }
+
 func (*mockTableModel) ToYAML(context.Context, string) (string, error) {
 	return "", nil
 }
@@ -225,7 +223,7 @@ func (*mockTableModel) SetRefreshRate(time.Duration) {}
 
 func makeTableData() *model1.TableData {
 	return model1.NewTableDataWithRows(
-		client.NewGVR("test"),
+		"test",
 		model1.Header{
 			model1.HeaderColumn{Name: "NAMESPACE"},
 			model1.HeaderColumn{Name: "NAME", Attrs: model1.Attrs{Align: tview.AlignRight}},
@@ -259,7 +257,9 @@ func makeTableData() *model1.TableData {
 }
 
 func makeContext(t *testing.T) context.Context {
-	a := NewApp(mock.NewMockConfig(t))
+	t.Helper()
+	config.AppContextsDir = t.TempDir()
+	a := NewApp(config.NewConfig())
 	ctx := context.WithValue(context.Background(), internal.KeyApp, a)
 	return context.WithValue(ctx, internal.KeyStyles, a.Styles)
 }
@@ -267,10 +267,10 @@ func makeContext(t *testing.T) context.Context {
 func ensureDumpDir(n string) error {
 	config.AppDumpsDir = n
 	if _, err := os.Stat(n); errors.Is(err, fs.ErrNotExist) {
-		return os.Mkdir(n, 0700)
+		return os.Mkdir(n, 0o700)
 	}
 	if err := os.RemoveAll(n); err != nil {
 		return err
 	}
-	return os.Mkdir(n, 0700)
+	return os.Mkdir(n, 0o700)
 }

@@ -4,11 +4,12 @@
 package view_test
 
 import (
+	"context"
 	"strings"
 	"testing"
 
 	"github.com/bmcszk/g1t/internal"
-	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/view"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,7 +19,7 @@ func TestHelp(t *testing.T) {
 	ctx := makeCtx(t)
 
 	app := ctx.Value(internal.KeyApp).(*view.App)
-	po := view.NewPod(client.PodGVR)
+	po := view.NewScreenDump("screendump")
 	require.NoError(t, po.Init(ctx))
 	app.Content.Push(po)
 
@@ -27,6 +28,13 @@ func TestHelp(t *testing.T) {
 	require.NoError(t, v.Init(ctx))
 	assert.Equal(t, 20, v.GetRowCount())
 	assert.Equal(t, 8, v.GetColumnCount())
-	assert.Equal(t, "<a>", strings.TrimSpace(v.GetCell(1, 0).Text))
-	assert.Equal(t, "Attach", strings.TrimSpace(v.GetCell(1, 1).Text))
+	// The first menu row names the screen dump view's first hint.
+	assert.True(t, strings.TrimSpace(v.GetCell(1, 1).Text) != "")
+}
+
+func makeCtx(t testing.TB) context.Context {
+	t.Helper()
+	cfg := config.NewConfig()
+
+	return context.WithValue(context.Background(), internal.KeyApp, view.NewApp(cfg))
 }

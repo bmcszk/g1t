@@ -10,7 +10,6 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/config/json"
 	"github.com/bmcszk/g1t/internal/slogs"
@@ -83,9 +82,9 @@ func (n *CustomJumps) Load(path string) error {
 	return nil
 }
 
-// GetRule returns the jump rule for a given GVR, if one exists.
-func (n *CustomJumps) GetRule(gvr *client.GVR) (*JumpRule, bool) {
-	if rule, ok := n.Jumps[gvr.String()]; ok {
+// GetRule returns the jump rule for a given command, if one exists.
+func (n *CustomJumps) GetRule(cmd string) (*JumpRule, bool) {
+	if rule, ok := n.Jumps[cmd]; ok {
 		return &rule, true
 	}
 

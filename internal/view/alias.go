@@ -7,7 +7,7 @@ import (
 	"context"
 
 	"github.com/bmcszk/g1t/internal"
-	"github.com/bmcszk/g1t/internal/client"
+	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/derailed/tcell/v2"
 )
@@ -20,7 +20,7 @@ type Alias struct {
 }
 
 // NewAlias returns a new alias view.
-func NewAlias(gvr *client.GVR) ResourceViewer {
+func NewAlias(gvr string) ResourceViewer {
 	a := Alias{
 		ResourceViewer: NewBrowser(gvr),
 	}
@@ -37,7 +37,7 @@ func (a *Alias) Init(ctx context.Context) error {
 	if err := a.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	a.GetTable().GetModel().SetNamespace(client.NotNamespaced)
+	a.GetTable().GetModel().SetNamespace(cfgdata.ClusterScope)
 
 	return nil
 }
@@ -66,7 +66,7 @@ func (a *Alias) gotoCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if path == "" {
 		return evt
 	}
-	a.App().gotoResource(client.NewGVR(path).String(), "", true, true)
+	a.App().gotoResource(path, "", true, true)
 
 	return nil
 }

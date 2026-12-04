@@ -8,7 +8,6 @@ import (
 	"os"
 	"sync"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/slogs"
@@ -134,11 +133,6 @@ func (a *App) StylesChanged(s *config.Styles) {
 	} else {
 		slog.Error("Main panel not found", slogs.Subsys, "styles", slogs.Component, "app")
 	}
-}
-
-// Conn returns an api server connection.
-func (a *App) Conn() client.Connection {
-	return a.Config.GetConnection()
 }
 
 func (a *App) bindKeys() {

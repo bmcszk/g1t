@@ -11,9 +11,6 @@ import (
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 const (
@@ -39,7 +36,7 @@ type Namespaceable interface {
 // Lister tracks resource getter.
 type Lister interface {
 	// Get returns a resource instance.
-	Get(ctx context.Context, path string) (runtime.Object, error)
+	Get(ctx context.Context, path string) (any, error)
 }
 
 // Tabular represents a tabular model.
@@ -51,10 +48,11 @@ type Tabular interface {
 	SetInstance(string)
 
 	// SetLabelSelector sets the label selector.
-	SetLabelSelector(labels.Selector)
+	// TODO(t1_3): seam — was labels.Selector.
+	SetLabelSelector(any)
 
 	// GetLabelSelector fetch the label filter.
-	GetLabelSelector() labels.Selector
+	GetLabelSelector() any
 
 	// Empty returns true if model has no data.
 	Empty() bool
@@ -81,7 +79,8 @@ type Tabular interface {
 	RemoveListener(model.TableListener)
 
 	// Delete a resource.
-	Delete(context.Context, string, *metav1.DeletionPropagation, dao.Grace) error
+	// TODO(t1_3): seam — the propagation argument was *metav1.DeletionPropagation.
+	Delete(context.Context, string, any, dao.Grace) error
 
 	// SetViewSetting injects custom cols specification.
 	SetViewSetting(context.Context, *config.ViewSetting)

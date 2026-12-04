@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/config/mock"
+	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
@@ -18,7 +18,8 @@ import (
 
 func newHeaderTestApp(t *testing.T) (*App, *tview.Flex, tcell.SimulationScreen) {
 	t.Helper()
-	a := NewApp(mock.NewMockConfig(t))
+	config.AppContextsDir = t.TempDir()
+	a := NewApp(config.NewConfig())
 	a.Config.K9s.UI.Splashless = true
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
@@ -90,7 +91,7 @@ func TestHeaderStockAndCustomLayoutParity(t *testing.T) {
 					rects = append(rects, [4]int{x, y, w, h})
 				}
 				if tc.header {
-					for _, p := range []tview.Primitive{a.clusterInfo(), a.Menu(), a.Logo()} {
+					for _, p := range []tview.Primitive{a.Menu(), a.Logo()} {
 						x, y, w, h := p.GetRect()
 						rects = append(rects, [4]int{x, y, w, h})
 					}

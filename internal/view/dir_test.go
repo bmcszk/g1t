@@ -15,6 +15,7 @@ func TestDir(t *testing.T) {
 	v := view.NewDir("/fred")
 
 	require.NoError(t, v.Init(makeCtx(t)))
-	assert.Equal(t, "Directory", v.Name())
-	assert.Len(t, v.Hints(), 9)
+	assert.Equal(t, "dir", v.Name())
+	// The apply/delete manifest actions died with the k8s exec path.
+	assert.Len(t, v.Hints(), 6)
 }

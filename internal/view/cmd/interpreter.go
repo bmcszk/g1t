@@ -5,11 +5,11 @@ package cmd
 
 import (
 	"log/slog"
+	"slices"
 	"strings"
 
-	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/slogs"
-	"k8s.io/apimachinery/pkg/labels"
 )
 
 // Interpreter tracks user prompt input.
@@ -34,16 +34,16 @@ func NewInterpreter(s string, aliases ...string) *Interpreter {
 
 // ClearNS clears the current namespace if any.
 func (c *Interpreter) ClearNS() {
-	c.SwitchNS(client.BlankNamespace)
+	c.SwitchNS(data.BlankNamespace)
 }
 
 // SwitchNS replaces the current namespace with the provided one.
 func (c *Interpreter) SwitchNS(ns string) {
-	if ons, ok := c.NSArg(); ok && ons != client.BlankNamespace {
+	if ons, ok := c.NSArg(); ok && ons != data.BlankNamespace {
 		c.Reset(strings.TrimSpace(strings.Replace(c.line, " "+ons, " "+ns, 1)), "")
 		return
 	}
-	if ns != client.BlankNamespace {
+	if ns != data.BlankNamespace {
 		c.Reset(strings.TrimSpace(c.line)+" "+ns, "")
 	}
 }
@@ -172,37 +172,37 @@ func (c *Interpreter) IsCowCmd() bool {
 
 // IsHelpCmd returns true if help cmd is detected.
 func (c *Interpreter) IsHelpCmd() bool {
-	return helpCmd.Has(c.cmd)
+	return slices.Contains(helpCmd, c.cmd)
 }
 
 // IsBailCmd returns true if quit cmd is detected.
 func (c *Interpreter) IsBailCmd() bool {
-	return bailCmd.Has(c.cmd)
+	return slices.Contains(bailCmd, c.cmd)
 }
 
 // IsAliasCmd returns true if alias cmd is detected.
 func (c *Interpreter) IsAliasCmd() bool {
-	return aliasCmd.Has(c.cmd)
+	return slices.Contains(aliasCmd, c.cmd)
 }
 
 // IsXrayCmd returns true if xray cmd is detected.
 func (c *Interpreter) IsXrayCmd() bool {
-	return xrayCmd.Has(c.cmd)
+	return slices.Contains(xrayCmd, c.cmd)
 }
 
 // IsContextCmd returns true if context cmd is detected.
 func (c *Interpreter) IsContextCmd() bool {
-	return contextCmd.Has(c.cmd)
+	return slices.Contains(contextCmd, c.cmd)
 }
 
 // IsNamespaceCmd returns true if ns cmd is detected.
 func (c *Interpreter) IsNamespaceCmd() bool {
-	return namespaceCmd.Has(c.cmd)
+	return slices.Contains(namespaceCmd, c.cmd)
 }
 
 // IsDirCmd returns true if dir cmd is detected.
 func (c *Interpreter) IsDirCmd() bool {
-	return dirCmd.Has(c.cmd)
+	return slices.Contains(dirCmd, c.cmd)
 }
 
 // IsRBACCmd returns true if rbac cmd is detected.
@@ -299,7 +299,7 @@ func (c *Interpreter) FuzzyArg() (string, bool) {
 func (c *Interpreter) NSArg() (string, bool) {
 	ns, ok := c.args[nsKey]
 
-	return ns, ok && ns != client.BlankNamespace
+	return ns, ok && ns != data.BlankNamespace
 }
 
 // HasContext returns the current context if any.
@@ -309,7 +309,10 @@ func (c *Interpreter) HasContext() (string, bool) {
 	return ctx, ok && ctx != ""
 }
 
-// LabelsSelector returns the label selector if any.
-func (c *Interpreter) LabelsSelector() (labels.Selector, error) {
-	return labels.Parse(c.args[labelKey])
+// LabelsSelector returns the label query if any.
+// TODO(t1_3): seam — was labels.Selector.
+func (c *Interpreter) LabelsSelector() (string, bool) {
+	q := c.args[labelKey]
+
+	return q, q != ""
 }

@@ -7,14 +7,11 @@ import (
 	"context"
 	"time"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 	"github.com/derailed/tview"
 	"github.com/sahilm/fuzzy"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 const (
@@ -35,7 +32,8 @@ type ViewerToggleOpts map[string]bool
 type ResourceViewer interface {
 	GetPath() string
 	Filter(string)
-	GVR() *client.GVR
+	// TODO(t1_3): seam — resource identity, was *client.GVR.
+	GVR() string
 	ClearFilter()
 	Peek() []string
 	SetOptions(context.Context, ViewerToggleOpts)
@@ -110,16 +108,17 @@ type Filterer interface {
 	SetFilter(string, bool)
 
 	// SetLabelSelector sets the label selector.
-	SetLabelSelector(labels.Selector, bool)
+	// TODO(t1_3): seam — was labels.Selector.
+	SetLabelSelector(any, bool)
 }
 
 // Cruder performs crud operations.
 type Cruder interface {
 	// List returns a collection of resources.
-	List(ctx context.Context, ns string) ([]runtime.Object, error)
+	List(ctx context.Context, ns string) ([]any, error)
 
 	// Get returns a resource instance.
-	Get(ctx context.Context, path string) (runtime.Object, error)
+	Get(ctx context.Context, path string) (any, error)
 }
 
 // Lister represents a resource lister.
@@ -136,7 +135,7 @@ type Describer interface {
 	ToYAML(ctx context.Context, path string) (string, error)
 
 	// Describe returns a resource description.
-	Describe(client client.Connection, gvr, path string) (string, error)
+	Describe(gvr, path string) (string, error)
 }
 
 // TreeRenderer represents an xray node.

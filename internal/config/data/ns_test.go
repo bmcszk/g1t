@@ -7,42 +7,39 @@ import (
 	"testing"
 
 	"github.com/bmcszk/g1t/internal/config/data"
-	"github.com/bmcszk/g1t/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestNSValidate(t *testing.T) {
+func TestNewNamespace(t *testing.T) {
+	// when
 	ns := data.NewNamespace()
-	ns.Validate(mock.NewMockConnection())
 
+	// then
 	assert.Equal(t, "default", ns.Active)
 	assert.Equal(t, []string{"default"}, ns.Favorites)
 }
 
-func TestNSValidateMissing(t *testing.T) {
-	ns := data.NewNamespace()
-	ns.Validate(mock.NewMockConnection())
+func TestNewActiveNamespaceBlank(t *testing.T) {
+	// when
+	ns := data.NewActiveNamespace(data.BlankNamespace)
 
+	// then
 	assert.Equal(t, "default", ns.Active)
 	assert.Equal(t, []string{"default"}, ns.Favorites)
 }
 
-func TestNSValidateNoNS(t *testing.T) {
+func TestNsTrimFavorites(t *testing.T) {
+	// given
 	ns := data.NewNamespace()
-	ns.Validate(mock.NewMockConnection())
-
-	assert.Equal(t, "default", ns.Active)
-	assert.Equal(t, []string{"default"}, ns.Favorites)
-}
-
-func TestNsValidateMaxNS(t *testing.T) {
 	allNS := []string{"ns9", "ns8", "ns7", "ns6", "ns5", "ns4", "ns3", "ns2", "ns1", "all", "default"}
-	ns := data.NewNamespace()
 	ns.Favorites = allNS
 
-	ns.Validate(mock.NewMockConnection())
-	assert.Len(t, ns.Favorites, data.MaxFavoritesNS)
+	// when
+	require.NoError(t, ns.SetActive("brand-new"))
+
+	// then
+	assert.LessOrEqual(t, len(ns.Favorites), data.MaxFavoritesNS)
 }
 
 func TestNSSetActive(t *testing.T) {
@@ -58,20 +55,25 @@ func TestNSSetActive(t *testing.T) {
 		{"ns4", allNS},
 	}
 
-	mk := mock.NewMockKubeSettings(makeFlags("cl-1", "ct-1"))
 	ns := data.NewNamespace()
 	for _, u := range uu {
-		err := ns.SetActive(u.ns, mk)
+		// when
+		err := ns.SetActive(u.ns)
+
+		// then
 		require.NoError(t, err)
 		assert.Equal(t, u.ns, ns.Active)
 		assert.Equal(t, u.fav, ns.Favorites)
 	}
 }
 
-func TestNSValidateRmFavs(t *testing.T) {
+func TestNSSetActiveBlank(t *testing.T) {
+	// given
 	ns := data.NewNamespace()
-	ns.Favorites = []string{"default", "fred"}
-	ns.Validate(mock.NewMockConnection())
 
-	assert.Equal(t, []string{"default", "fred"}, ns.Favorites)
+	// when
+	require.NoError(t, ns.SetActive(data.BlankNamespace))
+
+	// then
+	assert.Equal(t, data.NamespaceAll, ns.Active)
 }

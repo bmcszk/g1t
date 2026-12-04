@@ -13,13 +13,10 @@ import (
 	"sync"
 
 	"github.com/bmcszk/g1t/internal"
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/sahilm/fuzzy"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/util/sets"
 )
 
 // SortFn represent a function that can sort columnar data.
@@ -49,26 +46,27 @@ type TableData struct {
 	header    Header
 	rowEvents *RowEvents
 	namespace string
-	gvr       *client.GVR
-	mx        sync.RWMutex
+	// TODO(t1_3): seam — was *client.GVR.
+	gvr string
+	mx  sync.RWMutex
 }
 
 // NewTableData returns a new table.
-func NewTableData(gvr *client.GVR) *TableData {
+func NewTableData(gvr string) *TableData {
 	return &TableData{
 		gvr:       gvr,
 		rowEvents: NewRowEvents(10),
 	}
 }
 
-func NewTableDataFull(gvr *client.GVR, ns string, h Header, re *RowEvents) *TableData {
+func NewTableDataFull(gvr string, ns string, h Header, re *RowEvents) *TableData {
 	t := NewTableDataWithRows(gvr, h, re)
 	t.namespace = ns
 
 	return t
 }
 
-func NewTableDataWithRows(gvr *client.GVR, h Header, re *RowEvents) *TableData {
+func NewTableDataWithRows(gvr string, h Header, re *RowEvents) *TableData {
 	t := NewTableData(gvr)
 	t.header, t.rowEvents = h, re
 
@@ -182,7 +180,7 @@ func (t *TableData) rxFilter(q string, inverse bool) (*RowEvents, error) {
 	t.rowEvents.Range(func(_ int, re RowEvent) bool {
 		ff := make([]string, 0, len(re.Row.Fields))
 		for idx, r := range re.Row.Fields {
-			if !vidx.Has(idx) {
+			if _, ok := vidx[idx]; !ok {
 				continue
 			}
 			ff = append(ff, r)
@@ -250,23 +248,12 @@ func (t *TableData) Reset(ns string) {
 	t.Clear()
 }
 
-func (t *TableData) Render(_ context.Context, r Renderer, oo []runtime.Object) error {
+func (t *TableData) Render(_ context.Context, r Renderer, oo []any) error {
 	var rows Rows
 	if len(oo) > 0 {
-		if r.IsGeneric() {
-			table, ok := oo[0].(*metav1.Table)
-			if !ok {
-				return fmt.Errorf("expecting a meta table but got %T", oo[0])
-			}
-			rows = make(Rows, len(table.Rows))
-			if err := GenericHydrate(t.namespace, table, rows, r); err != nil {
-				return err
-			}
-		} else {
-			rows = make(Rows, len(oo))
-			if err := Hydrate(t.namespace, oo, rows, r); err != nil {
-				return err
-			}
+		rows = make(Rows, len(oo))
+		if err := Hydrate(t.namespace, oo, rows, r); err != nil {
+			return err
 		}
 	}
 
@@ -315,7 +302,7 @@ func (t *TableData) Labelize(labels []string) *TableData {
 		return t
 	}
 	cols := []int{0, 1}
-	if client.IsNamespaced(t.namespace) {
+	if t.namespace != data.BlankNamespace && t.namespace != data.NamespaceAll && t.namespace != data.ClusterScope {
 		cols = cols[1:]
 	}
 	data := TableData{
@@ -359,7 +346,7 @@ func (t *TableData) sortCol(vs *config.ViewSetting) (SortColumn, error) {
 		psc.Name, psc.ASC = name, order
 		return psc, nil
 	}
-	if client.IsAllNamespaces(t.GetNamespace()) {
+	if t.GetNamespace() == data.NamespaceAll || t.GetNamespace() == data.BlankNamespace {
 		if _, ok := t.header.IndexOf("NAMESPACE", false); ok {
 			psc.Name = "NAMESPACE"
 		} else if _, ok := t.header.IndexOf("NAME", false); ok {
@@ -425,11 +412,11 @@ func (t *TableData) SetHeader(ns string, h Header) {
 // Update computes row deltas and update the table data.
 func (t *TableData) Update(rows Rows) {
 	empty := t.Empty()
-	kk := sets.New[string]()
+	kk := make(map[string]struct{}, len(rows))
 	var blankDelta DeltaRow
 	t.mx.Lock()
 	for _, row := range rows {
-		kk.Insert(row.ID)
+		kk[row.ID] = struct{}{}
 		if empty {
 			re := NewRowEvent(EventAdd, row)
 			t.rowEvents.Add(&re)
@@ -461,13 +448,13 @@ func (t *TableData) Update(rows Rows) {
 }
 
 // Delete removes items in cache that are no longer valid.
-func (t *TableData) Delete(newKeys sets.Set[string]) {
+func (t *TableData) Delete(newKeys map[string]struct{}) {
 	t.mx.Lock()
 	defer t.mx.Unlock()
 
 	victims := make([]string, 0)
 	t.rowEvents.Range(func(_ int, e RowEvent) bool {
-		if newKeys.Has(e.Row.ID) {
+		if _, ok := newKeys[e.Row.ID]; ok {
 			delete(newKeys, e.Row.ID)
 		} else {
 			victims = append(victims, e.Row.ID)

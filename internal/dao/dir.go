@@ -8,33 +8,29 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/bmcszk/g1t/internal"
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/render"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 var _ Accessor = (*Dir)(nil)
 
-// Dir tracks standard and custom command aliases.
+// Dir tracks directory entries.
 type Dir struct {
 	NonResource
 }
 
-// NewDir returns a new set of aliases.
+// NewDir returns a new set of directory entries.
 func NewDir(f Factory) *Dir {
 	var a Dir
-	a.Init(f, client.DirGVR)
+	a.Init(f, "dir")
+
 	return &a
 }
 
-var yamlRX = regexp.MustCompile(`.*\.(yml|yaml|json)`)
-
-// List returns a collection of aliases.
-func (*Dir) List(ctx context.Context, _ string) ([]runtime.Object, error) {
+// List returns a collection of directory entries.
+func (*Dir) List(ctx context.Context, _ string) ([]any, error) {
 	dir, ok := ctx.Value(internal.KeyPath).(string)
 	if !ok {
 		return nil, errors.New("no dir in context")
@@ -45,9 +41,9 @@ func (*Dir) List(ctx context.Context, _ string) ([]runtime.Object, error) {
 		return nil, err
 	}
 
-	oo := make([]runtime.Object, 0, len(files))
+	oo := make([]any, 0, len(files))
 	for _, f := range files {
-		if strings.HasPrefix(f.Name(), ".") || !f.IsDir() && !yamlRX.MatchString(f.Name()) {
+		if strings.HasPrefix(f.Name(), ".") {
 			continue
 		}
 		oo = append(oo, render.DirRes{
@@ -60,6 +56,6 @@ func (*Dir) List(ctx context.Context, _ string) ([]runtime.Object, error) {
 }
 
 // Get fetch a resource.
-func (*Dir) Get(_ context.Context, _ string) (runtime.Object, error) {
+func (*Dir) Get(_ context.Context, _ string) (any, error) {
 	return nil, errors.New("nyi")
 }

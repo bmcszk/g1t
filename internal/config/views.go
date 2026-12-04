@@ -15,7 +15,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/config/json"
 	"github.com/bmcszk/g1t/internal/slogs"
@@ -175,8 +174,8 @@ func (v *CustomView) fireConfigChanged() {
 }
 
 func (v *CustomView) getVS(gvr, ns string) *ViewSetting {
-	if client.IsAllNamespaces(ns) {
-		ns = client.NamespaceAll
+	if ns == data.BlankNamespace {
+		ns = data.NamespaceAll
 	}
 	k := gvr
 	kk := slices.Collect(maps.Keys(v.Views))

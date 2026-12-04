@@ -11,14 +11,12 @@ import (
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/config/data"
-	"github.com/bmcszk/g1t/internal/config/mock"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/derailed/tcell/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
 
 func TestSkinnedContext(t *testing.T) {
@@ -33,16 +31,8 @@ func TestSkinnedContext(t *testing.T) {
 	require.NoError(t, os.WriteFile(tf, raw, data.DefaultFileMod))
 
 	var cfg ui.Configurator
-	cfg.Config = mock.NewMockConfig(t)
-	cl, ct := "cl-1", "ct-1"
-	flags := genericclioptions.ConfigFlags{
-		ClusterName: &cl,
-		Context:     &ct,
-	}
+	cfg.Config = config.NewConfig()
 
-	cfg.Config.K9s = config.NewK9s(
-		mock.NewMockConnection(),
-		mock.NewMockKubeSettings(&flags))
 	_, err = cfg.Config.K9s.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	cfg.Config.K9s.UI = config.UI{Skin: "black-and-wtf", Logo: "CUSTOM"}
@@ -68,9 +58,9 @@ func TestBenchConfig(t *testing.T) {
 	require.NoError(t, config.InitLocs())
 	defer require.NoError(t, os.RemoveAll(config.K9sEnvConfigDir))
 
-	bc, err := config.EnsureBenchmarksCfgFile("cl-1", "ct-1")
+	bc, err := config.EnsureBenchmarksCfgFile("ct-1")
 	require.NoError(t, err)
-	assert.Equal(t, "/tmp/test-config/clusters/cl-1/ct-1/benchmarks.yaml", bc)
+	assert.Equal(t, "/tmp/test-config/clusters/ct-1/benchmarks.yaml", bc)
 }
 
 // Helpers...
@@ -85,12 +75,11 @@ func (synchronizer) Flash() *model.Flash {
 	return model.NewFlash(100 * time.Millisecond)
 }
 func (s synchronizer) Logo() *ui.Logo       { return s.logo }
-func (synchronizer) UpdateClusterInfo()     {}
 func (synchronizer) QueueUpdateDraw(func()) {}
 func (synchronizer) QueueUpdate(func())     {}
 
 func TestRefreshStylesLogo(t *testing.T) {
-	cfg := ui.Configurator{Config: mock.NewMockConfig(t), Styles: config.NewStyles()}
+	cfg := ui.Configurator{Config: config.NewConfig(), Styles: config.NewStyles()}
 	s := newMockSynchronizer(cfg.Styles)
 	cfg.Config.K9s.UI.Logo = "GLOBAL"
 	cfg.RefreshStyles(s)

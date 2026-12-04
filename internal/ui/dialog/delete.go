@@ -7,7 +7,6 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/derailed/tview"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 )
 
 const (
@@ -16,14 +15,14 @@ const (
 )
 
 type (
-	okFunc     func(propagation *metav1.DeletionPropagation, force bool)
+	okFunc     func(propagation string, force bool)
 	cancelFunc func()
 )
 
 var propagationOptions []string = []string{
-	string(metav1.DeletePropagationBackground),
-	string(metav1.DeletePropagationForeground),
-	string(metav1.DeletePropagationOrphan),
+	"Background",
+	"Foreground",
+	"Orphan",
 	noDeletePropagation,
 }
 
@@ -53,13 +52,10 @@ func ShowDelete(styles *config.Dialog, pages *ui.Pages, msg string, ok okFunc, c
 		cancel()
 	})
 	f.AddButton("OK", func() {
-		switch propagation {
-		case noDeletePropagation:
-			ok(nil, force)
-		default:
-			p := metav1.DeletionPropagation(propagation)
-			ok(&p, force)
+		if propagation == noDeletePropagation {
+			propagation = ""
 		}
+		ok(propagation, force)
 		dismiss(pages)
 		cancel()
 	})

@@ -8,7 +8,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"k8s.io/apimachinery/pkg/util/sets"
 )
 
 func init() {
@@ -69,7 +68,7 @@ func TestIncludes(t *testing.T) {
 func TestInScope(t *testing.T) {
 	uu := map[string]struct {
 		ss []string
-		aa sets.Set[string]
+		aa []string
 		e  bool
 	}{
 		"empty": {},
@@ -77,16 +76,16 @@ func TestInScope(t *testing.T) {
 		"yes": {
 			e:  true,
 			ss: []string{"blee", "duh", "fred"},
-			aa: sets.New("blee", "fred", "duh"),
+			aa: []string{"blee", "fred", "duh"},
 		},
 
 		"no": {
 			ss: []string{"blee", "duh", "fred"},
-			aa: sets.New("blee1", "fred1"),
+			aa: []string{"blee1", "fred1"},
 		},
 
 		"no-scopes": {
-			aa: sets.New("aa", "blee1", "fred1"),
+			aa: []string{"aa", "blee1", "fred1"},
 		},
 
 		"no-aliases": {
@@ -96,7 +95,7 @@ func TestInScope(t *testing.T) {
 		"all": {
 			e:  true,
 			ss: []string{AllScopes},
-			aa: sets.New("blee1", "fred1"),
+			aa: []string{"blee1", "fred1"},
 		},
 	}
 

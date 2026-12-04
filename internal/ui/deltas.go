@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
-	"k8s.io/apimachinery/pkg/api/resource"
 )
 
 const (
@@ -63,18 +63,19 @@ func deltaPerc(o, n string) (string, bool) {
 
 func deltaQty(o, n string) (string, bool) {
 	var delta string
-	q1, err := resource.ParseQuantity(o)
-	if err != nil {
+	q1, ok := model1.ParseCapacity(o)
+	if !ok {
 		return delta, false
 	}
 
-	q2, _ := resource.ParseQuantity(n)
-	switch q1.Cmp(q2) {
-	case -1:
+	q2, _ := model1.ParseCapacity(n)
+	switch {
+	case q1 < q2:
 		delta = PlusSign
-	case 1:
+	case q1 > q2:
 		delta = MinusSign
 	}
+
 	return delta, true
 }
 

@@ -6,7 +6,6 @@ package config
 import (
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -24,14 +23,14 @@ func TestCustomView_getVS(t *testing.T) {
 		},
 
 		"gvr": {
-			gvr: client.PodGVR.String(),
+			gvr: "v1/pods",
 			e: &ViewSetting{
 				Columns: []string{"NAMESPACE", "NAME", "AGE", "IP"},
 			},
 		},
 
 		"gvr+ns": {
-			gvr: client.PodGVR.String(),
+			gvr: "v1/pods",
 			ns:  "default",
 			e: &ViewSetting{
 				Columns: []string{"NAME", "IP", "AGE"},
@@ -39,7 +38,7 @@ func TestCustomView_getVS(t *testing.T) {
 		},
 
 		"rx": {
-			gvr: client.PodGVR.String(),
+			gvr: "v1/pods",
 			ns:  "ns-fred",
 			e: &ViewSetting{
 				Columns: []string{"AGE", "NAME", "IP"},
@@ -54,7 +53,7 @@ func TestCustomView_getVS(t *testing.T) {
 		},
 
 		"toast-no-ns": {
-			gvr: client.PodGVR.String(),
+			gvr: "v1/pods",
 			ns:  "zorg",
 			e: &ViewSetting{
 				Columns: []string{"NAMESPACE", "NAME", "AGE", "IP"},
@@ -62,7 +61,7 @@ func TestCustomView_getVS(t *testing.T) {
 		},
 
 		"toast-no-res": {
-			gvr: client.SvcGVR.String(),
+			gvr: "v1/services",
 			ns:  "zorg",
 		},
 	}

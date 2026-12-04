@@ -12,7 +12,6 @@ import (
 	"github.com/bmcszk/g1t/internal/view/cmd"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"k8s.io/apimachinery/pkg/labels"
 )
 
 // Picker represents a container picker.
@@ -30,9 +29,9 @@ func NewPicker() *Picker {
 	}
 }
 
-func (*Picker) SetCommand(*cmd.Interpreter)            {}
-func (*Picker) SetFilter(string, bool)                 {}
-func (*Picker) SetLabelSelector(labels.Selector, bool) {}
+func (*Picker) SetCommand(*cmd.Interpreter) {}
+func (*Picker) SetFilter(string, bool)      {}
+func (*Picker) SetLabelSelector(any, bool)  {}
 
 // Init initializes the view.
 func (p *Picker) Init(ctx context.Context) error {

@@ -22,7 +22,6 @@ import (
 type synchronizer interface {
 	Flash() *model.Flash
 	Logo() *Logo
-	UpdateClusterInfo()
 	QueueUpdateDraw(func())
 	QueueUpdate(func())
 }
@@ -235,11 +234,11 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 		return err
 	}
 
-	cl, ct, ok := c.activeConfig()
+	ct, ok := c.activeConfig()
 	if !ok {
 		return nil
 	}
-	ctConfigFile := config.AppContextConfig(cl, ct)
+	ctConfigFile := config.AppContextConfig(ct)
 	slog.Debug("ConfigWatcher watching", slogs.FileName, ctConfigFile)
 
 	return w.Add(ctConfigFile)
@@ -281,25 +280,21 @@ func (c *Configurator) activeSkin() (string, bool) {
 	return skin, skin != ""
 }
 
-func (c *Configurator) activeConfig() (cluster, contxt string, ok bool) {
+func (c *Configurator) activeConfig() (contxt string, ok bool) {
 	if c.Config == nil || c.Config.K9s == nil {
 		return
 	}
-	ct, err := c.Config.K9s.ActiveContext()
-	if err != nil {
+	if _, err := c.Config.K9s.ActiveContext(); err != nil {
 		return
 	}
-	cluster, contxt = ct.GetClusterName(), c.Config.K9s.ActiveContextName()
-	if cluster != "" && contxt != "" {
-		ok = true
-	}
+	contxt = c.Config.K9s.ActiveContextName()
+	ok = contxt != ""
 
 	return
 }
 
 // RefreshStyles load for skin configuration changes.
 func (c *Configurator) RefreshStyles(s synchronizer) {
-	s.UpdateClusterInfo()
 	if c.Config != nil && c.Config.K9s != nil {
 		if l := s.Logo(); l != nil {
 			l.SetLogo(c.Config.K9s.Logo())
@@ -310,14 +305,13 @@ func (c *Configurator) RefreshStyles(s synchronizer) {
 	}
 	defer c.loadSkinFile(s)
 
-	cl, ct, ok := c.activeConfig()
+	ct, ok := c.activeConfig()
 	if !ok {
 		return
 	}
 	// !!BOZO!! Lame move out!
-	if bc, err := config.EnsureBenchmarksCfgFile(cl, ct); err != nil {
+	if bc, err := config.EnsureBenchmarksCfgFile(ct); err != nil {
 		slog.Warn("No benchmark config file found",
-			slogs.Cluster, cl,
 			slogs.Context, ct,
 			slogs.Error, err,
 		)

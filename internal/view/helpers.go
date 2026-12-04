@@ -7,40 +7,30 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"os"
 	"regexp"
 	"strconv"
 	"strings"
 
 	"github.com/bmcszk/g1t/internal"
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
-	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"github.com/sahilm/fuzzy"
-	v1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/util/sets"
 )
 
 func isBailoutEvt(evt *tcell.EventKey) bool {
 	return evt.Name() == "Ctrl+C"
 }
 
-func aliases(m *v1.APIResource, aa sets.Set[string]) sets.Set[string] {
-	ss := sets.New(aa.UnsortedList()...)
-	ss.Insert(m.Name)
-	ss.Insert(m.ShortNames...)
-	if m.SingularName != "" {
-		ss.Insert(m.SingularName)
-	}
+func aliases(m dao.ResourceMeta, aa []string) []string {
+	ss := append([]string{}, aa...)
+	ss = append(ss, m.Kind, m.GVR)
 
 	return ss
 }
@@ -72,44 +62,9 @@ func parsePFAnn(s string) (port, lport string, ok bool) {
 	return tokens[0], tokens[1], true
 }
 
-func k8sEnv(c *client.Config) Env {
-	ctx, err := c.CurrentContextName()
-	if err != nil {
-		ctx = render.NAValue
-	}
-	cluster, err := c.CurrentClusterName()
-	if err != nil {
-		cluster = render.NAValue
-	}
-	user, err := c.CurrentUserName()
-	if err != nil {
-		user = render.NAValue
-	}
-	groups, err := c.CurrentGroupNames()
-	if err != nil {
-		groups = []string{render.NAValue}
-	}
-
-	var cfg string
-	kcfg := c.Flags().KubeConfig
-	if kcfg != nil && *kcfg != "" {
-		cfg = *kcfg
-	} else {
-		cfg = os.Getenv("KUBECONFIG")
-	}
-
-	return Env{
-		"CONTEXT":    ctx,
-		"CLUSTER":    cluster,
-		"USER":       user,
-		"GROUPS":     strings.Join(groups, ","),
-		"KUBECONFIG": cfg,
-	}
-}
-
-func defaultEnv(c *client.Config, path string, header model1.Header, row *model1.Row) Env {
-	env := k8sEnv(c)
-	env["NAMESPACE"], env["NAME"] = client.Namespaced(path)
+func defaultEnv(path string, header model1.Header, row *model1.Row) Env {
+	env := Env{}
+	env["NAMESPACE"], env["NAME"] = dao.Namespaced(path)
 	if row == nil {
 		return env
 	}
@@ -123,48 +78,11 @@ func defaultEnv(c *client.Config, path string, header model1.Header, row *model1
 	return env
 }
 
-func describeResource(app *App, _ ui.Tabular, gvr *client.GVR, path string) {
-	v := NewLiveView(app, "Describe", model.NewDescribe(gvr, path))
+// TODO(t1_3): seam — describing a row needs the neutral repo handle.
+func describeResource(app *App, _ ui.Tabular, gvr, path string) {
+	v := newLiveView(app, "Describe")
 	if err := app.inject(v, false); err != nil {
 		app.Flash().Err(err)
-	}
-}
-
-func showReplicasets(app *App, path string, labelSel labels.Selector, fieldSel string) {
-	v := NewReplicaSet(client.RsGVR)
-	v.SetContextFn(func(ctx context.Context) context.Context {
-		ctx = context.WithValue(ctx, internal.KeyPath, path)
-		return context.WithValue(ctx, internal.KeyFields, fieldSel)
-	})
-	v.SetLabelSelector(labelSel, true)
-
-	ns, _ := client.Namespaced(path)
-	if err := app.Config.SetActiveNamespace(ns); err != nil {
-		slog.Error("Unable to set active namespace during show replicasets", slogs.Error, err)
-	}
-	if err := app.inject(v, false); err != nil {
-		app.Flash().Err(err)
-	}
-}
-
-func showPods(app *App, path string, labelSel labels.Selector, fieldSel string) {
-	v := NewPod(client.PodGVR)
-	v.SetContextFn(podCtx(app, path, fieldSel))
-	v.SetLabelSelector(labelSel, true)
-
-	ns, _ := client.Namespaced(path)
-	if err := app.Config.SetActiveNamespace(ns); err != nil {
-		slog.Error("Unable to set active namespace during show pods", slogs.Error, err)
-	}
-	if err := app.inject(v, false); err != nil {
-		app.Flash().Err(err)
-	}
-}
-
-func podCtx(_ *App, path, fieldSel string) ContextFunc {
-	return func(ctx context.Context) context.Context {
-		ctx = context.WithValue(ctx, internal.KeyPath, path)
-		return context.WithValue(ctx, internal.KeyFields, fieldSel)
 	}
 }
 
@@ -197,9 +115,13 @@ func isTCPPort(p string) bool {
 	return !strings.Contains(p, "UDP")
 }
 
+func ensureDir(dir string) error {
+	return os.MkdirAll(dir, 0o744)
+}
+
 // ContainerID computes container ID based on ns/po/co.
 func containerID(path, co string) string {
-	ns, n := client.Namespaced(path)
+	ns, n := dao.Namespaced(path)
 	po := strings.Split(n, "-")[0]
 
 	return ns + "/" + po + ":" + co

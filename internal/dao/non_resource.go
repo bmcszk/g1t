@@ -7,22 +7,20 @@ import (
 	"context"
 	"fmt"
 	"sync"
-
-	"github.com/bmcszk/g1t/internal/client"
-	"k8s.io/apimachinery/pkg/runtime"
 )
 
 // NonResource represents a non k8s resource.
 type NonResource struct {
 	Factory
 
-	gvr        *client.GVR
+	// TODO(t1_3): seam — was *client.GVR.
+	gvr        string
 	mx         sync.RWMutex
 	includeObj bool
 }
 
 // Init initializes the resource.
-func (n *NonResource) Init(f Factory, gvr *client.GVR) {
+func (n *NonResource) Init(f Factory, gvr string) {
 	n.mx.Lock()
 	n.Factory, n.gvr = f, gvr
 	n.mx.Unlock()
@@ -37,7 +35,7 @@ func (n *NonResource) gvrStr() string {
 	n.mx.RLock()
 	defer n.mx.RUnlock()
 
-	return n.gvr.String()
+	return n.gvr
 }
 
 func (n *NonResource) getFactory() Factory {
@@ -56,6 +54,6 @@ func (n *NonResource) GVR() string {
 }
 
 // Get returns the given resource.
-func (*NonResource) Get(context.Context, string) (runtime.Object, error) {
+func (*NonResource) Get(context.Context, string) (any, error) {
 	return nil, fmt.Errorf("nyi")
 }

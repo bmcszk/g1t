@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -28,7 +27,7 @@ func TestCustomViewLoad(t *testing.T) {
 
 		"gvr": {
 			path: "testdata/views/views.yaml",
-			key:  client.PodGVR.String(),
+			key:  "v1/pods",
 			e:    []string{"NAMESPACE", "NAME", "AGE", "IP"},
 		},
 

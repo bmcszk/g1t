@@ -1,10 +1,8 @@
 package view
 
 import (
-	"errors"
 	"testing"
 
-	"github.com/bmcszk/g1t/internal/client"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/view/cmd"
@@ -14,48 +12,31 @@ import (
 func Test_viewMetaFor(t *testing.T) {
 	uu := map[string]struct {
 		cmd string
-		gvr *client.GVR
-		p   *cmd.Interpreter
-		err error
+		gvr string
+		err string
 	}{
 		"empty": {
-			cmd: "",
-			gvr: client.PodGVR,
-			err: errors.New("`` command not found"),
+			err: "`` command not found",
 		},
 
 		"toast": {
 			cmd: "v1/pd",
-			gvr: client.PodGVR,
-			err: errors.New("`v1/pd` command not found"),
+			err: "`v1/pd` command not found",
 		},
 
 		"gvr": {
 			cmd: "v1/pods",
-			gvr: client.PodGVR,
-			p:   cmd.NewInterpreter("v1/pods"),
-			err: errors.New("blah"),
+			gvr: "v1/pods",
 		},
 
 		"short-name": {
 			cmd: "po",
-			gvr: client.PodGVR,
-			p:   cmd.NewInterpreter("v1/pods", "po"),
-			err: errors.New("blee"),
+			gvr: "v1/pods",
 		},
 
 		"custom-alias": {
 			cmd: "pdl",
-			gvr: client.PodGVR,
-			p:   cmd.NewInterpreter("v1/pods @fred 'app=blee' default", "pdl"),
-			err: errors.New("blee"),
-		},
-
-		"inception": {
-			cmd: "pdal blee",
-			gvr: client.PodGVR,
-			p:   cmd.NewInterpreter("v1/pods @fred 'app=blee' blee", "pdal", "pod"),
-			err: errors.New("blee"),
+			gvr: "pod @fred 'app=blee' default",
 		},
 	}
 
@@ -64,21 +45,22 @@ func Test_viewMetaFor(t *testing.T) {
 			Aliases: config.NewAliases(),
 		},
 	}
-	c.alias.Define(client.PodGVR, "po", "pod", "pods", client.PodGVR.String())
-	c.alias.Define(client.NewGVR("pod default"), "pd")
-	c.alias.Define(client.NewGVR("pod @fred 'app=blee' default"), "pdl")
-	c.alias.Define(client.NewGVR("pdl"), "pdal")
+	c.alias.Define("v1/pods", "po", "pod", "pods", "v1/pods")
+	c.alias.Define("pod default", "pd")
+	c.alias.Define("pod @fred 'app=blee' default", "pdl")
 
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
-			p := cmd.NewInterpreter(u.cmd)
-			gvr, _, acmd, err := c.viewMetaFor(p)
-			if err != nil {
-				assert.Equal(t, u.err.Error(), err.Error())
-			} else {
-				assert.Equal(t, u.gvr, gvr)
-				assert.Equal(t, u.p, acmd)
+			// when
+			gvr, _, _, err := c.viewMetaFor(cmd.NewInterpreter(u.cmd))
+
+			// then
+			if u.err != "" {
+				assert.EqualError(t, err, u.err)
+				return
 			}
+			assert.NoError(t, err)
+			assert.Equal(t, u.gvr, gvr)
 		})
 	}
 }

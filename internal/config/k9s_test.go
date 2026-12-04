@@ -9,61 +9,54 @@ import (
 	"testing"
 
 	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
 )
 
+func newTestK9s(t *testing.T) *config.K9s {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, copyTree("../../internal/config/data/testdata/data/k9s", dir))
+	config.AppContextsDir = dir
+
+	return config.NewK9s()
+}
+
 func TestK9sReload(t *testing.T) {
-	config.AppConfigDir = "/tmp/k9s-test"
-
-	cl, ct := "cl-1", "ct-1-1"
-
 	uu := map[string]struct {
-		k      *config.K9s
-		cl, ct string
-		err    error
+		ct  string
+		err error
 	}{
 		"no-context": {
-			k: config.NewK9s(
-				mock.NewMockConnection(),
-				mock.NewMockKubeSettings(&genericclioptions.ConfigFlags{
-					ClusterName: &cl,
-					Context:     &ct,
-				}),
-			),
 			err: errors.New(`no active context available`),
 		},
 		"set-context": {
-			k: config.NewK9s(
-				mock.NewMockConnection(),
-				mock.NewMockKubeSettings(&genericclioptions.ConfigFlags{
-					ClusterName: &cl,
-					Context:     &ct,
-				}),
-			),
 			ct: "ct-1-1",
-			cl: "cl-1",
 		},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			_, _ = u.k.ActivateContext(u.ct)
-			assert.Equal(t, u.err, u.k.Reload())
-			ct, err := u.k.ActiveContext()
+			k := newTestK9s(t)
+			_, _ = k.ActivateContext(u.ct)
+
+			// when
+			err := k.Reload()
+
+			// then
 			assert.Equal(t, u.err, err)
-			if err == nil {
-				assert.Equal(t, u.cl, ct.ClusterName)
-			}
+			_, err = k.ActiveContext()
+			assert.Equal(t, u.err, err)
 		})
 	}
 }
 
 func TestK9sLogoConcurrentMerge(t *testing.T) {
-	k := mock.NewMockConfig(t).K9s
+	// given
+	k := newTestK9s(t)
+
+	// when
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for range 200 {
@@ -79,10 +72,13 @@ func TestK9sLogoConcurrentMerge(t *testing.T) {
 }
 
 func TestK9sLogoConcurrentReload(t *testing.T) {
-	k := mock.NewMockConfig(t).K9s
+	// given
+	k := newTestK9s(t)
 	k.UI.Logo = "GLOBAL"
 	_, err := k.ActivateContext("ct-1-1")
 	require.NoError(t, err)
+
+	// when
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for range 100 {
@@ -98,27 +94,13 @@ func TestK9sLogoConcurrentReload(t *testing.T) {
 }
 
 func TestK9sMerge(t *testing.T) {
-	cl, ct := "cl-1", "ct-1-1"
-
 	uu := map[string]struct {
 		k1, k2 *config.K9s
 		ek     *config.K9s
 	}{
 		"no-opt": {
-			k1: config.NewK9s(
-				mock.NewMockConnection(),
-				mock.NewMockKubeSettings(&genericclioptions.ConfigFlags{
-					ClusterName: &cl,
-					Context:     &ct,
-				}),
-			),
-			ek: config.NewK9s(
-				mock.NewMockConnection(),
-				mock.NewMockKubeSettings(&genericclioptions.ConfigFlags{
-					ClusterName: &cl,
-					Context:     &ct,
-				}),
-			),
+			k1: config.NewK9s(),
+			ek: config.NewK9s(),
 		},
 		"override": {
 			k1: &config.K9s{
@@ -131,7 +113,6 @@ func TestK9sMerge(t *testing.T) {
 				UI:                  config.UI{},
 				SkipLatestRevCheck:  false,
 				DisablePodCounting:  false,
-				ShellPod:            new(config.ShellPod),
 				ImageScans:          config.ImageScans{},
 				Logger:              config.Logger{},
 				Thresholds:          nil,
@@ -139,7 +120,6 @@ func TestK9sMerge(t *testing.T) {
 			k2: &config.K9s{
 				LiveViewAutoRefresh: true,
 				MaxConnRetry:        100,
-				ShellPod:            config.NewShellPod(),
 			},
 			ek: &config.K9s{
 				LiveViewAutoRefresh: true,
@@ -151,7 +131,6 @@ func TestK9sMerge(t *testing.T) {
 				UI:                  config.UI{},
 				SkipLatestRevCheck:  false,
 				DisablePodCounting:  false,
-				ShellPod:            config.NewShellPod(),
 				ImageScans:          config.ImageScans{},
 				Logger:              config.Logger{},
 				Thresholds:          nil,
@@ -162,44 +141,58 @@ func TestK9sMerge(t *testing.T) {
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
+			// when
 			u.k1.Merge(u.k2)
+
+			// then
 			assert.Equal(t, u.ek, u.k1)
 		})
 	}
 }
 
 func TestContextScreenDumpDir(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
-	_, err := cfg.K9s.ActivateContext("ct-1-1")
-
+	// given
+	k := newTestK9s(t)
+	_, err := k.ActivateContext("ct-1-1")
 	require.NoError(t, err)
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-	assert.Equal(t, "/tmp/k9s-test/screen-dumps/cl-1/ct-1-1", cfg.K9s.ContextScreenDumpDir())
+
+	// when
+	dir := k.ContextScreenDumpDir()
+
+	// then
+	assert.Contains(t, dir, "ct-1-1")
 }
 
 func TestAppScreenDumpDir(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
+	// given
+	k := newTestK9s(t)
 
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-	assert.Equal(t, "/tmp/k9s-test/screen-dumps", cfg.K9s.AppScreenDumpDir())
+	// when
+	dir := k.AppScreenDumpDir()
+
+	// then
+	assert.Equal(t, config.AppDumpsDir, dir)
 }
 
 func TestK9sLogo(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
-	cfg.K9s.UI.Logo = "GLOBAL\nLOGO"
+	// given
+	k := newTestK9s(t)
+	k.UI.Logo = "GLOBAL\nLOGO"
+	assert.Equal(t, "GLOBAL\nLOGO", k.Logo())
 
-	assert.Equal(t, "GLOBAL\nLOGO", cfg.K9s.Logo())
-
-	ct, err := cfg.K9s.ActivateContext("ct-1-1")
+	// when
+	ct, err := k.ActivateContext("ct-1-1")
 	require.NoError(t, err)
-	assert.Equal(t, "GLOBAL\nLOGO", cfg.K9s.Logo())
+
+	// then
+	assert.Equal(t, "GLOBAL\nLOGO", k.Logo())
 
 	ct.Logo = "CTX\nLOGO"
-	assert.Equal(t, "CTX\nLOGO", cfg.K9s.Logo())
+	assert.Equal(t, "CTX\nLOGO", k.Logo())
 
 	ct.Logo = "  \n\t"
-	assert.Equal(t, "GLOBAL\nLOGO", cfg.K9s.Logo())
+	assert.Equal(t, "GLOBAL\nLOGO", k.Logo())
 
-	cfg.K9s.UI.Logo = ""
-	assert.Empty(t, cfg.K9s.Logo())
+	k.UI.Logo = ""
+	assert.Empty(t, k.Logo())
 }

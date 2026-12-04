@@ -4,11 +4,12 @@
 package ui
 
 import (
+	"maps"
+	"slices"
 	"testing"
 
 	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
-	"k8s.io/apimachinery/pkg/util/sets"
 )
 
 func TestClearMark(t *testing.T) {
@@ -30,10 +31,10 @@ func TestClearMark(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			s := SelectTable{
 				Table: tview.NewTable(),
-				marks: sets.New[string](),
+				marks: make(map[string]struct{}),
 			}
 			for _, id := range u.marks {
-				s.marks.Insert(id)
+				s.marks[id] = struct{}{}
 			}
 			s.ClearMarks()
 			assert.Empty(t, s.marks)
@@ -49,7 +50,6 @@ func TestDeleteMark(t *testing.T) {
 	}{
 		"empty": {
 			deletes: []string{"foo"},
-			e:       []string{},
 		},
 
 		"delete-none": {
@@ -69,15 +69,15 @@ func TestDeleteMark(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			s := SelectTable{
 				Table: tview.NewTable(),
-				marks: sets.New[string](),
+				marks: make(map[string]struct{}),
 			}
 			for _, id := range u.marks {
-				s.marks.Insert(id)
+				s.marks[id] = struct{}{}
 			}
 			for _, id := range u.deletes {
-				s.marks.Delete(id)
+				delete(s.marks, id)
 			}
-			assert.Equal(t, u.e, sets.List(s.marks))
+			assert.Equal(t, u.e, slices.Sorted(maps.Keys(s.marks)))
 		})
 	}
 }
