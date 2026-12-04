@@ -86,7 +86,6 @@ type ReplicasGetter interface {
 // Nuker represents a resource deleter.
 type Nuker interface {
 	// Delete removes a resource from the api server.
-	// TODO(t1_3): seam — the propagation argument was *metav1.DeletionPropagation.
 	Delete(context.Context, string, any, Grace) error
 }
 

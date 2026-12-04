@@ -130,7 +130,6 @@ func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 	return c.exec(p, aliasCmd, v, false, pushCmd)
 }
 
-// TODO(t1_3): seam — xray needs the neutral resource tree; the command resolves nothing yet.
 func (*Command) xrayCmd(*cmd.Interpreter, bool) error {
 	return errors.New("xray is not available yet")
 }
@@ -184,7 +183,7 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 		co.SetFilter("-f "+f, true)
 	}
 	if sel, ok := p.LabelsSelector(); ok {
-		co.SetLabelSelector(sel, false)
+		co.SetLabelSelector(model.LabelQuery(sel), false)
 	}
 
 	return c.exec(p, gvr, co, clearStack, pushCmd)

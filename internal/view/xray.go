@@ -36,9 +36,9 @@ func NewXray(gvr resource.GVR) ResourceViewer {
 	}
 }
 
-func (*Xray) SetCommand(*cmd.Interpreter) {}
-func (*Xray) SetFilter(string, bool)      {}
-func (*Xray) SetLabelSelector(any, bool)  {}
+func (*Xray) SetCommand(*cmd.Interpreter)          {}
+func (*Xray) SetFilter(string, bool)               {}
+func (*Xray) SetLabelSelector(model.Matcher, bool) {}
 
 // Init initializes the view.
 func (x *Xray) Init(ctx context.Context) error {

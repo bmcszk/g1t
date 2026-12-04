@@ -90,8 +90,8 @@ func (*mockModel) NextSuggestion() (string, bool)                      { return 
 func (*mockModel) PrevSuggestion() (string, bool)                      { return "", false }
 func (*mockModel) ClearSuggestions()                                   {}
 func (*mockModel) SetInstance(string)                                  {}
-func (*mockModel) SetLabelSelector(any)                                {}
-func (*mockModel) GetLabelSelector() any                               { return nil }
+func (*mockModel) SetLabelSelector(model.Matcher)                      {}
+func (*mockModel) GetLabelSelector() model.Matcher                     { return nil }
 func (*mockModel) Empty() bool                                         { return false }
 func (*mockModel) RowCount() int                                       { return 1 }
 func (*mockModel) HasMetrics() bool                                    { return true }

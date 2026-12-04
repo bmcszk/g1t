@@ -47,12 +47,11 @@ type Tabular interface {
 	// SetInstance sets parent resource path.
 	SetInstance(string)
 
-	// SetLabelSelector sets the label selector.
-	// TODO(t1_3): seam — was labels.Selector.
-	SetLabelSelector(any)
+	// SetLabelSelector sets the row matcher.
+	SetLabelSelector(model.Matcher)
 
-	// GetLabelSelector fetch the label filter.
-	GetLabelSelector() any
+	// GetLabelSelector fetch the row matcher.
+	GetLabelSelector() model.Matcher
 
 	// Empty returns true if model has no data.
 	Empty() bool
@@ -79,7 +78,6 @@ type Tabular interface {
 	RemoveListener(model.TableListener)
 
 	// Delete a resource.
-	// TODO(t1_3): seam — the propagation argument was *metav1.DeletionPropagation.
 	Delete(context.Context, string, any, dao.Grace) error
 
 	// SetViewSetting injects custom cols specification.

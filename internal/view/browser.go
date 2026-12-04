@@ -184,11 +184,11 @@ func (b *Browser) SetFilter(s string, wipe bool) {
 	b.CmdBuff().SetText(s, "", wipe)
 }
 
-func (b *Browser) SetLabelSelector(sel any, wipe bool) {
-	if s, ok := sel.(string); ok && s != "" {
-		b.CmdBuff().SetText(s, "", wipe)
+func (b *Browser) SetLabelSelector(m model.Matcher, wipe bool) {
+	if q, ok := m.(model.LabelQuery); ok && q != "" {
+		b.CmdBuff().SetText(string(q), "", wipe)
 	}
-	b.GetModel().SetLabelSelector(sel)
+	b.GetModel().SetLabelSelector(m)
 }
 
 // BufferChanged indicates the buffer was changed.

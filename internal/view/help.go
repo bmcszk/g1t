@@ -46,9 +46,9 @@ func NewHelp(app *App) *Help {
 	}
 }
 
-func (*Help) SetCommand(*cmd.Interpreter) {}
-func (*Help) SetFilter(string, bool)      {}
-func (*Help) SetLabelSelector(any, bool)  {}
+func (*Help) SetCommand(*cmd.Interpreter)          {}
+func (*Help) SetFilter(string, bool)               {}
+func (*Help) SetLabelSelector(model.Matcher, bool) {}
 
 // Init initializes the component.
 func (h *Help) Init(ctx context.Context) error {

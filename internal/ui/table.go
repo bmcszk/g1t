@@ -704,10 +704,10 @@ func (t *Table) styleTitle() string {
 	buff := t.cmdBuff.GetText()
 	if internal.IsLabelSelector(buff) {
 		if sel, err := ExtractLabelSelector(buff); err == nil {
-			buff = render.Truncate(sel, maxTruncate)
+			buff = render.Truncate(string(sel), maxTruncate)
 		}
-	} else if l, ok := t.GetModel().GetLabelSelector().(string); ok && l != "" {
-		buff = render.Truncate(l, maxTruncate)
+	} else if l, ok := t.GetModel().GetLabelSelector().(model.LabelQuery); ok && l != "" {
+		buff = render.Truncate(string(l), maxTruncate)
 	} else if buff != "" {
 		buff = render.Truncate(buff, maxTruncate)
 	}

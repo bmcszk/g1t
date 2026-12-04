@@ -12,6 +12,7 @@ import (
 
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/slogs"
 )
 
@@ -57,15 +58,14 @@ func TrimCell(tv *SelectTable, row, col int) string {
 	return strings.TrimSpace(c.Text)
 }
 
-// ExtractLabelSelector extracts a label query.
-// TODO(t1_3): seam — the selector is a plain query string until the matcher lands.
-func ExtractLabelSelector(s string) (string, error) {
+// ExtractLabelSelector extracts the label query behind a "-l" filter.
+func ExtractLabelSelector(s string) (model.LabelQuery, error) {
 	selStr := s
 	if strings.Index(s, "-l") == 0 {
 		selStr = strings.TrimSpace(s[2:])
 	}
 
-	return selStr, nil
+	return model.LabelQuery(selStr), nil
 }
 
 // SkinTitle decorates a title.

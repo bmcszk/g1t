@@ -102,9 +102,8 @@ type Filterer interface {
 	// SetFilter sets the filter text.
 	SetFilter(string, bool)
 
-	// SetLabelSelector sets the label selector.
-	// TODO(t1_3): seam — was labels.Selector.
-	SetLabelSelector(any, bool)
+	// SetLabelSelector sets the row matcher.
+	SetLabelSelector(Matcher, bool)
 }
 
 // Cruder performs crud operations.

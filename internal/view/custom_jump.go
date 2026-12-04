@@ -15,6 +15,7 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 )
@@ -57,7 +58,7 @@ func customJump(app *App, _ resource.GVR, sourcePath string, rule *config.JumpRu
 		if labelStr, err = applyTemplate(rule.LabelSelector, sourceObj); err != nil {
 			return fmt.Errorf("failed to process label selector template: %w", err)
 		}
-		v.SetLabelSelector(labelStr, true)
+		v.SetLabelSelector(model.LabelQuery(labelStr), true)
 	}
 
 	var fieldSel string

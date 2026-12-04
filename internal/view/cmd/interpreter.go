@@ -309,8 +309,7 @@ func (c *Interpreter) HasContext() (string, bool) {
 	return ctx, ok && ctx != ""
 }
 
-// LabelsSelector returns the label query if any.
-// TODO(t1_3): seam — was labels.Selector.
+// LabelsSelector returns the raw label query if any; the caller wraps it in a matcher.
 func (c *Interpreter) LabelsSelector() (string, bool) {
 	q := c.args[labelKey]
 

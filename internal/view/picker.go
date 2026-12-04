@@ -30,9 +30,9 @@ func NewPicker() *Picker {
 	}
 }
 
-func (*Picker) SetCommand(*cmd.Interpreter) {}
-func (*Picker) SetFilter(string, bool)      {}
-func (*Picker) SetLabelSelector(any, bool)  {}
+func (*Picker) SetCommand(*cmd.Interpreter)          {}
+func (*Picker) SetFilter(string, bool)               {}
+func (*Picker) SetLabelSelector(model.Matcher, bool) {}
 
 // Init initializes the view.
 func (p *Picker) Init(ctx context.Context) error {

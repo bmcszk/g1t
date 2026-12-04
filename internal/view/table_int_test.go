@@ -190,8 +190,8 @@ var _ ui.Tabular = (*mockTableModel)(nil)
 
 func (*mockTableModel) SetViewSetting(context.Context, *config.ViewSetting) {}
 func (*mockTableModel) SetInstance(string)                                  {}
-func (*mockTableModel) SetLabelSelector(any)                                {}
-func (*mockTableModel) GetLabelSelector() any                               { return nil }
+func (*mockTableModel) SetLabelSelector(model.Matcher)                      {}
+func (*mockTableModel) GetLabelSelector() model.Matcher                     { return nil }
 func (*mockTableModel) Empty() bool                                         { return false }
 func (*mockTableModel) RowCount() int                                       { return 1 }
 func (*mockTableModel) HasMetrics() bool                                    { return true }

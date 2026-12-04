@@ -35,10 +35,9 @@ type Table struct {
 	listeners   []TableListener
 	refreshRate time.Duration
 	instance    string
-	// TODO(t1_3): seam — was labels.Selector.
-	labelSelector any
-	mx            sync.RWMutex
-	vs            *config.ViewSetting
+	matcher     Matcher
+	mx          sync.RWMutex
+	vs          *config.ViewSetting
 }
 
 // NewTable returns a new table model.
@@ -58,20 +57,20 @@ func (t *Table) SetViewSetting(_ context.Context, vs *config.ViewSetting) {
 	t.vs = vs
 }
 
-// SetLabelSelector sets the labels selector.
-func (t *Table) SetLabelSelector(sel any) {
+// SetLabelSelector sets the row matcher.
+func (t *Table) SetLabelSelector(m Matcher) {
 	t.mx.Lock()
 	defer t.mx.Unlock()
 
-	t.labelSelector = sel
+	t.matcher = m
 }
 
-// GetLabelSelector returns the labels selector.
-func (t *Table) GetLabelSelector() any {
+// GetLabelSelector returns the row matcher.
+func (t *Table) GetLabelSelector() Matcher {
 	t.mx.Lock()
 	defer t.mx.Unlock()
 
-	return t.labelSelector
+	return t.matcher
 }
 
 // SetInstance sets a single entry table.
@@ -105,13 +104,11 @@ func (t *Table) RemoveListener(l TableListener) {
 }
 
 // Watch initiates model updates.
-// TODO(t1_3): seam — the informer watch loop is gone; the repo matcher drives updates.
 func (*Table) Watch(context.Context) error {
 	return nil
 }
 
 // Refresh updates the table content.
-// TODO(t1_3): seam — see Watch.
 func (*Table) Refresh(context.Context) error {
 	return nil
 }
@@ -162,13 +159,11 @@ func (t *Table) Peek() *model1.TableData {
 }
 
 // Get returns a resource instance if found, else an error.
-// TODO(t1_3): seam — the row source arrives with the neutral repo handle.
 func (*Table) Get(context.Context, string) (any, error) {
 	return nil, errors.New("nyi")
 }
 
 // Delete deletes a resource.
-// TODO(t1_3): seam — deletion needs the neutral repo handle.
 func (*Table) Delete(context.Context, string, any, dao.Grace) error {
 	return errors.New("nyi")
 }

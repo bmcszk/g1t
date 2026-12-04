@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/render"
 )
 
@@ -38,7 +39,7 @@ func TestTruncate(t *testing.T) {
 func TestExtractLabelSelector(t *testing.T) {
 	uu := map[string]struct {
 		sel string
-		e   string
+		e   model.LabelQuery
 	}{
 		"cool": {
 			sel: "-l app=fred,env=blee",

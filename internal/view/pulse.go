@@ -54,16 +54,16 @@ func (p *Pulse) Init(ctx context.Context) error {
 	return nil
 }
 
-func (*Pulse) InCmdMode() bool             { return false }
-func (*Pulse) SetCommand(*cmd.Interpreter) {}
-func (*Pulse) SetFilter(string, bool)      {}
-func (*Pulse) SetLabelSelector(any, bool)  {}
-func (*Pulse) SetInstance(string)          {}
-func (*Pulse) AddBindKeysFn(BindKeysFunc)  {}
-func (*Pulse) SetContextFn(ContextFunc)    {}
-func (*Pulse) GetContextFn() ContextFunc   { return nil }
-func (*Pulse) GetTable() *Table            { return nil }
-func (*Pulse) SetEnvFn(EnvFunc)            {}
+func (*Pulse) InCmdMode() bool                      { return false }
+func (*Pulse) SetCommand(*cmd.Interpreter)          {}
+func (*Pulse) SetFilter(string, bool)               {}
+func (*Pulse) SetLabelSelector(model.Matcher, bool) {}
+func (*Pulse) SetInstance(string)                   {}
+func (*Pulse) AddBindKeysFn(BindKeysFunc)           {}
+func (*Pulse) SetContextFn(ContextFunc)             {}
+func (*Pulse) GetContextFn() ContextFunc            { return nil }
+func (*Pulse) GetTable() *Table                     { return nil }
+func (*Pulse) SetEnvFn(EnvFunc)                     {}
 
 // ExtraHints returns additional hints.
 func (*Pulse) ExtraHints() map[string]string {

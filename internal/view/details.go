@@ -60,9 +60,9 @@ func NewDetails(app *App, title, subject, contentType string, searchable bool) *
 	return &d
 }
 
-func (*Details) SetCommand(*cmd.Interpreter) {}
-func (*Details) SetFilter(string, bool)      {}
-func (*Details) SetLabelSelector(any, bool)  {}
+func (*Details) SetCommand(*cmd.Interpreter)          {}
+func (*Details) SetFilter(string, bool)               {}
+func (*Details) SetLabelSelector(model.Matcher, bool) {}
 
 // Init initializes the viewer.
 func (d *Details) Init(_ context.Context) error {

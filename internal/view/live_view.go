@@ -67,9 +67,9 @@ func newLiveViewWith(app *App, title string, m model.ResourceViewer) *LiveView {
 	return &v
 }
 
-func (*LiveView) SetCommand(*cmd.Interpreter) {}
-func (*LiveView) SetFilter(string, bool)      {}
-func (*LiveView) SetLabelSelector(any, bool)  {}
+func (*LiveView) SetCommand(*cmd.Interpreter)          {}
+func (*LiveView) SetFilter(string, bool)               {}
+func (*LiveView) SetLabelSelector(model.Matcher, bool) {}
 
 // Init initializes the viewer.
 func (v *LiveView) Init(_ context.Context) error {
