@@ -33,6 +33,8 @@ var defaultDiffHeader = model1.Header{
 // Diff renders one patch line per row; the row kind lives outside the row, keyed by its identity, so a filter cannot
 // desynchronize the two.
 type Diff struct {
+	Base
+
 	kinds map[string]string
 }
 
