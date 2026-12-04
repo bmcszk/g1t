@@ -57,6 +57,15 @@ func inScope(scopes, aliases []string) bool {
 	return false
 }
 
+// bindHotKeys reloads the hotkeys file into a view's actions: the view's own keys win, and a stale hotkey binding from
+// an earlier load is dropped first, so an edited file takes effect on the next refresh.
+func bindHotKeys(r Runner, aa *ui.KeyActions) {
+	if err := hotKeyActions(r, aa); err != nil {
+		slog.Warn("Hotkeys load failed", slogs.Error, err)
+		r.App().Logo().Warn("HotKeys load failed!")
+	}
+}
+
 func hotKeyActions(r Runner, aa *ui.KeyActions) error {
 	hh := config.NewHotKeys()
 	aa.Range(func(k tcell.Key, a ui.KeyAction) {

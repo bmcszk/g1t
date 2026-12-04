@@ -91,6 +91,7 @@ func (b *Browser) Init(ctx context.Context) error {
 	for _, f := range b.bindKeysFn {
 		f(b.Actions())
 	}
+	bindHotKeys(b, b.Actions())
 	b.accessor, _ = dao.AccessorFor(nil, b.GVR())
 
 	b.setNamespace(ns)
@@ -586,10 +587,7 @@ func (b *Browser) refreshActions() {
 		}
 		b.actionsLoaded.Store(true)
 	}
-	if err := hotKeyActions(b, b.Actions()); err != nil {
-		slog.Warn("Hotkeys load failed", slogs.Error, err)
-		b.app.Logo().Warn("HotKeys load failed!")
-	}
+	bindHotKeys(b, b.Actions())
 	b.app.Menu().HydrateMenu(b.Hints())
 }
 
