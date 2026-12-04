@@ -1,11 +1,11 @@
 ---
 # g1t-sd08
 title: CI + lint gates for g1t
-status: draft
+status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:57:39Z
+updated_at: 2026-12-04T15:14:47Z
 parent: g1t-gosw
 blocked_by:
     - g1t-pn06
