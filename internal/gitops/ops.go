@@ -49,6 +49,8 @@ const (
 	OpTagCreate          OpKind = "tag-create"
 	OpTagDelete          OpKind = "tag-delete"
 	OpTagPush            OpKind = "tag-push"
+	OpResetHard          OpKind = "reset-hard"
+	OpStashBranch        OpKind = "stash-branch"
 )
 
 var (
@@ -65,6 +67,7 @@ var (
 	ErrNoRemote        = errors.New("no remote named")
 	ErrNoBranch        = errors.New("no branch named")
 	ErrNoTag           = errors.New("no tag named")
+	ErrNoRevision      = errors.New("no revision named")
 	ErrStashMoved      = errors.New("the stash entry is no longer the newest one")
 )
 

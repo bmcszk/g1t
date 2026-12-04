@@ -147,3 +147,39 @@ func TestStashDrop_DropsAfterConfirm(t *testing.T) {
 	assert.False(t, record.Undoable)
 	require.Len(t, h.prompts, 1)
 }
+
+func TestStashBranch_CreatesABranchFromTheStashAndTakesTheEntry(t *testing.T) {
+	// given
+	h := newHarness(t)
+	h.write("README.md", "scribbled\n")
+	ops := h.ops()
+	_, err := ops.StashPush(t.Context(), "wip")
+	require.NoError(t, err)
+
+	// when
+	record, err := ops.StashBranch(t.Context(), "wip-branch", "stash@{0}")
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "wip-branch", h.currentBranch())
+	assert.Equal(t, "scribbled\n", h.read("README.md"))
+	assert.Equal(t, 0, h.stashCount())
+	assert.Equal(t, gitops.OpStashBranch, record.Kind)
+}
+
+func TestStashBranch_RefusesABlankName(t *testing.T) {
+	// given
+	h := newHarness(t)
+	h.write("README.md", "scribbled\n")
+	ops := h.ops()
+	_, err := ops.StashPush(t.Context(), "wip")
+	require.NoError(t, err)
+
+	// when
+	_, err = ops.StashBranch(t.Context(), " ", "stash@{0}")
+
+	// then
+	require.ErrorIs(t, err, gitops.ErrNoBranch)
+	assert.Equal(t, "main", h.currentBranch())
+	assert.Equal(t, 1, h.stashCount())
+}

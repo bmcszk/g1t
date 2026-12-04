@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+const stashCmd = "stash"
+
 // StashPush saves the tracked worktree changes as a new stash entry.
 func (o *Ops) StashPush(ctx context.Context, message string) (OpRecord, error) {
 	if err := o.admit(ctx, OpStashPush, true); err != nil {
@@ -49,6 +51,22 @@ func (o *Ops) StashApply(ctx context.Context, ref string) (OpRecord, error) {
 	return o.apply(ctx, opPlan{kind: OpStashApply, args: entryArgs("apply", ref)})
 }
 
+// StashBranch creates name at the stash base and applies the entry there, dropping it once the branch took it.
+func (o *Ops) StashBranch(ctx context.Context, name, ref string) (OpRecord, error) {
+	if err := o.admit(ctx, OpStashBranch, false); err != nil {
+		return OpRecord{}, err
+	}
+	if strings.TrimSpace(name) == "" {
+		return OpRecord{}, fmt.Errorf("%s: %w", OpStashBranch, ErrNoBranch)
+	}
+	args := []string{stashCmd, branchCmd, name}
+	if ref != "" {
+		args = append(args, ref)
+	}
+
+	return o.apply(ctx, opPlan{kind: OpStashBranch, args: args})
+}
+
 // StashDrop removes the entry for good.
 func (o *Ops) StashDrop(ctx context.Context, ref string) (OpRecord, error) {
 	if err := o.admit(ctx, OpStashDrop, false); err != nil {
@@ -71,11 +89,11 @@ func (o *Ops) popNewestStash(ctx context.Context, depth int) error {
 		return fmt.Errorf("%s: %w", OpStashPush, ErrStashMoved)
 	}
 
-	return o.repo.Command("stash", "pop", "-q").Run(ctx)
+	return o.repo.Command(stashCmd, "pop", "-q").Run(ctx)
 }
 
 func pushArgs(message string) []string {
-	args := []string{"stash", pushCmd, "-q"}
+	args := []string{stashCmd, pushCmd, "-q"}
 	if message != "" {
 		args = append(args, messageFlag, message)
 	}
@@ -85,7 +103,7 @@ func pushArgs(message string) []string {
 
 // entryArgs targets one stash entry; an empty ref means the newest entry.
 func entryArgs(sub, ref string) []string {
-	args := []string{"stash", sub, "-q"}
+	args := []string{stashCmd, sub, "-q"}
 	if ref != "" {
 		args = append(args, ref)
 	}
@@ -95,7 +113,7 @@ func entryArgs(sub, ref string) []string {
 
 // stashDepth counts the stash entries, which is how a later push is detected.
 func (o *Ops) stashDepth(ctx context.Context) (int, error) {
-	out, err := o.repo.Command("stash", "list", "--format=%gd").Output(ctx)
+	out, err := o.repo.Command(stashCmd, "list", "--format=%gd").Output(ctx)
 	if err != nil {
 		return 0, err
 	}
