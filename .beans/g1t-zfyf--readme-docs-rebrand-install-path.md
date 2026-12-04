@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T13:57:39Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-pn06
@@ -52,3 +52,6 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Keybindings reference = hand-written table in v1 (the KeyActions generator needs the Repo seam — follow-up bean later).
 - AC 2 = grep gate: zero `k9s|kubectl|kubernetes|k9scli.io|derailed` outside the attribution section + README ≤250 lines + no section for an unmerged feature. docs/ is greenfield (nothing to retire).
 - Deletions named: k9s-only assets (shirts/, story/, popeye/, imhotep_logo.png, twitter.png, mail.png), FUNDING.yml, change_logs/ content, k9scli.io links, CNAME retire-or-park; Dockerfile/snap follow the goreleaser decision. README keeps relative asset paths; the PR body carries absolute raw URLs. Estimate 4h holds with those deferrals.
+
+## Decision resolved (owner, 2026-12-05)
+- Install section for v1: `go install github.com/bmcszk/g1t@latest` + build-from-source (`make build`) ONLY. Release-channel table removed (goreleaser dropped to phase 2 — see sd08 ruling); no release-binaries section. Dockerfile/snap sections removed with the same ruling.

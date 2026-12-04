@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T13:57:39Z
 parent: g1t-gosw
 ---
 
@@ -48,3 +48,6 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Measurement line: AC 2 is an OR-gate — either `git ls-remote origin` prints HEAD (pushed), or this bean body carries the dated owner-decision note (local-only). 
 - AC 3 reworded: `git status --porcelain` clean after the attribution commit (nothing to push on the local-only branch).
 - Anchor added: .gitignore:33-37 already carries the agent-dir carve-outs (`.hermes/`, `.worktrees/`, `.pi/`, `.opencode/`) under the comment "agent state dirs (machine-local, never committed)" — confirm, never re-add.
+
+## Decision resolved (owner, 2026-12-05)
+- GitHub repo created: https://github.com/bmcszk/g1t (public); origin remote set and master pushed — `git ls-remote origin master` = b6093af6e4c566475d3263431e349314609cc36b == local HEAD (verified 2026-12-04 UTC). The push branch of AC 2 is SATISFIED; remaining ACs: README attribution section + NOTICE-style file, clean tree after the attribution commit.

@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T13:57:39Z
 parent: g1t-gosw
 blocked_by:
     - g1t-pn06
@@ -57,3 +57,6 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - blocked_by edge ADDED: t1_1 (5l8m) — AC 1 "Actions green on master" needs the remote.
 - Module-rename ordering: rename lives in t1_2, so this task's rebrand surfaces (Makefile, .goreleaser.yml ldflags) follow it — keep the blocked_by t1_2 edge.
 - goreleaser keep-vs-drop is an OWNER DECISION (pending, 2026-12-05 asked); until answered, treat the body's "or explicit removal decision recorded" branch as the default.
+
+## Decision resolved (owner, 2026-12-05)
+- GoReleaser: **DROPPED for v1, re-introduced in phase 2** (owner wording: "go releaser for second phase"). Scope consequence: do not rewrite .goreleaser.yml for g1t — DELETE it (or move it to a parked branch/note) along with the brews/nfpm/sbom release plumbing; Dockerfile and snap/ get the same ruling (drop for v1). CI task = rebrand + extend the existing test.yml/lint.yml only (build, vet, golangci, test). Phase-2 release pipeline files a follow-up bean in the tooling epic (deq5) when v1 nears.
