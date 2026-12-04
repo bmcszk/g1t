@@ -12,6 +12,7 @@ import (
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 // Dir renders a directory entry to screen.
@@ -45,7 +46,7 @@ func (Dir) Header(string) model1.Header {
 
 // Render renders a K8s resource to screen.
 // BOZO!! Pass in a row with pre-alloc fields??
-func (Dir) Render(o any, _ string, r *model1.Row) error {
+func (Dir) Render(o resource.Object, _ string, r *model1.Row) error {
 	d, ok := o.(DirRes)
 	if !ok {
 		return fmt.Errorf("expected DirRes, but got %T", o)

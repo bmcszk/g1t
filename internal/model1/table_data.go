@@ -249,7 +249,7 @@ func (t *TableData) Reset(ns string) {
 	t.Clear()
 }
 
-func (t *TableData) Render(_ context.Context, r Renderer, oo []any) error {
+func (t *TableData) Render(_ context.Context, r Renderer, oo []resource.Object) error {
 	var rows Rows
 	if len(oo) > 0 {
 		rows = make(Rows, len(oo))

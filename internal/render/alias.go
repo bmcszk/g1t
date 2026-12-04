@@ -30,7 +30,7 @@ func (Alias) Header(string) model1.Header {
 }
 
 // Render renders an alias resource to screen.
-func (Alias) Render(o any, _ string, r *model1.Row) error {
+func (Alias) Render(o resource.Object, _ string, r *model1.Row) error {
 	a, ok := o.(AliasRes)
 	if !ok {
 		return fmt.Errorf("expected AliasRes, but got %T", o)

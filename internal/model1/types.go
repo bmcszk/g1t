@@ -9,6 +9,7 @@ import (
 	"github.com/derailed/tcell/v2"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 const (
@@ -42,7 +43,7 @@ type Renderer interface {
 	IsGeneric() bool
 
 	// Render converts raw resources to tabular data.
-	Render(o any, ns string, row *Row) error
+	Render(o resource.Object, ns string, row *Row) error
 
 	// Header returns the resource header.
 	Header(ns string) Header
@@ -54,5 +55,5 @@ type Renderer interface {
 	SetViewSetting(vs *config.ViewSetting)
 
 	// Healthy checks if the resource is healthy.
-	Healthy(ctx context.Context, o any) error
+	Healthy(ctx context.Context, o resource.Object) error
 }

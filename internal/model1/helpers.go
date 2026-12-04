@@ -15,6 +15,7 @@ import (
 
 	"github.com/fvbommel/sortorder"
 
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 )
 
@@ -78,7 +79,7 @@ func parallelRender(n int, fn func(i int) error) error {
 	return firstErr
 }
 
-func Hydrate(ns string, oo []any, rr Rows, re Renderer) error {
+func Hydrate(ns string, oo []resource.Object, rr Rows, re Renderer) error {
 	return parallelRender(len(oo), func(i int) error {
 		return handleRenderErr(re.Render(oo[i], ns, &rr[i]))
 	})

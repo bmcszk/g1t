@@ -135,7 +135,7 @@ type Describer interface {
 
 // TreeRenderer represents an xray node.
 type TreeRenderer interface {
-	Render(ctx context.Context, ns string, o any) error
+	Render(ctx context.Context, ns string, o resource.Object) error
 }
 
 // ResourceMeta represents model info about a resource.
