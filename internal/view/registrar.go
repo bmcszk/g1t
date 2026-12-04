@@ -6,10 +6,17 @@ package view
 import "github.com/bmcszk/g1t/internal/resource"
 
 func loadCustomViewers() MetaViewers {
-	m := make(MetaViewers, 10)
+	m := make(MetaViewers, 20)
+	gitViewers(m)
 	miscViewers(m)
 
 	return m
+}
+
+func gitViewers(vv MetaViewers) {
+	vv[commitCmd] = MetaViewer{
+		viewerFn: NewCommits,
+	}
 }
 
 func miscViewers(vv MetaViewers) {

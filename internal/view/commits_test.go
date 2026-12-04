@@ -1,0 +1,359 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+package view
+
+import (
+	"fmt"
+	"os/exec"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/ui"
+)
+
+// subjectWords give small fixtures distinct single-word subjects, so a `/` regex can select one row.
+var subjectWords = []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"}
+
+const (
+	fixtureEpoch  = 1767312000
+	fixtureWidth  = 200
+	fixtureHeight = 30
+	bigRepoSize   = 12000
+)
+
+func TestCommits_ShowsTheLogColumns(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	row := commitsRow(t, v, "commit two")
+
+	// then
+	assert.Equal(t, "*", strings.TrimSpace(row[0]))
+	assert.Len(t, strings.TrimSpace(row[1]), 7)
+	assert.Equal(t, "commit two", strings.TrimSpace(row[2]))
+	assert.Equal(t, "HEAD -> main", strings.TrimSpace(row[3]))
+	assert.Equal(t, "G1t Test", strings.TrimSpace(row[4]))
+	assert.Equal(t, "2026-01-02 00:00", strings.TrimSpace(row[5]))
+}
+
+func TestCommits_KeepsTheFullSHAAsTheRowIdentity(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 2)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	sha := v.GetTable().GetSelectedItem()
+
+	// then
+	assert.Equal(t, commitSHA(t, dir, "HEAD"), sha)
+	assert.Len(t, sha, 40)
+}
+
+func TestCommits_CapsTheLoadedPage(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, bigRepoSize)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	rows := v.GetTable().GetRowCount() - 1
+
+	// then
+	assert.Equal(t, commitCap, rows)
+}
+
+func TestCommits_StopLoadingFreezesThePage(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	v := launchCommits(t)
+	require.Equal(t, 4, v.GetTable().GetRowCount())
+
+	// when
+	v.stopLoadCmd(nil)
+	importCommits(t, dir, 4)
+
+	// then
+	v.Start()
+	assert.Equal(t, 4, v.GetTable().GetRowCount())
+}
+
+func TestCommits_ResumingLoadsTheNewCommits(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	v := launchCommits(t)
+	v.stopLoadCmd(nil)
+	importCommits(t, dir, 4)
+
+	// when
+	v.stopLoadCmd(nil)
+
+	// then
+	assert.Equal(t, 5, v.GetTable().GetRowCount())
+}
+
+func TestCommits_EnterHandsTheSelectedSHAToTheDiffSeam(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	a := newCommitsApp(t)
+	v := launchCommitsIn(t, a)
+	var got []string
+	v.GetTable().SetEnterFn(func(_ *App, _ ui.Tabular, _ resource.GVR, path string) {
+		got = append(got, path)
+	})
+	v.GetTable().Select(2, 0)
+
+	// when
+	v.GetTable().keyboard(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
+
+	// then
+	assert.Equal(t, []string{commitSHA(t, dir, "HEAD~1")}, got)
+}
+
+func TestCommits_BackRestoresTheSelection(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 5)
+	t.Chdir(dir)
+	a := newCommitsApp(t)
+	v := launchCommitsIn(t, a)
+	v.GetTable().Select(3, 0)
+	sha := v.GetTable().GetSelectedItem()
+
+	// when
+	require.NoError(t, a.inject(NewDetails(a, "Commit", sha, contentTXT, false), false))
+	a.PrevCmd(nil)
+
+	// then
+	require.Equal(t, "git/commits", a.Content.Current().Name())
+	assert.Equal(t, 3, v.GetTable().GetSelectedRowIndex())
+	assert.Equal(t, sha, v.GetTable().GetSelectedItem())
+}
+
+func TestCommits_ColorerHighlightsTheHeadRow(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 4)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when the selection sits off the rows under test, the drawn color is the colorer's own
+	v.GetTable().Select(3, 0)
+	screen := drawCommits(t, v)
+
+	// then
+	assert.Equal(t, tcell.ColorYellow, commitRowColor(t, screen, "commit three"))
+	assert.Equal(t, model1.StdColor, commitRowColor(t, screen, "commit two"))
+}
+
+// ----------------------------------------------------------------------------
+// Helpers...
+
+func newCommitsApp(t *testing.T) *App {
+	t.Helper()
+	dir := t.TempDir()
+	config.AppConfigDir, config.AppContextsDir = dir, dir
+	a := NewApp(config.NewConfig())
+	require.NoError(t, a.Init("test", 1))
+
+	return a
+}
+
+func launchCommits(t *testing.T) *Commits {
+	t.Helper()
+
+	return launchCommitsIn(t, newCommitsApp(t))
+}
+
+func launchCommitsIn(t *testing.T, a *App) *Commits {
+	t.Helper()
+	v, ok := NewCommits(commitCmd).(*Commits)
+	require.True(t, ok)
+	require.NoError(t, a.inject(v, true))
+
+	return v
+}
+
+func commitsRow(t *testing.T, v *Commits, subject string) []string {
+	t.Helper()
+	for row := 1; row < v.GetTable().GetRowCount(); row++ {
+		if strings.Contains(v.GetTable().GetCell(row, 2).Text, subject) {
+			fields := make([]string, 0, 6)
+			for col := range 6 {
+				fields = append(fields, v.GetTable().GetCell(row, col).Text)
+			}
+
+			return fields
+		}
+	}
+	require.FailNowf(t, "commit row not found", "subject %q", subject)
+
+	return nil
+}
+
+func drawCommits(t *testing.T, v *Commits) tcell.SimulationScreen {
+	t.Helper()
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	t.Cleanup(screen.Fini)
+	screen.SetSize(fixtureWidth, fixtureHeight)
+	table := v.GetTable()
+	table.SetRect(0, 0, fixtureWidth, fixtureHeight)
+	table.Draw(screen)
+
+	return screen
+}
+
+func commitRowColor(t *testing.T, screen tcell.SimulationScreen, subject string) tcell.Color {
+	t.Helper()
+	for y := range fixtureHeight {
+		x := strings.Index(screenLine(screen, y), subject)
+		if x < 0 {
+			continue
+		}
+		_, _, style, _ := screen.GetContent(x, y)
+		color, _, _ := style.Decompose()
+
+		return color
+	}
+	require.FailNowf(t, "subject not drawn", "subject %q", subject)
+
+	return tcell.ColorDefault
+}
+
+func screenLine(screen tcell.SimulationScreen, y int) string {
+	var line strings.Builder
+	for x := range fixtureWidth {
+		r, _, _, _ := screen.GetContent(x, y)
+		line.WriteRune(r)
+	}
+
+	return line.String()
+}
+
+// buildCommitRepo lays out a repo of n commits on main with fixed identities so git log reads the same every run.
+func buildCommitRepo(t *testing.T, n int) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"config", "user.name", "G1t Test"},
+		{"config", "user.email", "test@example.com"},
+		{"config", "commit.gpgsign", "false"},
+		{"config", "tag.gpgSign", "false"},
+	} {
+		runGit(t, dir, args...)
+	}
+	importCommits(t, dir, n)
+
+	return dir
+}
+
+// importCommits appends commits until the repo holds n of them, using fast-import so a 10k+ page stays cheap.
+func importCommits(t *testing.T, dir string, n int) {
+	t.Helper()
+	have := commitCount(t, dir)
+
+	var stream strings.Builder
+	for i := have; i < n; i++ {
+		subject := commitSubject(i)
+		fmt.Fprintf(&stream, "commit refs/heads/main\nmark :%d\n", i+1)
+		fmt.Fprintf(&stream, "committer G1t Test <test@example.com> %d +0000\n", fixtureEpoch+i)
+		fmt.Fprintf(&stream, "data %d\n%s\n", len(subject), subject)
+		if parent := commitParent(t, dir, have); parent != "" {
+			fmt.Fprintf(&stream, "from %s\n", parent)
+		}
+		stream.WriteString("\n")
+	}
+	if stream.Len() == 0 {
+		return
+	}
+
+	cmd := exec.CommandContext(t.Context(), "git", "fast-import", "--quiet")
+	cmd.Dir = dir
+	cmd.Stdin = strings.NewReader(stream.String())
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "git fast-import: %s", out)
+}
+
+func commitSubject(i int) string {
+	if i < len(subjectWords) {
+		return "commit " + subjectWords[i]
+	}
+
+	return fmt.Sprintf("commit %d", i)
+}
+
+// commitParent names the commit a new import should chain onto: marks do not survive between imports.
+func commitParent(t *testing.T, dir string, have int) string {
+	t.Helper()
+	if have == 0 {
+		return ""
+	}
+
+	return commitSHA(t, dir, "HEAD")
+}
+
+// commitCount counts the loaded commits, treating an unborn branch as empty.
+func commitCount(t *testing.T, dir string) int {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", "rev-list", "--count", "HEAD")
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return 0
+	}
+
+	count, convErr := strconv.Atoi(strings.TrimSpace(string(out)))
+	if convErr != nil {
+		return 0
+	}
+
+	return count
+}
+
+func commitSHA(t *testing.T, dir, rev string) string {
+	t.Helper()
+
+	return strings.TrimSpace(runGit(t, dir, "rev-parse", rev))
+}
+
+func runGit(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.CommandContext(t.Context(), "git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "git %v: %s", args, out)
+
+	return string(out)
+}
+
+func TestCommits_FilterKeepsOnlyMatchingRows(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 4)
+	t.Chdir(dir)
+	v := launchCommits(t)
+	require.Equal(t, 5, v.GetTable().GetRowCount())
+
+	// when
+	v.GetTable().CmdBuff().SetText("three", "", true)
+	v.GetTable().Refresh()
+
+	// then
+	require.Equal(t, 2, v.GetTable().GetRowCount())
+	assert.Equal(t, "commit three", strings.TrimSpace(v.GetTable().GetCell(1, 2).Text))
+}

@@ -45,6 +45,10 @@ type Browser struct {
 
 // NewBrowser returns a new browser.
 func NewBrowser(gvr resource.GVR) ResourceViewer {
+	return newBrowser(gvr)
+}
+
+func newBrowser(gvr resource.GVR) *Browser {
 	return &Browser{
 		Table: NewTable(gvr),
 	}
