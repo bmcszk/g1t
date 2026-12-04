@@ -7,8 +7,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
@@ -55,7 +55,7 @@ func (x *Xray) Init(ctx context.Context) error {
 	x.bindKeys()
 	x.SetBackgroundColor(x.app.Styles.Xray().BgColor.Color())
 	x.SetBorderColor(x.app.Styles.Xray().FgColor.Color())
-	x.SetBorderFocusColor(x.app.Styles.Frame().Border.FocusColor.Color())
+	ui.FocusBorder(x, x, x.app.Styles.Frame().Border.FocusColor.Color())
 	x.SetGraphicsColor(x.app.Styles.Xray().GraphicColor.Color())
 	x.SetTitle(fmt.Sprintf(" %s-%s ", xrayTitle, x.gvr))
 	x.SetRoot(tview.NewTreeNode("").SetExpanded(true))
@@ -172,6 +172,6 @@ func (*Xray) Refresh() {}
 func (x *Xray) StylesChanged(s *config.Styles) {
 	x.SetBackgroundColor(s.Xray().BgColor.Color())
 	x.SetBorderColor(s.Xray().FgColor.Color())
-	x.SetBorderFocusColor(s.Frame().Border.FocusColor.Color())
+	ui.FocusBorder(x, x, s.Frame().Border.FocusColor.Color())
 	x.SetGraphicsColor(s.Xray().GraphicColor.Color())
 }

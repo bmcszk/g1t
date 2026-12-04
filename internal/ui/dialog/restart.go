@@ -4,7 +4,7 @@
 package dialog
 
 import (
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/ui"
@@ -32,7 +32,7 @@ func ShowRestart(styles *config.Dialog, pages *ui.Pages, opts *RestartDialogOpts
 		opts.Cancel()
 	})
 
-	modal := tview.NewModalForm("<"+opts.Title+">", f)
+	modal := ui.NewModalForm("<"+opts.Title+">", f)
 
 	fieldManager := opts.FieldManager
 	f.AddInputField("FieldManager:", fieldManager, 40, nil, func(v string) {

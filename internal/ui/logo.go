@@ -9,8 +9,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/mattn/go-runewidth"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 )
@@ -165,9 +166,29 @@ func logoLines(art string) []string {
 	lines := strings.SplitN(art, "\n", LogoArtHeight+1)
 	lines = lines[:min(len(lines), LogoArtHeight)]
 	for i, line := range lines {
-		lines[i] = strings.ReplaceAll(line, "\t", strings.Repeat(" ", tview.TabSize))
+		line = strings.ReplaceAll(line, "\t", strings.Repeat(" ", tview.TabSize))
+		lines[i] = clipToWidth(line, LogoWidth)
 	}
 	return lines
+}
+
+// clipToWidth drops trailing runes that would overflow the logo footprint, so a
+// wide rune cannot paint over the neighboring menu column.
+func clipToWidth(line string, width int) string {
+	var (
+		b     strings.Builder
+		total int
+	)
+	for _, r := range line {
+		w := runewidth.RuneWidth(r)
+		if total+w > width {
+			break
+		}
+		total += w
+		b.WriteRune(r)
+	}
+
+	return b.String()
 }
 
 func logo() *tview.TextView {

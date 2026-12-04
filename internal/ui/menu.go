@@ -11,8 +11,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/tview"
 	runewidth "github.com/mattn/go-runewidth"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"

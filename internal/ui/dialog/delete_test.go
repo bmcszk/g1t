@@ -6,7 +6,6 @@ package dialog
 import (
 	"testing"
 
-	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/bmcszk/g1t/internal/config"
@@ -22,9 +21,9 @@ func TestDeleteDialog(t *testing.T) {
 	}
 	ShowDelete(new(config.Dialog), p, "Yo", okFunc, func() {})
 
-	d := p.GetPrimitive(dialogKey).(*tview.ModalForm)
+	d := p.GetPage(dialogKey).(*ui.ModalForm)
 	assert.NotNil(t, d)
 
 	dismiss(p)
-	assert.Nil(t, p.GetPrimitive(dialogKey))
+	assert.Nil(t, p.GetPage(dialogKey))
 }

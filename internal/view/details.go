@@ -9,8 +9,8 @@ import (
 	"io"
 	"strings"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/bmcszk/g1t/internal/config"
@@ -71,7 +71,6 @@ func (d *Details) Init(_ context.Context) error {
 	}
 	d.text.SetScrollable(true).SetWrap(true).SetRegions(true)
 	d.text.SetDynamicColors(true)
-	d.text.SetHighlightColor(tcell.ColorOrange)
 	d.SetTitleColor(tcell.ColorAqua)
 	d.SetInputCapture(d.keyboard)
 	d.SetBorderPadding(0, 0, 1, 1)
@@ -139,7 +138,7 @@ func (d *Details) bindKeys() {
 		tcell.KeyEnter:  ui.NewSharedKeyAction("Filter", d.filterCmd, false),
 		tcell.KeyEscape: ui.NewKeyAction("Back", d.resetCmd, false),
 		ui.KeyQ:         ui.NewKeyAction("Back", d.resetCmd, false),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", d.saveCmd, false),
+		ui.KeyCtrlS:     ui.NewKeyAction("Save", d.saveCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(d.app.Flash(), d.text), true),
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", d.toggleFullScreenCmd, true),
 		ui.KeyN:         ui.NewKeyAction("Next Match", d.nextCmd, true),
@@ -165,7 +164,7 @@ func (d *Details) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 func (d *Details) StylesChanged(s *config.Styles) {
 	d.SetBackgroundColor(s.BgColor())
 	d.text.SetTextColor(s.FgColor())
-	d.SetBorderFocusColor(s.Frame().Border.FocusColor.Color())
+	ui.FocusBorder(d, d.text, s.Frame().Border.FocusColor.Color())
 	d.TextChanged(d.model.Peek())
 }
 

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/derailed/tview"
 	"github.com/mattn/go-runewidth"
+	"github.com/rivo/tview"
 	"golang.org/x/text/language"
 	"golang.org/x/text/message"
 )

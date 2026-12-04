@@ -9,13 +9,14 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/sahilm/fuzzy"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func init() {
@@ -105,7 +106,7 @@ func TestAsKey(t *testing.T) {
 		err error
 		e   tcell.Key
 	}{
-		"cool": {k: "Ctrl-A", e: tcell.KeyCtrlA},
+		"cool": {k: "Ctrl-A", e: ui.KeyCtrlA},
 		"miss": {k: "fred", e: 0, err: errors.New(`invalid key specified: "fred"`)},
 	}
 

@@ -6,7 +6,7 @@ package dialog
 import (
 	"context"
 
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/ui"
@@ -42,7 +42,7 @@ func ShowPrompt(styles *config.Dialog, pages *ui.Pages, title, msg string, actio
 	}
 
 	f.SetFocus(0)
-	modal := tview.NewModalForm("<"+title+">", f)
+	modal := ui.NewModalForm("<"+title+">", f)
 	modal.SetText(msg)
 	modal.SetTextColor(styles.FgColor.Color())
 	modal.SetDoneFunc(func(int, string) {

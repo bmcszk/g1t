@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
@@ -114,7 +114,8 @@ func (a *App) layout(ctx context.Context) {
 	flash := ui.NewFlash(a.App)
 	go flash.Watch(ctx, a.Flash().Channel())
 
-	main := tview.NewFlex().SetDirection(tview.FlexRow)
+	main := ui.NewFlex()
+	main.SetDirection(tview.FlexRow)
 	main.AddItem(a.statusIndicator(), 1, 1, false)
 	main.AddItem(a.Content, 0, 10, true)
 	if !a.Config.K9s.IsCrumbsless() {
@@ -173,26 +174,26 @@ func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 
 func (a *App) bindKeys() {
 	a.AddActions(ui.NewKeyActionsFromMap(ui.KeyMap{
-		tcell.KeyCtrlE:     ui.NewSharedKeyAction("ToggleHeader", a.toggleHeaderCmd, false),
-		tcell.KeyCtrlG:     ui.NewSharedKeyAction("ToggleCrumbs", a.toggleCrumbsCmd, false),
+		ui.KeyCtrlE:        ui.NewSharedKeyAction("ToggleHeader", a.toggleHeaderCmd, false),
+		ui.KeyCtrlG:        ui.NewSharedKeyAction("ToggleCrumbs", a.toggleCrumbsCmd, false),
 		ui.KeyHelp:         ui.NewSharedKeyAction("Help", a.helpCmd, false),
 		ui.KeyLeftBracket:  ui.NewSharedKeyAction("Go Back", a.previousCommand, false),
 		ui.KeyRightBracket: ui.NewSharedKeyAction("Go Forward", a.nextCommand, false),
 		ui.KeyDash:         ui.NewSharedKeyAction("Last View", a.lastCommand, false),
-		tcell.KeyCtrlA:     ui.NewSharedKeyAction("Aliases", a.aliasCmd, false),
+		ui.KeyCtrlA:        ui.NewSharedKeyAction("Aliases", a.aliasCmd, false),
 		tcell.KeyEnter:     ui.NewKeyAction("Goto", a.gotoCmd, false),
-		tcell.KeyCtrlC:     ui.NewKeyAction("Quit", a.quitCmd, false),
+		ui.KeyCtrlC:        ui.NewKeyAction("Quit", a.quitCmd, false),
 	}))
 }
 
 // ActiveView returns the currently active view.
 func (a *App) ActiveView() model.Component {
-	return a.Content.GetPrimitive("main").(model.Component)
+	return a.Content.GetPage("main").(model.Component)
 }
 
 func (a *App) toggleHeader(header, logo bool) {
 	a.showHeader, a.showLogo = header, logo
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
+	flex, ok := a.Main.GetPage("main").(*ui.Flex)
 	if !ok {
 		slog.Error("Expecting flex view main panel. Exiting!")
 		os.Exit(1)
@@ -208,7 +209,7 @@ func (a *App) toggleHeader(header, logo bool) {
 
 func (a *App) toggleCrumbs(flag bool) {
 	a.showCrumbs = flag
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
+	flex, ok := a.Main.GetPage("main").(*ui.Flex)
 	if !ok {
 		slog.Error("Expecting valid flex view main panel. Exiting!")
 		os.Exit(1)

@@ -10,8 +10,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/bmcszk/g1t/internal/config"
@@ -78,7 +78,6 @@ func (v *LiveView) Init(_ context.Context) error {
 	}
 	v.text.SetScrollable(true).SetWrap(true).SetRegions(true)
 	v.text.SetDynamicColors(true)
-	v.text.SetHighlightColor(tcell.ColorOrange)
 	v.SetTitleColor(tcell.ColorAqua)
 	v.SetInputCapture(v.keyboard)
 	v.SetBorderPadding(0, 0, 1, 1)
@@ -150,7 +149,7 @@ func (v *LiveView) bindKeys() {
 		tcell.KeyEnter:  ui.NewSharedKeyAction("Filter", v.filterCmd, false),
 		tcell.KeyEscape: ui.NewKeyAction("Back", v.resetCmd, false),
 		ui.KeyQ:         ui.NewKeyAction("Back", v.resetCmd, false),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", v.saveCmd, false),
+		ui.KeyCtrlS:     ui.NewKeyAction("Save", v.saveCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(v.app.Flash(), v.text), true),
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", v.toggleFullScreenCmd, true),
 		ui.KeyR:         ui.NewKeyAction("Toggle Auto-Refresh", v.toggleRefreshCmd, true),
@@ -222,7 +221,7 @@ func (v *LiveView) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 func (v *LiveView) StylesChanged(s *config.Styles) {
 	v.SetBackgroundColor(s.BgColor())
 	v.text.SetTextColor(s.FgColor())
-	v.SetBorderFocusColor(s.Frame().Border.FocusColor.Color())
+	ui.FocusBorder(v, v.text, s.Frame().Border.FocusColor.Color())
 }
 
 // Actions returns menu actions.

@@ -6,7 +6,7 @@ package model
 import (
 	"context"
 
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/bmcszk/g1t/internal/dao"

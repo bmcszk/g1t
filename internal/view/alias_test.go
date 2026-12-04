@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 

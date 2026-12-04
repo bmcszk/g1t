@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"

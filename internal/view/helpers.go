@@ -12,8 +12,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/sahilm/fuzzy"
 
 	"github.com/bmcszk/g1t/internal"

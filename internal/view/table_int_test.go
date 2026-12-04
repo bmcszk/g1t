@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 

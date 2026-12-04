@@ -7,7 +7,7 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config/data"
@@ -28,7 +28,7 @@ func NewScreenDump(gvr resource.GVR) ResourceViewer {
 	s := ScreenDump{
 		ResourceViewer: NewBrowser(gvr),
 	}
-	s.GetTable().SetBorderFocusColor(tcell.ColorSteelBlue)
+	ui.FocusBorder(s.GetTable(), s.GetTable(), tcell.ColorSteelBlue)
 	s.GetTable().SetSelectedStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorRoyalBlue).Attributes(tcell.AttrNone))
 	s.GetTable().SetSortCol(ageCol, true)
 	s.GetTable().SelectRow(1, 0, true)

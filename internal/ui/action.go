@@ -8,7 +8,7 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/slogs"

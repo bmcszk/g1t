@@ -14,7 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 
 	"github.com/bmcszk/g1t/internal"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
@@ -555,12 +555,12 @@ func (b *Browser) refreshActions() {
 	aa := ui.NewKeyActionsFromMap(ui.KeyMap{
 		ui.KeyC:        ui.NewKeyAction("Copy", b.cpCmd, false),
 		tcell.KeyEnter: ui.NewKeyAction("View", b.enterCmd, false),
-		tcell.KeyCtrlR: ui.NewKeyAction("Refresh", b.refreshCmd, false),
+		ui.KeyCtrlR:    ui.NewKeyAction("Refresh", b.refreshCmd, false),
 	})
 
 	b.namespaceActions(aa)
 	if !b.app.Config.IsReadOnly() {
-		aa.Add(tcell.KeyCtrlD, ui.NewKeyActionWithOpts("Delete", b.deleteCmd,
+		aa.Add(ui.KeyCtrlD, ui.NewKeyActionWithOpts("Delete", b.deleteCmd,
 			ui.ActionOpts{
 				Visible:   true,
 				Dangerous: true,

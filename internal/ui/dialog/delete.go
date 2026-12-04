@@ -4,7 +4,7 @@
 package dialog
 
 import (
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/ui"
@@ -42,10 +42,10 @@ func ShowDelete(styles *config.Dialog, pages *ui.Pages, msg string, ok okFunc, c
 	})
 	propField := f.GetFormItemByLabel("Propagation:").(*tview.DropDown)
 	propField.SetListStyles(
-		styles.FgColor.Color(), styles.BgColor.Color(),
-		styles.ButtonFocusFgColor.Color(), styles.ButtonFocusBgColor.Color(),
+		dropDownListStyle(styles.FgColor.Color(), styles.BgColor.Color()),
+		dropDownListStyle(styles.ButtonFocusFgColor.Color(), styles.ButtonFocusBgColor.Color()),
 	)
-	f.AddCheckbox("Force:", force, func(_ string, checked bool) {
+	f.AddCheckbox("Force:", force, func(checked bool) {
 		force = checked
 	})
 	f.AddButton("Cancel", func() {
@@ -70,7 +70,7 @@ func ShowDelete(styles *config.Dialog, pages *ui.Pages, msg string, ok okFunc, c
 	}
 	f.SetFocus(2)
 
-	confirm := tview.NewModalForm("<Delete>", f)
+	confirm := ui.NewModalForm("<Delete>", f)
 	confirm.SetText(msg)
 	confirm.SetDoneFunc(func(int, string) {
 		dismiss(pages)

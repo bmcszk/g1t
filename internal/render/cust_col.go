@@ -8,7 +8,7 @@ import (
 	"log/slog"
 	"regexp"
 
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/slogs"

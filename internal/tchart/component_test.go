@@ -3,7 +3,7 @@ package tchart_test
 import (
 	"testing"
 
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/bmcszk/g1t/internal/tchart"

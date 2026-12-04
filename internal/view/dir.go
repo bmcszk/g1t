@@ -9,7 +9,7 @@ import (
 	"path"
 	"slices"
 
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/resource"
@@ -38,7 +38,7 @@ func NewDir(s string) ResourceViewer {
 		ResourceViewer: NewBrowser(dirCmd),
 		path:           s,
 	}
-	d.GetTable().SetBorderFocusColor(tcell.ColorAliceBlue)
+	ui.FocusBorder(d.GetTable(), d.GetTable(), tcell.ColorAliceBlue)
 	d.GetTable().SetSelectedStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorAliceBlue).Attributes(tcell.AttrNone))
 	d.AddBindKeysFn(d.bindKeys)
 	d.SetContextFn(d.dirContext)
@@ -61,8 +61,8 @@ func (d *Dir) dirContext(ctx context.Context) context.Context {
 
 func (d *Dir) bindKeys(aa *ui.KeyActions) {
 	// !!BOZO!! Lame!
-	aa.Delete(ui.KeyShiftA, tcell.KeyCtrlS, tcell.KeyCtrlSpace, ui.KeySpace)
-	aa.Delete(tcell.KeyCtrlW, tcell.KeyCtrlL, tcell.KeyCtrlD, tcell.KeyCtrlZ)
+	aa.Delete(ui.KeyShiftA, ui.KeyCtrlS, ui.KeyCtrlSpace, ui.KeySpace)
+	aa.Delete(ui.KeyCtrlW, ui.KeyCtrlL, ui.KeyCtrlD, ui.KeyCtrlZ)
 	aa.Bulk(ui.KeyMap{
 		ui.KeyY:        ui.NewKeyAction(yamlAction, d.viewCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("Goto", d.gotoCmd, true),
