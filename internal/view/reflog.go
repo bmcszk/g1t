@@ -69,7 +69,7 @@ func (r *Reflog) bindKeys(aa *ui.KeyActions) {
 	aa.Delete(ui.KeySpace)
 	aa.Bulk(ui.KeyMap{
 		ui.KeySpace: ui.NewKeyAction("Checkout", r.checkoutCmd, true),
-		ui.KeyR:     ui.NewKeyAction("Reset --hard", r.resetCmd, true),
+		ui.KeyR:     keyActionDanger("Reset --hard", r.resetCmd),
 	})
 }
 

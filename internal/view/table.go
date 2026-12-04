@@ -22,6 +22,14 @@ import (
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
+// tableHints names the keys every table shares, so Hints drops them and the help view lists them per view.
+var tableHints = map[tcell.Key]string{
+	ui.KeySpace:         "Mark",
+	ui.KeyCtrlSpace:     "Mark Range",
+	ui.KeyCtrlBackslash: "Marks Clear",
+	ui.KeyCtrlS:         "Save",
+}
+
 // Table represents a table viewer.
 type Table struct {
 	*ui.Table
@@ -131,6 +139,20 @@ func (t *Table) Name() string { return string(t.GVR()) }
 // AddBindKeysFn adds additional key bindings.
 func (t *Table) AddBindKeysFn(f BindKeysFunc) {
 	t.bindKeysFn = append(t.bindKeysFn, f)
+}
+
+// ExtraHints returns the table keys this view still answers, which stay out of its own menu hints.
+func (t *Table) ExtraHints() map[string]string {
+	ee := make(map[string]string, len(tableHints)+2)
+	for k, d := range tableHints {
+		if a, ok := t.Actions().Get(k); ok && a.Opts.Shared && a.Description == d {
+			ee[tcell.KeyNames[k]] = d
+		}
+	}
+	ee["Shift-Left"] = "Select Previous Column"
+	ee["Shift-Right"] = "Select Next Column"
+
+	return ee
 }
 
 // SetEnvFn sets a function to pull viewer env vars for plugins.

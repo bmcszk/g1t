@@ -76,7 +76,7 @@ func (b *Branches) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeySpace:  ui.NewKeyAction("Checkout", b.checkoutCmd, true),
 		ui.KeyN:      ui.NewKeyAction("New Branch", b.createCmd, true),
-		ui.KeyD:      ui.NewKeyAction("Delete", b.deleteCmd, true),
+		ui.KeyD:      keyActionDanger("Delete", b.deleteCmd),
 		ui.KeyShiftR: ui.NewKeyAction("Rename", b.renameCmd, true),
 		ui.KeyU:      ui.NewKeyAction("Set Upstream", b.upstreamCmd, true),
 	})

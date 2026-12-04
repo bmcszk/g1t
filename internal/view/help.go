@@ -29,6 +29,11 @@ const (
 // HelpFunc processes menu hints.
 type HelpFunc func() model.MenuHints
 
+// actor names the component owning the bound key actions.
+type actor interface {
+	Actions() *ui.KeyActions
+}
+
 // Help presents a help viewer.
 type Help struct {
 	*Table
@@ -95,8 +100,8 @@ func (h *Help) computeMaxes(hh model.MenuHints) {
 		if len(hint.Mnemonic) > h.maxKey {
 			h.maxKey = len(hint.Mnemonic)
 		}
-		if len(hint.Description) > h.maxDesc {
-			h.maxDesc = len(hint.Description)
+		if len(hint.Display()) > h.maxDesc {
+			h.maxDesc = len(hint.Display())
 		}
 	}
 	h.maxKey += 2
@@ -104,11 +109,11 @@ func (h *Help) computeMaxes(hh model.MenuHints) {
 
 func (h *Help) computeExtraMaxes(ee map[string]string) {
 	for k, v := range ee {
-		if len(k) > h.maxDesc {
-			h.maxDesc = len(k)
+		if len(ui.ToMnemonic(k)) > h.maxKey {
+			h.maxKey = len(ui.ToMnemonic(k))
 		}
-		if len(v) > h.maxKey {
-			h.maxKey = len(v)
+		if len(v) > h.maxDesc {
+			h.maxDesc = len(v)
 		}
 	}
 }
@@ -139,7 +144,8 @@ func (h *Help) build() {
 		}
 		col += 2
 	}
-	if hh, err := h.showHotKeys(); err == nil {
+	if hh := h.showHotKeys(); len(hh) > 0 {
+		sort.Sort(hh)
 		h.computeMaxes(hh)
 		h.addSection(col, "HOTKEYS", hh)
 	}
@@ -153,21 +159,24 @@ func (h *Help) addExtras(extras map[string]string, col, size int) {
 	sort.StringSlice(kk).Sort()
 	row := size + 1
 	for _, k := range kk {
-		h.SetCell(row, col, padCell(extras[k], h.maxKey))
-		h.SetCell(row, col+1, padCell(k, h.maxDesc))
+		h.SetCell(row, col, padCell(ui.ToMnemonic(k), h.maxKey))
+		h.SetCell(row, col+1, padCell(extras[k], h.maxDesc))
 		row++
+	}
+	if row > h.maxRows {
+		h.maxRows = row
 	}
 }
 
 func (*Help) showNav() model.MenuHints {
 	return model.MenuHints{
 		{
-			Mnemonic:    "g",
-			Description: "Goto Top",
+			Mnemonic:    "up",
+			Description: "Up",
 		},
 		{
-			Mnemonic:    "Shift-g",
-			Description: "Goto Bottom",
+			Mnemonic:    "down",
+			Description: "Down",
 		},
 		{
 			Mnemonic:    "Ctrl-b",
@@ -178,20 +187,12 @@ func (*Help) showNav() model.MenuHints {
 			Description: "Page Down",
 		},
 		{
-			Mnemonic:    "h",
-			Description: "Left",
+			Mnemonic:    "home",
+			Description: "Goto Top",
 		},
 		{
-			Mnemonic:    "l",
-			Description: "Right",
-		},
-		{
-			Mnemonic:    "k",
-			Description: "Up",
-		},
-		{
-			Mnemonic:    "j",
-			Description: "Down",
+			Mnemonic:    "end",
+			Description: "Goto Bottom",
 		},
 		{
 			Mnemonic:    "[",
@@ -203,30 +204,18 @@ func (*Help) showNav() model.MenuHints {
 		},
 		{
 			Mnemonic:    "-",
-			Description: "Last Used Command",
+			Description: "Last View",
 		},
 	}
 }
 
-func (h *Help) showHotKeys() (model.MenuHints, error) {
-	hh := config.NewHotKeys()
-	if err := hh.Load(h.App().Config.ContextHotkeysPath()); err != nil {
-		return nil, fmt.Errorf("no hotkey configuration found")
-	}
-	kk := make(sort.StringSlice, 0, len(hh.HotKey))
-	for k := range hh.HotKey {
-		kk = append(kk, k)
-	}
-	kk.Sort()
-	mm := make(model.MenuHints, 0, len(hh.HotKey))
-	for _, k := range kk {
-		mm = append(mm, model.MenuHint{
-			Mnemonic:    hh.HotKey[k].ShortCut,
-			Description: hh.HotKey[k].Description,
-		})
+func (h *Help) showHotKeys() model.MenuHints {
+	top, ok := h.app.Content.Top().(actor)
+	if !ok {
+		return nil
 	}
 
-	return mm, nil
+	return top.Actions().HotKeyHints()
 }
 
 func (*Help) showGeneral() model.MenuHints {
@@ -265,11 +254,11 @@ func (*Help) showGeneral() model.MenuHints {
 		},
 		{
 			Mnemonic:    "Ctrl-r",
-			Description: "Reload",
+			Description: "Redraw",
 		},
 		{
 			Mnemonic:    "Ctrl-u",
-			Description: "Command Clear",
+			Description: "Clear Filter",
 		},
 		{
 			Mnemonic:    "Ctrl-e",
@@ -282,30 +271,6 @@ func (*Help) showGeneral() model.MenuHints {
 		{
 			Mnemonic:    ":q",
 			Description: "Quit",
-		},
-		{
-			Mnemonic:    "space",
-			Description: "Mark",
-		},
-		{
-			Mnemonic:    "Ctrl-space",
-			Description: "Mark Range",
-		},
-		{
-			Mnemonic:    "Ctrl-\\",
-			Description: "Mark Clear",
-		},
-		{
-			Mnemonic:    "Ctrl-s",
-			Description: "Save",
-		},
-		{
-			Mnemonic:    "shift-left",
-			Description: "Select Previous Column",
-		},
-		{
-			Mnemonic:    "shift-right",
-			Description: "Select Next Column",
 		},
 	}
 }
@@ -333,7 +298,7 @@ func (h *Help) addSection(c int, title string, hh model.MenuHints) {
 		col := c
 		h.SetCell(row, col, padCellWithRef(ui.ToMnemonic(hint.Mnemonic), h.maxKey, hint.Mnemonic))
 		col++
-		h.SetCell(row, col, padCell(hint.Description, h.maxDesc))
+		h.SetCell(row, col, padCell(hint.Display(), h.maxDesc))
 		row++
 	}
 

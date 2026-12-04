@@ -79,7 +79,7 @@ func (t *Tags) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeySpace: ui.NewKeyAction("Checkout", t.checkoutCmd, true),
 		ui.KeyN:     ui.NewKeyAction("New Tag", t.createCmd, true),
-		ui.KeyD:     ui.NewKeyAction("Delete", t.deleteCmd, true),
+		ui.KeyD:     keyActionDanger("Delete", t.deleteCmd),
 		ui.KeyP:     ui.NewKeyAction("Push", t.pushCmd, true),
 	})
 }

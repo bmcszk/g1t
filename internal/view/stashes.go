@@ -70,7 +70,7 @@ func (s *Stashes) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeySpace: ui.NewKeyAction("Apply", s.applyCmd, true),
 		ui.KeyG:     ui.NewKeyAction("Pop", s.popCmd, true),
-		ui.KeyD:     ui.NewKeyAction("Drop", s.dropCmd, true),
+		ui.KeyD:     keyActionDanger("Drop", s.dropCmd),
 		ui.KeyN:     ui.NewKeyAction("Branch", s.branchCmd, true),
 	})
 }

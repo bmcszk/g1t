@@ -36,6 +36,11 @@ type Runner interface {
 	EnvFn() EnvFunc
 }
 
+// keyActionDanger binds a visible action whose key destroys work, so Help and the menu column can flag it.
+func keyActionDanger(d string, a ui.ActionHandler) ui.KeyAction {
+	return ui.NewKeyActionWithOpts(d, a, ui.ActionOpts{Visible: true, Dangerous: true})
+}
+
 func hasAll(scopes []string) bool {
 	return slices.Contains(scopes, AllScopes)
 }

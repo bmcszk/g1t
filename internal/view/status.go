@@ -79,7 +79,7 @@ func (s *Status) bindKeys(aa *ui.KeyActions) {
 		ui.KeySpace:    ui.NewKeyAction("Stage/Unstage", s.toggleStageCmd, true),
 		ui.KeyU:        ui.NewKeyAction("Stage/Unstage", s.toggleStageCmd, true),
 		ui.KeyA:        ui.NewKeyAction("Stage All", s.stageAllCmd, true),
-		ui.KeyD:        ui.NewKeyAction("Discard", s.discardCmd, true),
+		ui.KeyD:        keyActionDanger("Discard", s.discardCmd),
 		ui.KeyC:        ui.NewKeyAction("Commit", s.commitCmd, true),
 		ui.KeyShiftA:   ui.NewKeyAction("Amend", s.amendCmd, true),
 		ui.KeyS:        ui.NewKeyAction("Stash", s.stashCmd, true),
