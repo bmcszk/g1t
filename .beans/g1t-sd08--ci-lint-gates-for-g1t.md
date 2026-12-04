@@ -1,11 +1,11 @@
 ---
 # g1t-sd08
 title: CI + lint gates for g1t
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T15:14:47Z
+updated_at: 2026-12-04T15:24:44Z
 parent: g1t-gosw
 blocked_by:
     - g1t-pn06
@@ -60,3 +60,14 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 
 ## Decision resolved (owner, 2026-12-05)
 - GoReleaser: **DROPPED for v1, re-introduced in phase 2** (owner wording: "go releaser for second phase"). Scope consequence: do not rewrite .goreleaser.yml for g1t — DELETE it (or move it to a parked branch/note) along with the brews/nfpm/sbom release plumbing; Dockerfile and snap/ get the same ruling (drop for v1). CI task = rebrand + extend the existing test.yml/lint.yml only (build, vet, golangci, test). Phase-2 release pipeline files a follow-up bean in the tooling epic (deq5) when v1 nears.
+
+## Summary of Changes
+Git hooks per owner directive (2026-12-05): .githooks/pre-commit = go vet + golangci-lint; .githooks/pre-push = dirty-tree guard + go test -count=1; `make hooks` installer into .git/hooks/ (executable mode committed). GHA mirrors the hooks exactly: lint.yml (vet + golangci) now also fires on push to master; test.yml rebranded g1t Test. All 37 golangci findings fixed IN CODE (12 unused strip-orphan functions deleted; gocritic/revive/misspell/testifylint/gosec/govett fixed; zero nolint, zero config suppression of real findings); .golangci.yml retargeted to g1t (golangci's own-repo excludes/local-prefixes removed). Retired: .semaphore/, .travis.yml, .goreleaser.yml (phase-2 decision), retag/stales workflows, dead dependabot groups.
+
+## Proof of Work
+- Gates (worker + parent re-run): golangci run → zero issues; go vet green; go test green (14 package lines, no FAIL); hooks executable (-rwxr-xr-x after make hooks); pre-push hook exercised by the worker's own push (test ran before push).
+- CI on PR #3 at headSha a2b23ab (== local HEAD): build pass 21s, golangci pass 30s, dependabot pass (runs 47364127010/47364127017) — superseded the red run 47361951505.
+- Commits: 880ecbd (lint fixes + config retarget), e66a4d4 (hooks), a2b23ab (Actions mirror + retirement); push verified ls-remote == HEAD.
+- Note: the ledger promotion commit 86510d5 (parent's t1_5 → todo flip) was swept into this branch's first commit — ledger custody rides the PR, disclosed here.
+
+Residual: none. PR #3 carries strip + gates; attribution PR #2 remains open (disjoint).
