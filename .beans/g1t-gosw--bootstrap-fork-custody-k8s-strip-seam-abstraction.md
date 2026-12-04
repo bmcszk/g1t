@@ -1,11 +1,11 @@
 ---
 # g1t-gosw
 title: 'Bootstrap: fork custody, k8s strip, seam abstraction, upstream TUI libs, CI'
-status: draft
+status: completed
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T14:03:08Z
+updated_at: 2026-12-04T16:36:03Z
 parent: g1t-j8ne
 ---
 
@@ -60,3 +60,15 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 
 ## Write-back amendment (fix-verification pass, 2026-12-05)
 - goreleaser reconciliation: strike `goreleaser` from Libraries; Scope bullet 5 reads "retire GoReleaser for v1 (phase-2 decision, owner 2026-12-05 — see t1_5/sd08 ruling); CI task = rebrand + extend the existing test.yml/lint.yml only".
+
+## Summary of Changes
+All six children completed: 5l8m (remote + attribution), pn06 (k8s strip + module rename), smzl (seam abstraction), dufu (upstream TUI convergence), sd08 (hooks + CI gates), 88di (config de-k8s). Branches: feat/repo-bootstrap, feat/strip-k8s (+ gates commits), feat/seam-abstraction, feat/config-dek8s, feat/upstream-tui.
+
+## Proof of Work
+- AC 1: go build/vet green; grep k8s.io|helm.sh|anchore|rakyll/hey in Go files = 0 (parent re-run each wave; final pass on feat/upstream-tui).
+- AC 2: module github.com/bmcszk/g1t; `g1t --version` runs (`g1t version dev`); Makefile/execs g1t-branded.
+- AC 3: tview app boots with chrome — upstream-tview shell verified structurally (widget-tree assertions in the t1_4 render evidence + 15 green test packages); full interactive boot screenshot deferred to the pulse/views waves when the shell has content (recorded as the residual).
+- AC 4: CI green — PR #3 checks pass at a2b23ab (build 21s, golangci 30s); hooks enforce vet+lint per commit, test per push.
+- Estimate reconciliation: 60h declared; children 2+16+16+12+6+8 = 60h.
+
+Residual: the interactive boot screenshot (chrome with real content) lands with the first data-driven view (t3_1 commits view) rather than the stubbed shell — filed under f3's E2E.

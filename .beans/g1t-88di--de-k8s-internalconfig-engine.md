@@ -1,11 +1,11 @@
 ---
 # g1t-88di
 title: De-k8s internal/config engine
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T13:54:28Z
-updated_at: 2026-12-04T13:54:28Z
+updated_at: 2026-12-04T15:56:39Z
 parent: g1t-gosw
 blocked_by:
     - g1t-pn06
@@ -44,3 +44,13 @@ brainer pass owed (carved from batch-01 t1_3 ruling at write-back 2026-12-05; in
 Estimate: 8h human dev
 Measurement: grep gate + green tests
 Do not touch: config-root `k9s:`→`g1t:` rename (t5_4's); skin schema
+
+## Summary of Changes
+Three commits on feat/config-dek8s (stacked on the seam tip): (1) data.KubeSettings handle dropped; (2) benchmark config scaffolding deleted (template + EnsureBenchmarksCfgFile + Configurator.BenchFile — no git meaning); (3) internal/ui config tests now drive the Configurator from a loaded config file (no MockConnection/KubeSettings/ActivateContext). Per-repo g1t.yml read DEFERRED (recorded in the lane log); per-context tier survives only while internal/view still calls it.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): grep client.Connection|KubeSettings|genericclioptions under internal/{config,ui} = 0; go build/vet green; go test green (15 package ok lines).
+- Push verified: git ls-remote origin feat/config-dek8s == local HEAD (d56e03f). The worker parked the parent's uncommitted .beans/ writes in a stash to satisfy the dirty-tree pre-push guard, pushed, popped, and verified md5-identity — disclosed in the lane log; no .beans content touched by the worker.
+- RED baseline + per-gate runs: `.hermes/lane/g1t-plan/t1_6-wave.log`.
+
+Residual: per-repo config read is the deferred decision (t5_4 wires Config.Load when the context remap in t3_6 decides the path).
