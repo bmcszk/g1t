@@ -165,11 +165,31 @@ func (a *App) suggestCommand() model.SuggestionFunc {
 }
 
 func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
-	if k, ok := a.HasAction(ui.AsKey(evt)); ok && !a.Content.IsTopDialog() {
-		return k.Action(evt)
+	k, ok := a.HasAction(ui.AsKey(evt))
+	if !ok || a.Content.IsTopDialog() {
+		return evt
+	}
+	if a.viewClaims(evt) {
+		return evt
 	}
 
-	return evt
+	return k.Action(evt)
+}
+
+// viewClaims reports whether the active view binds the key itself: a shared app shortcut yields to a view that has a
+// key of its own on the same stroke, which is how the diff view keeps `[` and `]` for its context knob.
+func (a *App) viewClaims(evt *tcell.EventKey) bool {
+	view, ok := a.Content.Current().(TableViewer)
+	if !ok {
+		return false
+	}
+	app, hasApp := a.HasAction(ui.AsKey(evt))
+	if !hasApp || !app.Opts.Shared {
+		return false
+	}
+	own, hasOwn := view.GetTable().Actions().Get(ui.AsKey(evt))
+
+	return hasOwn && !own.Opts.Shared
 }
 
 func (a *App) bindKeys() {
