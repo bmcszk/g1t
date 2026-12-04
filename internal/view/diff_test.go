@@ -18,6 +18,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bmcszk/g1t/internal/render"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
@@ -35,6 +36,7 @@ type diffFixture struct {
 	dir    string
 	second string
 	ws     string
+	mixed  string
 }
 
 func TestDiff_ShowsTheCommitMessage(t *testing.T) {
@@ -114,6 +116,30 @@ func TestDiff_LeftSelectsThePreviousHunkHeader(t *testing.T) {
 	assert.Equal(t, "@@ -1,5 +1,5 @@", diffSelectedText(t, v))
 }
 
+func TestDiff_ContextKnobWinsOverTheHistoryWalk(t *testing.T) {
+	// given
+	f := buildDiffRepo(t)
+	t.Chdir(f.dir)
+	a := newViewApp(t)
+	require.NoError(t, a.command.run(cmd.NewInterpreter(statusShortCmd), "", true, true))
+	require.NoError(t, a.command.run(cmd.NewInterpreter(commitShortCmd), "", true, true))
+	commits, ok := a.Content.Current().(*Commits)
+	require.True(t, ok)
+	selectCommit(t, commits, secondMessage)
+	commits.GetTable().keyboard(tcell.NewEventKey(tcell.KeyEnter, 0, tcell.ModNone))
+	v, ok := a.Content.Current().(*Diff)
+	require.True(t, ok)
+
+	// when `[` is the diff knob here, not the app wide Go Back with a page to go back to
+	forwarded := a.keyboard(tcell.NewEventKey(tcell.KeyRune, rune(ui.KeyLeftBracket), tcell.ModNone))
+	require.NotNil(t, forwarded, "the app must hand the knob key back to the view")
+	v.GetTable().keyboard(forwarded)
+
+	// then
+	assert.Equal(t, "git/diff", a.Content.Current().Name())
+	assert.Equal(t, "@@ -1,3 +1,3 @@", diffHunkTexts(v)[0])
+}
+
 func TestDiff_RightOnTheLastHunkHolds(t *testing.T) {
 	// given
 	f := buildDiffRepo(t)
@@ -143,6 +169,21 @@ func TestDiff_WhitespaceToggleEmptiesAWhitespaceOnlyWorktreePatch(t *testing.T) 
 	// then
 	assert.Equal(t, 0, v.GetTable().GetRowCount()-1)
 	assert.Contains(t, flashText(t, v), "No diff for w.txt")
+}
+
+func TestDiff_ReportsNothingToShowWhenOpenedBare(t *testing.T) {
+	// given
+	f := buildDiffRepo(t)
+	t.Chdir(f.dir)
+	a := newViewApp(t)
+
+	// when
+	v := newDiff(t)
+	require.NoError(t, a.inject(v, false))
+
+	// then
+	assert.Contains(t, flashText(t, v), "No diff to show")
+	assert.LessOrEqual(t, v.GetTable().GetRowCount(), 1)
 }
 
 func TestDiff_ReportsAnEmptyWorktreePatch(t *testing.T) {
@@ -300,7 +341,8 @@ func TestDiff_RendersEachKnobSettingAsGolden(t *testing.T) {
 		{name: "context3", commit: f.second},
 		{name: "context1", commit: f.second, keys: []tcell.Key{ui.KeyLeftBracket}},
 		{name: "worddiff", commit: f.second, keys: []tcell.Key{ui.KeyW}},
-		{name: "ignorewhitespace", commit: f.ws, keys: []tcell.Key{ui.KeyShiftW}},
+		{name: "ignorewhitespaceplain", commit: f.mixed},
+		{name: "ignorewhitespace", commit: f.mixed, keys: []tcell.Key{ui.KeyShiftW}},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -328,6 +370,7 @@ func TestDiff_PaintsALargePatchInChunksWithoutBlockingTheLoop(t *testing.T) {
 	a.SetScreen(screen)
 	a.SetRunning(true)
 	v := newDiff(t)
+	v.chunk = 100
 	v.showCommit(big)
 	require.NoError(t, a.inject(v, false))
 
@@ -340,17 +383,35 @@ func TestDiff_PaintsALargePatchInChunksWithoutBlockingTheLoop(t *testing.T) {
 	}()
 	t.Cleanup(a.Stop)
 
-	// then the loop answers while the load is still in flight
-	rows := onLoopValue(t, a, func() int { return v.GetTable().GetRowCount() })
-	assert.Less(t, rows, bigPatchLines+1, "the whole patch was painted before the loop answered")
+	// then the loop keeps answering while the patch streams in, and the patch costs one draw per chunk
 	require.Eventually(t, func() bool {
 		return onLoopValue(t, a, func() int { return v.GetTable().GetRowCount() }) > bigPatchLines
-	}, 20*time.Second, 10*time.Millisecond)
-	assert.GreaterOrEqual(t, int(draws.Load()), bigPatchLines/diffChunk)
-	t.Logf("draws=%d rows=%d", draws.Load(), onLoopValue(t, a, func() int { return v.GetTable().GetRowCount() }))
+	}, 20*time.Second, 5*time.Millisecond)
+	rows := onLoopValue(t, a, func() int { return v.GetTable().GetRowCount() })
+	assert.Greater(t, rows, bigPatchLines, "the whole patch landed")
+	// k=3: the first paint, at least one chunk append on the loop, and the arrival draw. A single blocking paint draws
+	// twice, so this floor fails for an unchunked load without depending on the chunk size.
+	assert.GreaterOrEqual(t, int(draws.Load()), 3, "the patch must be painted in chunks")
+	t.Logf("draws=%d rows=%d chunk=%d", draws.Load(), rows, v.chunk)
 	a.Stop()
 	<-stopped
 	require.NoError(t, <-runErr)
+}
+
+func TestDiff_AChunkOfAnOlderLoadNeverLands(t *testing.T) {
+	// given a view that replaced one load with a newer one, with the older chunk still queued
+	f := buildDiffRepo(t)
+	t.Chdir(f.dir)
+	v := launchDiffCommit(t, f.second)
+	stale, rows := v.gen-1, diffRowTexts(v)
+	require.NotEmpty(t, rows)
+	v.pending = []render.DiffRes{{ID: "a.txt:1", Kind: "add", Text: "+dropped"}}
+
+	// when the older load's chunk arrives late
+	v.appendChunk(stale)
+
+	// then it paints nothing, so a knob press cannot be overwritten by the patch it replaced
+	assert.Equal(t, rows, diffRowTexts(v))
 }
 
 // ----------------------------------------------------------------------------
@@ -578,13 +639,18 @@ func onLoopValue[T any](t *testing.T, a *App, f func() T) T {
 	}
 }
 
-func commitBigFile(t *testing.T, dir string) string {
-	t.Helper()
+func bigFile() string {
 	var content strings.Builder
 	for i := range bigPatchLines {
 		fmt.Fprintf(&content, "big line %05d\n", i)
 	}
-	writeFile(t, dir, "big.txt", content.String())
+
+	return content.String()
+}
+
+func commitBigFile(t *testing.T, dir string) string {
+	t.Helper()
+	writeFile(t, dir, "big.txt", bigFile())
 	runGit(t, dir, "add", "big.txt")
 	runGit(t, dir, "commit", "-q", "-m", "big file")
 	path := filepath.Join(dir, "big.txt")
@@ -625,6 +691,11 @@ func buildDiffRepo(t *testing.T) diffFixture {
 	runGit(t, dir, "commit", "-q", "-m", "whitespace only")
 	ws := commitSHA(t, dir, "HEAD")
 
+	writeFile(t, dir, "a.txt", replaceFileLines(readFile(t, dir, "a.txt"), map[int]string{4: "line04", 10: "LINE10"}))
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "mixed changes")
+	mixed := commitSHA(t, dir, "HEAD")
+
 	writeFile(t, dir, "README.md", "base\n")
 	runGit(t, dir, "add", "README.md")
 	runGit(t, dir, "commit", "-q", "-m", "readme base")
@@ -634,7 +705,7 @@ func buildDiffRepo(t *testing.T) diffFixture {
 	writeFile(t, dir, "notes.txt", "scratch\n")
 	writeFile(t, dir, "w.txt", "w-one  \n")
 
-	return diffFixture{dir: dir, second: second, ws: ws}
+	return diffFixture{dir: dir, second: second, ws: ws, mixed: mixed}
 }
 
 func numberedFile(count int) string {

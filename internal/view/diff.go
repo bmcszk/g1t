@@ -47,18 +47,34 @@ type Diff struct {
 	file   string
 	opts   gitpipe.DiffOpts
 	toggle model.ViewerToggleOpts
+	chunk  int
 
-	rows  []render.DiffRes
-	hunks []string
+	rows    []render.DiffRes
+	hunks   []string
+	pending []render.DiffRes
+	gen     int
+}
+
+// diffRequest is one immutable load: the event loop owns the view state, and the loader goroutine only reads this.
+type diffRequest struct {
+	rev    string
+	file   string
+	opts   gitpipe.DiffOpts
+	staged bool
 }
 
 // NewDiff returns a new diff view.
 func NewDiff(gvr resource.GVR) ResourceViewer {
+	return newDiffView(gvr)
+}
+
+func newDiffView(gvr resource.GVR) *Diff {
 	d := Diff{
 		ResourceViewer: NewBrowser(gvr),
 		model:          model.NewTable(gvr),
 		opts:           gitpipe.DiffOpts{Context: diffDefaultContext},
 		toggle:         model.ViewerToggleOpts{},
+		chunk:          diffChunk,
 	}
 	d.AddBindKeysFn(d.bindKeys)
 
@@ -208,10 +224,7 @@ func enterCommitDiff(a *App, _ ui.Tabular, _ resource.GVR, rev string) {
 
 // openDiff pushes one diff view onto the stack: a commit's patch or one path's worktree patch.
 func openDiff(a *App, rev, file string, staged bool) {
-	d, ok := NewDiff(diffCmd).(*Diff)
-	if !ok {
-		return
-	}
+	d := newDiffView(diffCmd)
 	d.show(rev, file, staged)
 	if err := a.inject(d, false); err != nil {
 		a.Flash().Err(err)
@@ -220,42 +233,73 @@ func openDiff(a *App, rev, file string, staged bool) {
 
 // load re-reads the patch off the event loop and paints it in chunks, so a big diff never freezes the view.
 func (d *Diff) load() {
-	d.rows, d.hunks = nil, nil
+	d.rows, d.hunks, d.pending = nil, nil, nil
+	d.gen++
+	req, gen := d.request(), d.gen
 	if !d.App().IsRunning() {
-		d.read()
+		d.read(req, gen)
 		return
 	}
-	go d.read()
+	go d.read(req, gen)
 }
 
-func (d *Diff) read() {
-	rows, err := d.readRows()
+func (d *Diff) request() diffRequest {
+	return diffRequest{rev: d.rev, file: d.file, opts: d.opts, staged: d.toggle[diffStagedOpt]}
+}
+
+func (d *Diff) read(req diffRequest, gen int) {
+	if req.rev == "" && req.file == "" {
+		d.report(gen, "No diff to show; pick a commit or a change")
+		return
+	}
+	rows, err := d.readRows(req)
 	if err != nil {
 		onEventLoop(d.App(), func() { d.App().Flash().Err(err) })
 		return
 	}
 	if len(rows) == 0 {
-		onEventLoop(d.App(), func() {
-			d.appendRows(nil)
-			d.App().Flash().Infof("No diff for %s", d.subject())
-		})
+		d.report(gen, "No diff for "+req.subject())
 		return
 	}
-	d.paint(rows)
+	d.paint(rows, gen)
 }
 
-// paint puts the first chunk of rows on screen at once and appends the rest one chunk per draw.
-func (d *Diff) paint(rows []render.DiffRes) {
-	for start := 0; start < len(rows); start += diffChunk {
-		chunk := rows[start:min(start+diffChunk, len(rows))]
-		onEventLoop(d.App(), func() { d.appendRows(chunk) })
+// report clears the table for a load that produced nothing, dropping it if a newer load has since started.
+func (d *Diff) report(gen int, msg string) {
+	onEventLoop(d.App(), func() {
+		if gen != d.gen {
+			return
+		}
+		d.rows, d.hunks, d.pending = nil, nil, nil
+		d.draw()
+		d.App().Flash().Info(msg)
+	})
+}
+
+// paint hands the rows to the event loop one chunk at a time: each chunk queues the next only once it is painted, so a
+// big patch costs the loop one chunk per draw instead of one giant paint.
+func (d *Diff) paint(rows []render.DiffRes, gen int) {
+	onEventLoop(d.App(), func() {
+		if gen != d.gen {
+			return
+		}
+		d.pending = rows
+		d.appendChunk(gen)
+	})
+}
+
+func (d *Diff) appendChunk(gen int) {
+	if gen != d.gen {
+		return
 	}
-}
-
-func (d *Diff) appendRows(chunk []render.DiffRes) {
+	chunk := d.pending[:min(d.chunk, len(d.pending))]
+	d.pending = d.pending[len(chunk):]
 	d.rows = append(d.rows, chunk...)
 	d.hunks = append(d.hunks, hunkIDs(chunk)...)
 	d.draw()
+	if len(d.pending) > 0 {
+		onEventLoop(d.App(), func() { d.appendChunk(gen) })
+	}
 }
 
 func (d *Diff) draw() {
@@ -271,19 +315,22 @@ func (d *Diff) draw() {
 }
 
 func (d *Diff) subject() string {
-	if d.file != "" {
-		return fmt.Sprintf("%s (%s)", d.file, d.side())
-	}
-
-	if len(d.rev) <= 7 {
-		return d.rev
-	}
-
-	return d.rev[:7]
+	return d.request().subject()
 }
 
-func (d *Diff) side() string {
-	if d.toggle[diffStagedOpt] {
+func (r diffRequest) subject() string {
+	if r.file != "" {
+		return fmt.Sprintf("%s (%s)", r.file, r.side())
+	}
+	if len(r.rev) <= 7 {
+		return r.rev
+	}
+
+	return r.rev[:7]
+}
+
+func (r diffRequest) side() string {
+	if r.staged {
 		return "staged"
 	}
 
@@ -316,57 +363,58 @@ func diffHeader() model1.Header {
 	return append(render.NewDiff(nil).Header(""), model1.HeaderColumn{Name: colOrdinal, Attrs: model1.Attrs{Hide: true}})
 }
 
-func (d *Diff) readRows() ([]render.DiffRes, error) {
-	if d.rev != "" {
-		return d.commitRows(context.Background())
+func (d *Diff) readRows(req diffRequest) ([]render.DiffRes, error) {
+	if req.rev != "" {
+		return d.commitRows(context.Background(), req)
 	}
 
-	return d.fileRows(context.Background())
+	return d.fileRows(context.Background(), req)
 }
 
-// commitRows lays a commit out the way `git show --stat` does: the message, the diffstat, then the patch.
-func (d *Diff) commitRows(ctx context.Context) ([]render.DiffRes, error) {
+// commitRows lays a commit out the way `git show --stat` does: the message, the diffstat, then the patch. gitpipe's
+// ShowCommit takes no DiffOpts, so the diffstat stays the plain one while the patch below follows the knobs.
+func (d *Diff) commitRows(ctx context.Context, req diffRequest) ([]render.DiffRes, error) {
 	repo, err := d.repo()
 	if err != nil {
 		return nil, err
 	}
-	show, err := gitpipe.ShowCommit(ctx, repo, d.rev)
+	show, err := gitpipe.ShowCommit(ctx, repo, req.rev)
 	if err != nil {
-		return nil, fmt.Errorf("show %s: %w", d.rev, err)
+		return nil, fmt.Errorf("show %s: %w", req.rev, err)
 	}
-	lines, err := gitpipe.DiffCommit(ctx, repo, d.rev, d.opts)
+	lines, err := gitpipe.DiffCommit(ctx, repo, req.rev, req.opts)
 	if err != nil {
-		return nil, fmt.Errorf("diff %s: %w", d.rev, err)
+		return nil, fmt.Errorf("diff %s: %w", req.rev, err)
 	}
 
 	return append(showRows(&show), patchRows(lines)...), nil
 }
 
-func (d *Diff) fileRows(ctx context.Context) ([]render.DiffRes, error) {
+func (d *Diff) fileRows(ctx context.Context, req diffRequest) ([]render.DiffRes, error) {
 	repo, err := d.repo()
 	if err != nil {
 		return nil, err
 	}
-	lines, err := d.worktreeLines(ctx, repo)
+	lines, err := worktreeLines(ctx, repo, req)
 	if err != nil {
 		return nil, err
 	}
 
-	return patchRows(blockOf(lines, d.file)), nil
+	return patchRows(blockOf(lines, req.file)), nil
 }
 
 // worktreeLines reads the whole worktree patch: gitpipe's staged and worktree sources take no path, so the view keeps
 // the block it selected.
-func (d *Diff) worktreeLines(ctx context.Context, repo git.Repo) ([]gitpipe.DiffLine, error) {
-	if d.toggle[diffStagedOpt] {
-		lines, err := gitpipe.DiffStaged(ctx, repo, d.opts)
+func worktreeLines(ctx context.Context, repo git.Repo, req diffRequest) ([]gitpipe.DiffLine, error) {
+	if req.staged {
+		lines, err := gitpipe.DiffStaged(ctx, repo, req.opts)
 		if err != nil {
 			return nil, fmt.Errorf("staged diff: %w", err)
 		}
 
 		return lines, nil
 	}
-	lines, err := gitpipe.DiffWorktree(ctx, repo, d.opts)
+	lines, err := gitpipe.DiffWorktree(ctx, repo, req.opts)
 	if err != nil {
 		return nil, fmt.Errorf("worktree diff: %w", err)
 	}
@@ -388,7 +436,7 @@ func patchRows(lines []gitpipe.DiffLine) []render.DiffRes {
 	rows := make([]render.DiffRes, 0, len(lines))
 	file, lineNo := "", 0
 	for _, line := range lines {
-		if strings.HasPrefix(line.Text, diffFileHdrText) {
+		if line.Kind == gitpipe.DiffFileHdr {
 			file, lineNo = blockPath(line.Text), 0
 		}
 		lineNo++
@@ -409,7 +457,7 @@ func blockOf(lines []gitpipe.DiffLine, path string) []gitpipe.DiffLine {
 	var kept []gitpipe.DiffLine
 	keep := false
 	for _, line := range lines {
-		if strings.HasPrefix(line.Text, diffFileHdrText) {
+		if line.Kind == gitpipe.DiffFileHdr {
 			keep = blockPath(line.Text) == path
 		}
 		if keep {
