@@ -16,6 +16,10 @@ func loadCustomViewers() MetaViewers {
 func gitViewers(vv MetaViewers) {
 	vv[commitCmd] = MetaViewer{
 		viewerFn: NewCommits,
+		enterFn:  enterCommitDiff,
+	}
+	vv[diffCmd] = MetaViewer{
+		viewerFn: NewDiff,
 	}
 	vv[statusCmd] = MetaViewer{
 		viewerFn: NewStatus,

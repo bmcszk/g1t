@@ -35,6 +35,8 @@ const (
 
 	tagsShortCmd = "tags"
 
+	diffShortCmd = "diff"
+
 	aliasCmd resource.GVR = "aliases"
 )
 
@@ -80,6 +82,7 @@ func (c *Command) Init(path string) error {
 	c.alias.Define(string(branchesCmd), branchesShortCmd)
 	c.alias.Define(string(remotesCmd), remotesShortCmd)
 	c.alias.Define(string(tagsCmd), tagsShortCmd)
+	c.alias.Define(string(diffCmd), diffShortCmd)
 
 	return c.alias.LoadFile(path)
 }

@@ -76,13 +76,14 @@ func (s *Status) bindKeys(aa *ui.KeyActions) {
 	// Space stages the selected path here instead of marking it: staging is this view's primary action.
 	aa.Delete(ui.KeySpace)
 	aa.Bulk(ui.KeyMap{
-		ui.KeySpace:  ui.NewKeyAction("Stage/Unstage", s.toggleStageCmd, true),
-		ui.KeyU:      ui.NewKeyAction("Stage/Unstage", s.toggleStageCmd, true),
-		ui.KeyA:      ui.NewKeyAction("Stage All", s.stageAllCmd, true),
-		ui.KeyD:      ui.NewKeyAction("Discard", s.discardCmd, true),
-		ui.KeyC:      ui.NewKeyAction("Commit", s.commitCmd, true),
-		ui.KeyShiftA: ui.NewKeyAction("Amend", s.amendCmd, true),
-		ui.KeyS:      ui.NewKeyAction("Stash", s.stashCmd, true),
+		ui.KeySpace:    ui.NewKeyAction("Stage/Unstage", s.toggleStageCmd, true),
+		ui.KeyU:        ui.NewKeyAction("Stage/Unstage", s.toggleStageCmd, true),
+		ui.KeyA:        ui.NewKeyAction("Stage All", s.stageAllCmd, true),
+		ui.KeyD:        ui.NewKeyAction("Discard", s.discardCmd, true),
+		ui.KeyC:        ui.NewKeyAction("Commit", s.commitCmd, true),
+		ui.KeyShiftA:   ui.NewKeyAction("Amend", s.amendCmd, true),
+		ui.KeyS:        ui.NewKeyAction("Stash", s.stashCmd, true),
+		tcell.KeyEnter: ui.NewKeyAction("View Diff", s.diffCmd, true),
 	})
 }
 
@@ -138,6 +139,17 @@ func (s *Status) amendCmd(*tcell.EventKey) *tcell.EventKey {
 	s.commit(func(ctx context.Context, ops *gitops.Ops) (gitops.OpRecord, error) {
 		return ops.Amend(ctx, "")
 	})
+
+	return nil
+}
+
+// diffCmd opens the patch of the selected path, on the side its row sits on.
+func (s *Status) diffCmd(*tcell.EventKey) *tcell.EventKey {
+	row, ok := s.selected()
+	if !ok {
+		return nil
+	}
+	openDiff(s.App(), "", row.Path, row.Section == dao.StatusSectionStaged)
 
 	return nil
 }

@@ -1,0 +1,34 @@
+ |  | second commit
+ |  | 
+ |  | swap two lines
+ |  | a.txt | +2 -2
+ |  | b.txt | +1 -1
+ |  | 2 files changed, 3 insertions(+), 3 deletions(-)
+ |  | diff --git a/a.txt b/a.txt
+ |  | index c6aa3e4..18f24f7 100644
+ |  | --- a/a.txt
+ |  | +++ b/a.txt
+1 | 1 | @@ -1,5 +1,5 @@
+1 | 1 |  line01
+2 |  | -line02
+ | 2 | +LINE02
+3 | 3 |  line03
+4 | 4 |  line04
+5 | 5 |  line05
+12 | 12 | @@ -12,7 +12,7 @@ line11
+12 | 12 |  line12
+13 | 13 |  line13
+14 | 14 |  line14
+15 |  | -line15
+ | 15 | +LINE15
+16 | 16 |  line16
+17 | 17 |  line17
+18 | 18 |  line18
+ |  | diff --git a/b.txt b/b.txt
+ |  | index 814f4a4..879de50 100644
+ |  | --- a/b.txt
+ |  | +++ b/b.txt
+1 | 1 | @@ -1,2 +1,2 @@
+1 | 1 |  one
+2 |  | -two
+ | 2 | +TWO
