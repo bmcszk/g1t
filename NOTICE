@@ -1,0 +1,16 @@
+g1t
+Copyright © 2026, the g1t authors and contributors.
+
+This product is a derivative work of k9s (https://github.com/derailed/k9s),
+Copyright © 2019, Imhotep Software LLC and contributors, which is licensed
+under the Apache License, Version 2.0 (see LICENSE and COPYING in this
+repository).
+
+g1t has been modified from k9s. It is being rewritten as a terminal UI for
+git repositories rather than Kubernetes clusters ("git-domain rewrite"). That
+transformation is in progress, so much of the k9s-era code and documentation
+is still present alongside the new work. The repository's bean ledger records
+the rewrite plan and its per-step history.
+
+Derivative-work notice under Apache License 2.0, section 4(b): significant
+changes were made to the original work.
