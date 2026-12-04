@@ -31,10 +31,6 @@ const (
 )
 
 var (
-	//go:embed templates/benchmarks.yaml
-	// benchmarkTpl tracks benchmark default config template
-	benchmarkTpl []byte
-
 	//go:embed templates/aliases.yaml
 	// aliasesTpl tracks aliases default config template
 	aliasesTpl []byte
@@ -256,19 +252,6 @@ func EnsureBenchmarksDir(context string) (string, error) {
 	dir := filepath.Join(AppBenchmarksDir, data.SanitizeFileName(context))
 
 	return dir, data.EnsureDirPath(dir, data.DefaultDirMod)
-}
-
-// EnsureBenchmarksCfgFile generates a valid benchmark file.
-func EnsureBenchmarksCfgFile(context string) (string, error) {
-	f := filepath.Join(AppContextDir(context), "benchmarks.yaml")
-	if err := data.EnsureDirPath(f, data.DefaultDirMod); err != nil {
-		return "", err
-	}
-	if _, err := os.Stat(f); errors.Is(err, fs.ErrNotExist) {
-		return f, os.WriteFile(f, benchmarkTpl, data.DefaultFileMod)
-	}
-
-	return f, nil
 }
 
 // EnsureAliasesCfgFile generates a valid aliases file.

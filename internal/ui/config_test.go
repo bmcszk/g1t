@@ -54,16 +54,6 @@ func TestSkinnedContext(t *testing.T) {
 	assert.Equal(t, tcell.ColorWhite.TrueColor(), fg)
 }
 
-func TestBenchConfig(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, "/tmp/test-config"))
-	require.NoError(t, config.InitLocs())
-	defer require.NoError(t, os.RemoveAll(config.K9sEnvConfigDir))
-
-	bc, err := config.EnsureBenchmarksCfgFile("ct-1")
-	require.NoError(t, err)
-	assert.Equal(t, "/tmp/test-config/clusters/ct-1/benchmarks.yaml", bc)
-}
-
 // Helpers...
 
 type synchronizer struct{ logo *ui.Logo }

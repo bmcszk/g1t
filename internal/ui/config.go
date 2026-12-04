@@ -33,7 +33,6 @@ type Configurator struct {
 	Styles      *config.Styles
 	customView  *config.CustomView
 	customJumps *config.CustomJumps
-	BenchFile   string
 	skinFile    string
 }
 
@@ -304,21 +303,8 @@ func (c *Configurator) RefreshStyles(s synchronizer) {
 	if c.Styles == nil {
 		c.Styles = config.NewStyles()
 	}
-	defer c.loadSkinFile(s)
 
-	ct, ok := c.activeConfig()
-	if !ok {
-		return
-	}
-	// !!BOZO!! Lame move out!
-	if bc, err := config.EnsureBenchmarksCfgFile(ct); err != nil {
-		slog.Warn("No benchmark config file found",
-			slogs.Context, ct,
-			slogs.Error, err,
-		)
-	} else {
-		c.BenchFile = bc
-	}
+	c.loadSkinFile(s)
 }
 
 func (c *Configurator) loadSkinFile(synchronizer) {

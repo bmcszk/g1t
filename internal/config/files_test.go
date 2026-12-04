@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/config"
-	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func TestInitLogLoc(t *testing.T) {
@@ -57,42 +56,6 @@ func TestInitLogLoc(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, u.e, config.AppLogFile)
 			require.NoError(t, os.RemoveAll(config.AppLogFile))
-		})
-	}
-}
-
-func TestEnsureBenchmarkCfg(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, "/tmp/test-config"))
-	require.NoError(t, config.InitLocs())
-	defer require.NoError(t, os.RemoveAll("/tmp/test-config"))
-
-	require.NoError(t, data.EnsureFullPath("/tmp/test-config/clusters/ct-2", data.DefaultDirMod))
-	require.NoError(t, os.WriteFile("/tmp/test-config/clusters/ct-2/benchmarks.yaml", []byte{}, data.DefaultFileMod))
-
-	uu := map[string]struct {
-		context string
-		f, e    string
-	}{
-		"not-exist": {
-			context: "ct-1",
-			f:       "/tmp/test-config/clusters/ct-1/benchmarks.yaml",
-			e:       "benchmarks:\n  defaults:\n    concurrency: 2\n    requests: 200",
-		},
-		"exist": {
-			context: "ct-2",
-			f:       "/tmp/test-config/clusters/ct-2/benchmarks.yaml",
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			f, err := config.EnsureBenchmarksCfgFile(u.context)
-			require.NoError(t, err)
-			assert.Equal(t, u.f, f)
-			bb, err := os.ReadFile(f)
-			require.NoError(t, err)
-			assert.Equal(t, u.e, string(bb))
 		})
 	}
 }
