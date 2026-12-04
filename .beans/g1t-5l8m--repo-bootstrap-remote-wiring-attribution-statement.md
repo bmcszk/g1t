@@ -1,11 +1,11 @@
 ---
 # g1t-5l8m
 title: 'Repo bootstrap: remote wiring, attribution statement, gitignore agent carve-outs'
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T14:03:08Z
+updated_at: 2026-12-04T14:13:28Z
 parent: g1t-gosw
 ---
 
@@ -51,3 +51,15 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 
 ## Decision resolved (owner, 2026-12-05)
 - GitHub repo created: https://github.com/bmcszk/g1t (public); origin remote set and master pushed — `git ls-remote origin master` = b6093af6e4c566475d3263431e349314609cc36b == local HEAD (verified 2026-12-04 UTC). The push branch of AC 2 is SATISFIED; remaining ACs: README attribution section + NOTICE-style file, clean tree after the attribution commit.
+
+## Summary of Changes
+NOTICE created (Apache-2.0 §4 derivative statement naming derailed/k9s, Imhotep Software LLC; significant-changes notice for the git-domain rewrite); README.md gained a short Attribution section at the top (k9s body content untouched — rebrand is a later task); .gitignore agent carve-outs verified present (actual lines 29-33 — batch-01's cited 33-37 was off by four; body's ruling anchor corrected by the worker's live check).
+
+## Proof of Work
+- Branch feat/repo-bootstrap, ONE commit cfac825 (docs(license): add Apache-2.0 attribution NOTICE and README section); parent-reviewed diff: 2 files, +23/-0, nothing else touched.
+- Gates (worker + parent re-run): attribution greppable in README; NOTICE non-empty; `git status --porcelain` clean; `git ls-remote origin feat/repo-bootstrap` == local HEAD (cfac825).
+- PR https://github.com/bmcszk/g1t/pull/2 — CI green at check time: build pass 54s, golangci pass 3m36s (runs 47350969027 / 47350968804).
+- Remote branch pushed by the coder worker (contract: g1t-w1-t11-attribution, _worker via pi_launch); sentinel TASK-DONE in the lane log; no bean/tracker writes by the worker.
+- Owner decision recorded earlier in body: repo created + master pushed (AC 2 push branch satisfied).
+
+Residual: none for this bean; the README rebrand and goreleaser retirement are separate beans (t5_5, t1_5). PR awaits the human merge.
