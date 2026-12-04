@@ -3,8 +3,8 @@ package dao
 import (
 	"log/slog"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 var accessors = Accessors{

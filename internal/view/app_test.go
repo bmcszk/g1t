@@ -6,8 +6,8 @@ package view_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config/mock"
-	"github.com/derailed/k9s/internal/view"
+	"github.com/bmcszk/g1t/internal/config/mock"
+	"github.com/bmcszk/g1t/internal/view"
 	"github.com/stretchr/testify/assert"
 )
 

@@ -4,7 +4,7 @@
 package view
 
 import (
-	"github.com/derailed/k9s/internal/client"
+	"github.com/bmcszk/g1t/internal/client"
 )
 
 func loadCustomViewers() MetaViewers {

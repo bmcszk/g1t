@@ -8,8 +8,8 @@ import (
 	"log/slog"
 	"regexp"
 
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/derailed/tview"
 	"k8s.io/kubectl/pkg/cmd/get"
 )

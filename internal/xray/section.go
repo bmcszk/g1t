@@ -8,8 +8,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/render"
+	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/render"
 )
 
 // Section represents an xray renderer.

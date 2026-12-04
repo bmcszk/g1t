@@ -7,10 +7,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/vul"
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/vul"
 	"k8s.io/apimachinery/pkg/runtime"
 )
 

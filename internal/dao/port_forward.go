@@ -10,11 +10,11 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/slogs"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 )

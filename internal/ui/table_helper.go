@@ -10,9 +10,9 @@ import (
 	"os"
 	"strings"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/slogs"
 	"k8s.io/apimachinery/pkg/labels"
 )
 

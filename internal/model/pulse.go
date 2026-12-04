@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/health"
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/health"
 )
 
 // PulseListener represents a health model listener.

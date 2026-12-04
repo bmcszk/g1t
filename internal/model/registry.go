@@ -4,11 +4,11 @@
 package model
 
 import (
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/render/helm"
-	"github.com/derailed/k9s/internal/xray"
+	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/render/helm"
+	"github.com/bmcszk/g1t/internal/xray"
 )
 
 // Registry tracks resources metadata.

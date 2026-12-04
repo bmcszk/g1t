@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/render"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/render"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	v1 "k8s.io/api/core/v1"

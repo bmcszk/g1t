@@ -4,7 +4,7 @@
 package health
 
 import (
-	"github.com/derailed/k9s/internal/client"
+	"github.com/bmcszk/g1t/internal/client"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 )

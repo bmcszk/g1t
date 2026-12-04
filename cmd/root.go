@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/color"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/view"
+	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/color"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/view"
 	"github.com/lmittmann/tint"
 	"github.com/mattn/go-colorable"
 	"github.com/spf13/cobra"
@@ -28,8 +28,8 @@ import (
 
 const (
 	appName      = config.AppName
-	shortAppDesc = "A graphical CLI for your Kubernetes cluster management."
-	longAppDesc  = "K9s is a CLI to view and manage your Kubernetes clusters."
+	shortAppDesc = "A terminal UI for git repositories."
+	longAppDesc  = "g1t is a TUI for inspecting and navigating git repositories."
 )
 
 var _ data.KubeSettings = (*client.Config)(nil)
@@ -40,10 +40,11 @@ var (
 	k8sFlags                                  *genericclioptions.ConfigFlags
 
 	rootCmd = &cobra.Command{
-		Use:   appName,
-		Short: shortAppDesc,
-		Long:  longAppDesc,
-		RunE:  run,
+		Use:     appName,
+		Short:   shortAppDesc,
+		Long:    longAppDesc,
+		Version: version,
+		RunE:    run,
 	}
 
 	out = colorable.NewColorableStdout()
@@ -68,6 +69,7 @@ func init() {
 		return flagError{err: err}
 	})
 
+	rootCmd.SetVersionTemplate("g1t version {{.Version}}\n")
 	rootCmd.AddCommand(versionCmd(), infoCmd())
 	initK9sFlags()
 	initK8sFlags()

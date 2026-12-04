@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/derailed/k9s/internal/port"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/port"
+	"github.com/bmcszk/g1t/internal/slogs"
 	"k8s.io/client-go/tools/portforward"
 )
 

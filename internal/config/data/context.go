@@ -7,7 +7,7 @@ import (
 	"os"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
+	"github.com/bmcszk/g1t/internal/client"
 	"k8s.io/client-go/tools/clientcmd/api"
 )
 

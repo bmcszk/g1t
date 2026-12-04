@@ -10,8 +10,8 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
+	"github.com/bmcszk/g1t/internal/client"
+	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/fvbommel/sortorder"
 )
 

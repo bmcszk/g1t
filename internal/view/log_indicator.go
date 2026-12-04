@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"sync/atomic"
 
-	"github.com/derailed/k9s/internal/config"
+	"github.com/bmcszk/g1t/internal/config"
 	"github.com/derailed/tview"
 )
 

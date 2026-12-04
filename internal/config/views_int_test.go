@@ -6,7 +6,7 @@ package config
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
+	"github.com/bmcszk/g1t/internal/client"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )

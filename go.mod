@@ -1,4 +1,4 @@
-module github.com/derailed/k9s
+module github.com/bmcszk/g1t
 
 go 1.26.10
 
