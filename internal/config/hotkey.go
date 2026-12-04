@@ -5,6 +5,7 @@ package config
 
 import (
 	"errors"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -37,8 +38,12 @@ func NewHotKeys() HotKeys {
 	}
 }
 
-// Load K9s plugins.
+// Load K9s plugins: the shipped defaults first, then the global file, then the context specific one, so a user file
+// only overrides the entries it names.
 func (h HotKeys) Load(path string) error {
+	if err := h.loadDefault(); err != nil {
+		return err
+	}
 	if err := h.LoadHotKeys(AppHotKeysFile); err != nil {
 		return err
 	}
@@ -47,6 +52,20 @@ func (h HotKeys) Load(path string) error {
 	}
 
 	return h.LoadHotKeys(path)
+}
+
+// loadDefault merges the embedded template in: it is where the view jumps come from, and it carries no live entry in
+// the file it writes to disk.
+func (h HotKeys) loadDefault() error {
+	var hh HotKeys
+	if err := yaml.Unmarshal(hotkeysTpl, &hh); err != nil {
+		return fmt.Errorf("shipped hotkeys: %w", err)
+	}
+	for k, v := range hh.HotKey {
+		h.HotKey[k] = v
+	}
+
+	return nil
 }
 
 // LoadHotKeys loads plugins from a given file.

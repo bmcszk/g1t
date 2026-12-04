@@ -584,11 +584,11 @@ func (b *Browser) refreshActions() {
 			slog.Warn("Plugins load failed", slogs.Error, err)
 			b.app.Logo().Warn("Plugins load failed!")
 		}
-		if err := hotKeyActions(b, b.Actions()); err != nil {
-			slog.Warn("Hotkeys load failed", slogs.Error, err)
-			b.app.Logo().Warn("HotKeys load failed!")
-		}
 		b.actionsLoaded.Store(true)
+	}
+	if err := hotKeyActions(b, b.Actions()); err != nil {
+		slog.Warn("Hotkeys load failed", slogs.Error, err)
+		b.app.Logo().Warn("HotKeys load failed!")
 	}
 	b.app.Menu().HydrateMenu(b.Hints())
 }

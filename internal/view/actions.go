@@ -69,6 +69,7 @@ func hotKeyActions(r Runner, aa *ui.KeyActions) error {
 	if err := hh.Load(r.App().Config.ContextHotkeysPath()); err != nil {
 		errs = errors.Join(errs, err)
 	}
+
 	for k, hk := range hh.HotKey {
 		key, err := asKey(hk.ShortCut)
 		if err != nil {

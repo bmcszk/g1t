@@ -10,6 +10,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func TestHomeCmd_SelectsTheCommitsViewInsideARepository(t *testing.T) {
@@ -95,4 +97,28 @@ func TestStatusShortCommandResolvesToTheStatusView(t *testing.T) {
 	// then
 	require.True(t, ok)
 	assert.Equal(t, string(statusCmd), target)
+}
+
+func TestConfigChanged_ReloadsTheAliasesWithoutARestart(t *testing.T) {
+	// given a session whose alias file binds `qq` to the tags view
+	dir := t.TempDir()
+	config.AppConfigDir, config.AppContextsDir = dir, dir
+	aliasFile := filepath.Join(dir, "aliases.yaml")
+	require.NoError(t, os.WriteFile(aliasFile, []byte("aliases:\n  qq: git/tags\n"), 0o600))
+	a := NewApp(config.NewConfig())
+	require.NoError(t, a.Init("test", 1))
+	_, ok := a.command.alias.Resolve("qq")
+	require.True(t, ok)
+
+	// when the file is edited to point `qq` at the reflog view and the config watcher reports the change
+	require.NoError(t, os.WriteFile(aliasFile, []byte("aliases:\n  qq: git/reflog\n"), 0o600))
+	a.ConfigChanged()
+
+	// then the new target answers, without a restart
+	target, ok := a.command.alias.Resolve("qq")
+	require.True(t, ok)
+	assert.Equal(t, string(reflogCmd), target)
+	target, ok = a.command.alias.Resolve(commitShortCmd)
+	require.True(t, ok)
+	assert.Equal(t, string(commitCmd), target)
 }

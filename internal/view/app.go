@@ -67,6 +67,18 @@ func (a *App) ReloadStyles() {
 	a.RefreshStyles(a)
 }
 
+// ConfigChanged re-reads the configuration files the session holds open, so an edited alias table reaches the command
+// port without a restart.
+func (a *App) ConfigChanged() {
+	if a.command == nil {
+		return
+	}
+	if err := a.command.Reset(a.Config.ContextAliasesPath(), true); err != nil {
+		slog.Error("Alias reload failed", slogs.Error, err)
+		a.Flash().Warn("Alias reload failed. Check g1t logs!")
+	}
+}
+
 // Repo returns the backing store handle.
 func (*App) Repo() dao.Repo {
 	return dao.NullRepo{}

@@ -4,8 +4,10 @@
 package ui_test
 
 import (
+	"context"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -124,15 +126,35 @@ func newLoadedConfigurator(t *testing.T) (*ui.Configurator, synchronizer) {
 	return cfg, newMockSynchronizer(cfg.Styles)
 }
 
-type synchronizer struct{ logo *ui.Logo }
-
-func newMockSynchronizer(styles *config.Styles) synchronizer {
-	return synchronizer{logo: ui.NewLogo(styles)}
+type synchronizer struct {
+	logo    *ui.Logo
+	changes *atomic.Int32
 }
 
+func newMockSynchronizer(styles *config.Styles) synchronizer {
+	return synchronizer{logo: ui.NewLogo(styles), changes: new(atomic.Int32)}
+}
+
+func (s synchronizer) ConfigChanged() { s.changes.Add(1) }
 func (synchronizer) Flash() *model.Flash {
 	return model.NewFlash(100 * time.Millisecond)
 }
 func (s synchronizer) Logo() *ui.Logo       { return s.logo }
 func (synchronizer) QueueUpdateDraw(func()) {}
 func (synchronizer) QueueUpdate(func())     {}
+
+func TestConfigWatcher_AsksTheAppToReReadWhatItHolds(t *testing.T) {
+	// given a configurator watching the config file
+	initConfigDir(t)
+	writeConfigFile(t, "k9s:\n  ui:\n    logo: GLOBAL\n")
+	cfg, s := newLoadedConfigurator(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	require.NoError(t, cfg.ConfigWatcher(ctx, s))
+
+	// when the config file changes
+	writeConfigFile(t, "k9s:\n  ui:\n    logo: RENAMED\n")
+
+	// then the app is told to re-read what it holds from the config dir
+	require.Eventually(t, func() bool { return s.changes.Load() > 0 }, 2*time.Second, 20*time.Millisecond)
+}

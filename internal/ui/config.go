@@ -25,6 +25,7 @@ type synchronizer interface {
 	Logo() *Logo
 	QueueUpdateDraw(func())
 	QueueUpdate(func())
+	ConfigChanged()
 }
 
 // Configurator represents an application configuration.
@@ -212,6 +213,7 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 							s.Logo().Warn("Context config reload failed!")
 						}
 					}
+					s.ConfigChanged()
 					s.QueueUpdateDraw(func() {
 						c.RefreshStyles(s)
 					})
