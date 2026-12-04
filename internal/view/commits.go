@@ -83,9 +83,14 @@ func (c *Commits) enterCmd(*tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
+// enter hands the selected commit to the diff seam; without a seam there is nothing to open yet.
 func (c *Commits) enter() {
 	sha := c.GetTable().GetSelectedItem()
 	if sha == "" {
+		return
+	}
+	if c.GetTable().enterFn == nil {
+		c.App().Flash().Warn("No commit view is wired up yet")
 		return
 	}
 	c.GetTable().enterFn(c.App(), c.GetTable().GetModel(), commitCmd, sha)

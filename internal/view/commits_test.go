@@ -357,3 +357,16 @@ func TestCommits_FilterKeepsOnlyMatchingRows(t *testing.T) {
 	require.Equal(t, 2, v.GetTable().GetRowCount())
 	assert.Equal(t, "commit three", strings.TrimSpace(v.GetTable().GetCell(1, 2).Text))
 }
+
+func TestCommits_EnterWithoutADiffSeamReportsItInsteadOfPanicking(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	v, ok := NewCommits(commitCmd).(*Commits)
+	require.True(t, ok)
+	require.NoError(t, newCommitsApp(t).inject(v, true))
+	require.Nil(t, v.GetTable().enterFn)
+
+	// when
+	assert.NotPanics(t, func() { v.enterCmd(nil) })
+}
