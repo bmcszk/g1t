@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-gosw
 blocked_by:
     - g1t-pn06
@@ -44,3 +44,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 16h human dev
 Measurement: grep gates + green suite + seam doc reviewed in PoW
 Do not touch: view command grammar (Interpreter) and Browser flow logic beyond signature changes
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-01, 2026-12-05) — operative overrides
+- internal/config de-k8s is OUT of this task — carved to sibling t1_6 (the context/cluster/ns tier is a design question). Gate narrowed to internal/{ui,model1,model,view} only.
+- client.GVR false-positive resolved: MOVE the GVR type to a neutral package `internal/resource` (mechanical, whole keep-list); the gate then reads "zero `client.` references outside internal/resource".
+- Handoff rule from t1_2 applies here: this task ADDS the neutral types (any row, matcher interface, Repo handle) after t1_2's delete pass.
+- Seam doc location pinned: `docs/seam.md` (greenfield), listing Factory, Accessor, Renderer, the new row type, the new matcher, the new Repo handle.
+- AC 3 testable rewrite: keep-list test files that compiled before the seam change still compile and pass; count parity recorded in PoW.

@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-lctk
@@ -43,3 +43,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 16h human dev
 Measurement: E2E drill-chain test + green gates
 Do not touch: jumps config mechanics (reuse as-is)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 05-07, 2026-12-05) — operative overrides
+- Estimate 16h → **20h** (four unrelated view shapes; two tables, one tree view, one text view + drill chain). DECISION: keep one task; revisit at wave-3 dispatch.
+- Drill-chain mechanism is enterFn + SetInstance encoding — the jumps rule mechanism is k8s-typed end to end (custom_jump.go requires *unstructured.Unstructured + namespace + selector) and CANNOT express commit→tree; instance encoding pinned: `<rev>` for tree, `<rev>:<path>` for blob and blame. No jumps rules ship for git/* in v1.
+- Unowned loaders assigned: reflog (git reflog --format), tree (git ls-tree), blob (git cat-file) loaders are THIS task's deliverables with golden tests (t2_2's scope stays as filed).
+- "Selector" dropped: reflog is a plain table with checkout/reset keys.
+- blocked_by edge ADDED: t2_3 (stash/reflog ops). AC 2 scoped to handler-level Confirmer tests + ShowConfirmAck for reset --hard; E2E uses the deterministic fixture.

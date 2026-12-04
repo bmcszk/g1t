@@ -5,7 +5,7 @@ status: draft
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-j8ne
 ---
 
@@ -45,3 +45,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 60h human dev
 Measurement: children's gates + E2E above
 Do not touch: the dao seam interfaces from the abstraction pass
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 02-03, 2026-12-05) — operative overrides
+- Estimate reconciliation: children sum 50h + **10h feature-level E2E reserve** (fixture-repo write-loop + seam integration glue) = 60h — the reserve is stated, the number stands.
+- AC 3 aligned with t2_4: coalescing contract is **≤1 update** per burst (zero updates for a no-op burst is acceptable).
+- Do-not-touch reworded: do not change the SIGNATURES t1_3 lands; implementing them in internal/git is in scope (registering accessors means editing dao/accessor.go — allowed).
+- ns mapping decided: Accessor.List's ns parameter = **worktree path** (v1: main worktree only); record in t1_3's seam doc as well.
+- Fixtures are built with the real git CLI in TestMain (zero new deps); go-git becomes a direct test dep only if a test needs structured reads porcelain cannot give.

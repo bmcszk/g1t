@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-mf4y
@@ -41,3 +41,14 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 12h human dev
 Measurement: screenshot + live-update test
 Do not touch: tchart package (consume as-is)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-08, 2026-12-05) — operative overrides
+- Repo-summary accessor ADDED to scope (no upstream produces it): ahead/behind vs @{u} (rev-list --left-right --count), dirty count (status --porcelain), stash count, unpushed branch count (for-each-ref --no-merged), commits/7d — one dao.Accessor on the git Factory shape, refreshed by t2_4's watcher; upstream-missing = NA with legend fallback.
+- Pulse model = HealthChan only (MetricsChan/HasMetrics/metrics-server path dies with the strip); series renamed {Label, Value}.
+- DAG model DECIDED: first-parent chain with merge commits expandable to their second parent (TreeNode stays single-parent); file→history scoped to a flat commit-touching-path list, not hunks; consumes t2_2's %P output (one loader, two views with t3_1's graph column).
+- AC 1 split: fixture-driven chart test (fake Factory, assert Graphable count + legend) + watcher-driven update test (fake watcher fires → PulseChanged → Add called); screenshots are PoW. AC 2 = enterFn(sha) test on a fixture DAG with a merge.
+- Drill-in = map[series]target lookup (dirty→status, ahead/behind+unpushed→branches, stash→stashes, commit-rate→commits); not client.NewGVR(id).
+- Chart series colours: additive skin keys k9s.views.charts.resourceColors.<series> via t5_1. blocked_by edges ADDED: t3_6 (:pulse/:xray dispatch), t3_1 kept. Estimate 12h → 14h.

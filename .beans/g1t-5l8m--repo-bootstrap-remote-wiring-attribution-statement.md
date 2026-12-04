@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-gosw
 ---
 
@@ -40,3 +40,11 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 2h human dev
 Measurement: git ls-remote origin prints HEAD; README attribution greppable
 Do not touch: LICENSE/COPYING text
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-01, 2026-12-05) — operative overrides
+- Measurement line: AC 2 is an OR-gate — either `git ls-remote origin` prints HEAD (pushed), or this bean body carries the dated owner-decision note (local-only). 
+- AC 3 reworded: `git status --porcelain` clean after the attribution commit (nothing to push on the local-only branch).
+- Anchor added: .gitignore:33-37 already carries the agent-dir carve-outs (`.hermes/`, `.worktrees/`, `.pi/`, `.opencode/`) under the comment "agent state dirs (machine-local, never committed)" — confirm, never re-add.

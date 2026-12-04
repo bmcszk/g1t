@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-36sy
@@ -42,3 +42,12 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 8h human dev
 Measurement: screenshot evidence + owner review note in PoW
 Do not touch: terminal compat (icons must degrade cleanly)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-07, 2026-12-05) — operative overrides
+- lipgloss premise corrected: ZERO imports in the tree (indirect dep riding on the anchore stack the strip removes) — chrome styling: (a) string-drawn chrome (crumbs, logo status line, help/footer) via tview colour tags (already supported, no new dep); (b) lipgloss ONLY if t1_4's dep audit admits it as direct (strings only — it cannot style tview.Table cells/borders); (c) table/border colours via the skin schema (t5_1).
+- Icon toggle DECIDED: reuse `ui.noIcons` (7 call-sites are the migration list) + add `--no-icons` CLI flag; ASCII fallback = table-driven icon map (every name has both nerd and ascii entries — tested); icons default OFF in v1 (README note in t5_5).
+- Graph lanes: consumer of t3_1's graph column (LaneIndex per row) + NEW additive skin key k9s.views.graph.lanes owned by t5_1; lane colourer via model.Registry. blocked_by edge ADDED: t3_1. lazygit commitGraphStyle remains unverifiable offline — not cited as spec.
+- AC 2 test: fixture DAG with 4 lanes → colourer returns 4 distinct stable palette entries (same SHA → same colour across refresh). Estimate 8h → 10h.

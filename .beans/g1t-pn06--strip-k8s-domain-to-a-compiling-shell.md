@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-gosw
 blocked_by:
     - g1t-5l8m
@@ -44,3 +44,14 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 16h human dev
 Measurement: grep gates + full gate suite green + size table in PoW
 Do not touch: dao/types.go Factory+Accessor seam shape (T-seam builds on it); internal/ui, internal/model1, internal/config sources
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-01, 2026-12-05) — operative overrides (gate contradiction resolved, option A)
+- This task DOES touch keep-list files where they import strip-list packages — **delete-only**: remove k8s-typed members/imports until the tree compiles; leave interface shapes intact with any-typed or TODO-marked seams; designing replacement types is t1_3's. Do-not-touch reworded: "do not design the replacement types; delete-only".
+- Handoff rule (write identically into t1_3): t1_2 = DELETE k8s packages and k8s-typed members until compile-green; t1_3 = ADD the neutral types (any row, matcher interface, Repo handle) and rewire callers.
+- Deleted-tests criterion added to AC: every deleted test file is listed in PoW; no test deleted from a keep-list package without a replacement note.
+- Module rename is IN this task (sed module path + import rewrite + go build), before the strip lands green — it unblocks the g1t --version AC and all downstream rebrand ordering.
+- Record binary size BEFORE the strip first (one `make build` on the untouched tree) — the worker cannot reconstruct it afterwards.
+- tdd stays only if the worker ships the compile/grep gate as a test; otherwise drop it from the dispatch.

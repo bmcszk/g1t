@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-smzl
@@ -42,3 +42,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 8h human dev
 Measurement: screenshot set + compat test
 Do not touch: styles.go schema (compat surface)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-07, 2026-12-05) — operative overrides
+- AC 1 defined: live RELOAD of the active skin file on edit (edit skins/<active>.yaml → StyleListeners fire, screen redraws — test writes the file and asserts tview.Styles changed, no k8s mocks); `:skin <name>` live SWITCH is t3_6's command port (named there). reactive default stays false in v1; docs note it.
+- AC 2 re-pointed: stock-skin compat is ALREADY green (validator_test.go walks all 45); the real gate = the 5 new g1t skins pass the dir-walk + a g1t-tuned skin sets every new git-view key (field-equality assertions). Skin filenames without underscores.
+- Additive schema rule: new git-view keys (diff add/del/context, graph lane palette, chart series colors) land under k9s.views/... ADDITIVELY with matching skin.json entries; the `k9s:` skin root stays (see f5 ruling); tokyonight = port from d4s (not in this tree's 45).
+- Reload test rewritten against the git-era Configurator; per-context skin tier → per-repo (g1t.yml in the worktree) or dropped — decided at t1_6.
+- --invert: table test (each skin × invert → no colour equals its non-inverted value, luminance order flips). Estimate 8h → 10h.

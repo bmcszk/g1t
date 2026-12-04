@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-62st
 blocked_by:
     - g1t-om2c
@@ -43,3 +43,14 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 16h human dev
 Measurement: scenario suite + green gates
 Do not touch: git's rebase state machine (.git/rebase-merge) — never hand-edit
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-06, 2026-12-05) — operative overrides
+- Sequence-editor process model DECIDED: re-entry subcommand `g1t sequence-editor <todo>` under Suspend (the in-app page is impossible — tview's Suspend is blocking); the subcommand is the testable unit (golden todo in → edited todo out; reorder/squash/fixup/drop/reword asserted as todo-text diffs); cmd/ joins the touched paths.
+- "Rebase in progress" state gets a home: repo-level OpState{Kind, Step} on the git accessor (shared with t4_3's merge/cherry-pick states — ONE model, ONE ShowSelection menu, per-kind command table covering merge/rebase/cherry-pick/revert); read via git status porcelain v2 (never open .git/rebase-merge — reading status via git is allowed).
+- --onto / B marking DROPPED to v1.x (parity lists it only in the keybinding table).
+- Autosquash redefined: pass --autosquash and render git's pre-marked fixup! lines read-only; ctrl+f find-base moves to t3_2/v1.x.
+- AC 1 = table-driven goldens over one fixture (%H %P %s + tree hash per scenario) with tests injecting a fixed-string editor, no TTY. AC 3 = HEAD + write-tree + stash-list equality before/after abort, with a dirty-tree REFUSE precondition (p69m's).
+- Estimate 16h → **20h human dev**; the om2c edge stays as deliberate serialisation.

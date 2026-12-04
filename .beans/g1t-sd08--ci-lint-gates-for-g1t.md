@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-gosw
 blocked_by:
     - g1t-pn06
@@ -46,3 +46,14 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 6h human dev
 Measurement: CI run URL + local gate outputs in PoW
 Do not touch: existing hooks; house CI law (green before push)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-02, 2026-12-05) — operative overrides
+- Scope bullet 1 reworded: **rebrand + extend** the EXISTING `.github/workflows/test.yml` + `lint.yml` (they run on push/PR already; deltas = rename, add `go vet`, add explicit `go build`, wire on-push lint if wanted) — do NOT write a third workflow.
+- .golangci.yml correction: it is golangci-lint's OWN repo config (self-referencing excludes, own module local-prefixes) — **rewrite for g1t**, not trim.
+- Retire list extended: `.semaphore/`, `.travis.yml`, PLUS `retag.yml`, `stales-issues.yml`, `stales-prs.yml` (k9s-org-gated), and the dead dependabot groups (k8s.io/anchore).
+- blocked_by edge ADDED: t1_1 (5l8m) — AC 1 "Actions green on master" needs the remote.
+- Module-rename ordering: rename lives in t1_2, so this task's rebrand surfaces (Makefile, .goreleaser.yml ldflags) follow it — keep the blocked_by t1_2 edge.
+- goreleaser keep-vs-drop is an OWNER DECISION (pending, 2026-12-05 asked); until answered, treat the body's "or explicit removal decision recorded" branch as the default.

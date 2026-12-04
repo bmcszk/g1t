@@ -5,7 +5,7 @@ status: draft
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-j8ne
 ---
 
@@ -45,3 +45,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 42h human dev
 Measurement: children's gates + owner review of screenshot set
 Do not touch: k9s skin YAML schema compat (users' skins should keep loading)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 07-08, 2026-12-05) — operative overrides
+- Estimate: children 8+8+14+10+4 = 44h + **4h screenshot-set/iteration time-box** = **48h human dev**; AC 2 owner review is a gate with the time-box written in (one iteration round; further polish files a follow-up bean).
+- Screenshot set = ONE reproducible artefact (`go run ./hack/shots` + testdata/screenshots/ against the deterministic fixture), consumed by both the owner review and the README (t5_5) — never re-captured twice.
+- Schema compat ruling (cross-bean, applies to t5_1/t5_2/t5_4): config root `k9s:` → HARD RENAME to `g1t:` (struct + k9s.json + validator + fixtures in one commit; XDG dir moves with AppName so no transplanted file is read anyway); the SKIN root `k9s:` STAYS with new keys added ADDITIVELY (new keys land in skin.json in the same commit; existing keys never renamed) — stock k9s skins keep loading.
+- 45 stock skins (not ~30); "fully domain-agnostic" corrected: style tree generic, resolution path has a k8s context tier (t1_6 handles it).
+- t5_5 ordering contract: text lands first; screenshots captured in a second commit after t5_1/t5_2/t5_3.

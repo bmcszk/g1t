@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-kvtd
@@ -42,3 +42,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 8h human dev
 Measurement: screenshot pair + async load test
 Do not touch: diff output parsing from t2_5 (consume, don't fork)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 03/05-06, 2026-12-05) — operative overrides
+- Widget DECIDED: row-per-line table (one DiffLine per row, ID file:lineno) so / filter works over diff lines and t4_1 gets GetSelectedItems/SpanMark for free; region-TextView is the fallback only for huge diffs — chunked append on the fork's TextView.Write is the mitigation, owned here.
+- AC 2 measurable: first paint within one refresh cycle with the first ≤500 lines; the rest appended in chunks without a visible stall (assert Application.Draw called ≥k times during load); consumes t2_5's streaming DiffLine channel.
+- Staged vs unstaged = ViewerToggleOpts TOGGLE (PageStack has no split panes) — not a side-by-side pane.
+- DiffOpts{Context int, WordDiff bool, IgnoreWS bool} is THIS view's struct; t2_5 owns parsing each mode.
+- Screenshot pair is PoW evidence, not the gate; the gate is a render golden per knob setting.

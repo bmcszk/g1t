@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-jqse
 blocked_by:
     - g1t-smzl
@@ -44,3 +44,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 12h human dev
 Measurement: test suite incl. cancel-mid-stream orphan assertion; green gates
 Do not touch: dao seam interfaces; no tview imports in internal/git
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-02, 2026-12-05) — operative overrides
+- Parse helpers STAY in this task (boundary: z7jn = record→fields; lctk = fields→row types); estimate 12h → **16h human dev**.
+- Min-git floor pinned: **2.18** (stash push); the feature-gate table lists only commands whose floor exceeds 2.18.
+- Load-bearing env named in scope: `GIT_PAGER=cat` (or --no-pager), `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`.
+- AC addition: grep gate — zero tview/tcell imports under internal/git.
+- Orphan assertion is portable: `cmd.Process.Signal(syscall.Signal(0))` → `os.ErrProcessDone`, never pgrep.

@@ -5,7 +5,7 @@ status: draft
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-j8ne
 ---
 
@@ -48,3 +48,12 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 48h human dev
 Measurement: AC grep gates + green build/vet/test + CI run URL recorded in PoW
 Do not touch: LICENSE/COPYING attribution; k9s upstream history references
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 01-02, 2026-12-05) — operative overrides
+- Correction to batch-01's split finding: t1_4 (TUI fork convergence) and t1_5 (CI) ARE already child tasks of this feature (verified in the ledger); the split suggestion is void. New child added at write-back: t1_6 "De-k8s internal/config engine" (carved out of t1_3 per batch-01 ruling — the config engine's context/cluster/ns tier is a design question, not a signature swap).
+- Estimate: children 2+16+16+12+6+8 = **60h human dev** (t1_4 lifted 8→12h per batch-02's fork-symbol audit surface).
+- Do-not-touch reworded: attribution references (LICENSE, COPYING, change_logs) are frozen; CI plumbing (Semaphore/Travis/workflows) is t1_5's to retire.
+- Module rename (github.com/derailed/k9s → github.com/bmcszk/g1t) is t1_2's (pulled in: sed + go build), unblocking the g1t --version AC and downstream rebrand ordering.

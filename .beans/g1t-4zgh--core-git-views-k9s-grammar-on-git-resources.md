@@ -5,7 +5,7 @@ status: draft
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-j8ne
 ---
 
@@ -42,3 +42,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 70h human dev
 Measurement: children's gates + E2E above
 Do not touch: k9s Browser/command skeleton behaviors (extend, don't fork the logic)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 04-05, 2026-12-05) — operative overrides
+- Estimate: children now sum 10+12+18+8+20+12+6 = 86h after the t1_3-family splits below + **10h feature-level E2E harness** = **96h human dev**.
+- AC 3 is a GATE on t3_7 (help view), not a separate criterion — the Hints() mechanism is automatic.
+- E2E uses a deterministic fixture repo (never "this repo" — history grows); each E2E step names its owning child.
+- Transitive chain written: t1_3 → t2_1 → {t2_2, t2_3, t2_5} → view tasks; no view task promotes before the strip lands.
+- Path-prefix defect (batch-04 B1, generator-wide): all Research anchors carry the internal/ prefix (internal/view/browser.go etc.); the app.go:195-228 anchor is internal/view/app.go (suggestCommand), not ui/app.go.

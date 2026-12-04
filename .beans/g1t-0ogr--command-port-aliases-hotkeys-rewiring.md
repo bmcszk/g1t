@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-z7jn
@@ -43,3 +43,14 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 8h human dev
 Measurement: resolution + hot-reload tests
 Do not touch: config file formats (k9s schema compat is a feature, not a bug)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-05, 2026-12-05) — operative overrides
+- Alias seeding is a K8S DISCOVERY WALK (dao/alias.go Ensure → MetaAccess.LoadResources) and Command.Init FAILS without it — the real deliverable: (a) static git alias table (the declare() shape), (b) remove the registry walk from the git path, (c) Command.Init succeeds with a git factory (test). 
+- Suggestions are k8s-coupled at internal/view/app.go:216/220 — rewrite as SuggestInstance over a cached per-repo ref/SHA list (cheap for-each-ref/rev-parse cache), not per-keystroke table scans.
+- SHA-jump is ONE deliberate change in Command.run: when NSArg() is set for a git address, call SetInstance(ns) before exec. Pathspec/author "grammar items" dropped — generic filters already cover them.
+- Hotkey defaults are NEW (templates/hotkeys.yaml ships zero live hotkeys): 1-5 → commits|status|branches|stashes|reflog as a shipped embedded default; hot-reload AC rewritten to test what exists (hotkeys re-read per refreshActions; aliases hot-reload via Command.Reset called by the config watcher).
+- Context remap v1 (four code sites): defaultCmd → git/commits when a repo is open; @context/ns args are no-ops for git addresses; dirCmd is the repo switcher until a repo picker exists; claim "default view = git/commits" here.
+- Estimate 8h → **12h human dev**.

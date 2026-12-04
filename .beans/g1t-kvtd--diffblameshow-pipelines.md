@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-jqse
 blocked_by:
     - g1t-z7jn
@@ -44,3 +44,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 10h human dev
 Measurement: golden tests + green gates
 Do not touch: renderer interface shape from the abstraction pass
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-03, 2026-12-05) — operative overrides
+- Output shapes pinned: blame → model1.Row (ID = lineno); diff → typed []DiffLine{Kind: context|add|del|hunkhdr|filehdr, OldNo, NewNo, Text} with hunk boundaries preserved, one line per row (ID = file:lineno); show → Header key/value rows + message lines + diffstat rows.
+- Word-diff: needs a []WordToken{Kind, Text} per DiffLine or the knob is dropped — DECISION: minimal token model in v1 (~2h), knob stays.
+- AC 1 rewritten as parsed-struct goldens from a fixture repo with pinned user.*, diff.noprefix=false, no diff.external/textconv, color.ui=never; runner passes --no-color on every call; tests compare PARSED output, never raw text.
+- Round-trip test added for t4_1: reassembled DiffLines ≡ git's emitted bytes for the fixture (hunk headers, @@ line numbers, \ No newline markers intact).
+- Streaming parse named: parse from t2_1's streaming runner line-by-line; no buffer-then-parse. Estimate 10h → 12h.

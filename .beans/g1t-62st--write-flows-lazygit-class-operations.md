@@ -5,7 +5,7 @@ status: draft
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-j8ne
 ---
 
@@ -42,3 +42,15 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 54h human dev
 Measurement: children's gates + E2E above
 Do not touch: git CLI semantics — g1t orchestrates, never reimplements merge/rebase logic
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-06, 2026-12-05) — operative overrides
+- Estimate: children 16+16+16+6 = 54h + **8h write-flow E2E harness** (handler-level driver over one shared deterministic fixture) = **62h human dev**.
+- AC 2 rewritten as ONE CLI-asserted golden gate over the children: after the four-step sequence (split hunks across two commits, reorder/squash, resolve planted conflict, undo a reset), the fixture's `git log --format=%H,%s` + `git status --porcelain` match a golden.
+- Edge fixes: t4_4 blocked_by t4_3 (reset/checkout undo needs those ops) + t3_3 (checkout); t4_3 blocked_by t3_1 (commits rows) + t3_4 (diff selection) added.
+- t4_2's edge onto t4_1 is deliberate SERIALISATION, not a data dependency (rebase needs no staging machinery).
+- Editor/sequence-editor env contract is t2_3's (exec.go exports KUBE_EDITOR today; no GIT_EDITOR) — this feature consumes Runner injection.
+- rerere: zero g1t work (git honors it on continue) — dropped from Libraries.
+- Key-convention ruling (batch-06 B1): space = stage is adopted PER VIEW by overriding the Shared Mark binding via bindKeysFn (last-writer-wins); the commits view KEEPS Mark as multi-select for cherry-pick; alias.go:50 is the precedent for deleting inherited bindings.

@@ -5,7 +5,7 @@ status: draft
 type: milestone
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:25Z
+updated_at: 2026-12-04T13:53:57Z
 ---
 
 ## Program goal
@@ -26,3 +26,20 @@ Transform the k9s v0.50.9 drop (this repo, Apache-2.0) into **g1t**: a k9s-like 
 
 ## Triage
 brainer pass owed (milestone verdict lands last, after child scopes verify).
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## DECIDED amendment (write-back 2026-12-05)
+- Base tiebreak recorded: in-place fork wins over k9s-architecture.md §6's greenfield-with-transplants because the drop is already custody (b936a63), upstream tracking and its 25.2k test LOC stay valuable, and d4s-evaluation.md §5 ranks k9s-fork first for exactly this bar; the compile-valley risk §6 names is mitigated by making the strip ONE atomic early task (t1_2, delete-only) before any git code lands.
+- Baseline numbers are a research-pass snapshot, not a gate — no AC hangs on them.
+
+## Acceptance criteria (added at write-back; mechanical child-gates)
+- [ ] j8ne AC 1-4 met
+- [ ] 08fe has no critical open child
+- [ ] deq5 has no child promoted to a gosw blocker
+- [ ] 5l8m remote decision resolved (origin pushed or dated owner-decision note)
+- [ ] v1.0.0 tagged or the no-tag decision recorded, with the reviewed screenshot set (c0ke AC 2)
+
+## Triage (update)
+brainer pass DONE 2026-12-04/05 — nine batches, all 35 entries verdicted via pi_launch/_brainer RPC; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`. Roll-up: 34 NEEDS-WORK (body defects, fixed/conformed in the write-back appends), 1 TRIAGED-OK (08fe). Milestone cannot complete until the child gates above are green.

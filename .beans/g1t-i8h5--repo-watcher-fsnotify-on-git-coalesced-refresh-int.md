@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-jqse
 blocked_by:
     - g1t-z7jn
@@ -43,3 +43,14 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 10h human dev
 Measurement: coalescing tests + green gates
 Do not touch: model.Table updater contract (consumers depend on it)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-03, 2026-12-05) — operative overrides
+- Premise corrected: the k9s updater is a POLLING loop with a CAS drop guard (model/table.go:203-227), not an event consumer; k9s already does full re-render + per-row delta diff every tick. The risk is row-ID stability and sort/selection under churn, not missing informer deltas.
+- Integration model DECIDED: option (b) — keep the polling loop; the coalescer calls the public model.Table.Refresh(ctx) on a debounce edge, with a re-arm after the in-flight refresh (a drop is harmless if the debounce window ≥ the 2s refresh rate). Do-not-touch stays valid.
+- Scope rewritten: watch DIRECTORIES (.git/, .git/refs/heads, refs/tags, refs/remotes; re-add on Create events — fsnotify is non-recursive and file watches die on git's rename); filter evt.Name ∈ {HEAD, index, packed-refs, ORIG_HEAD, refs/**}.
+- Worktree watching DROPPED from v1 (inotify limits; the existing 2s poll covers worktree edits — parity ruled fs-watch for .git only in grv/tig).
+- Lifecycle hooks named: factory Start/Terminate (watch/factory.go:48/60); the git Factory must expose HasSynced (browser.go:319 calls the concrete type's method).
+- AC 1 split: (i) unit — 100 Notify calls in-window → exactly one tick; (ii) integration — a real ref write in a temp repo → one tick.

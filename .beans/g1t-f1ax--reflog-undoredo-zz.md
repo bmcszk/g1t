@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-62st
 blocked_by:
     - g1t-jq8l
@@ -42,3 +42,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 6h human dev
 Measurement: undo/redo scenario tests
 Do not touch: reflog expiry settings
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-07, 2026-12-05) — operative overrides
+- Op journal model DECIDED: model (b) inverse-command journal — t2_3's ops layer gains `OpRecord{Kind, Before, After, Undoable, Inverse}` on every write op (cheapest; the table lives where the ops are defined); this task keeps the ring + binds z/Z.
+- AC 2 corrected: reset --hard undo restores HEAD and tree to pre-reset SHAs ONLY when it was the last op on a clean tree (rev-parse HEAD + write-tree equality); dirty-tree --hard is REFUSED by t4_3's precondition — undo is never the safety net for destroyed work.
+- Non-undoable set named: push, fetch, gc, stash drop, branch delete, tag delete → z flashes `cannot undo: <op>`.
+- z/Z bind as app-level Shared actions (z and Z are free on the keep-list; Ctrl-Z is taken — Toggle Faults).
+- Estimate: 6h holds under model (b) with t2_3 owning OpRecord.

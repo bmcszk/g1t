@@ -7,7 +7,7 @@ priority: normal
 tags:
     - goal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-f2sk
 ---
 
@@ -36,3 +36,16 @@ g1t v1: the k9s shell (ui / config / view core) running on a git domain — an i
 Estimate: 274h human dev (sum of features)
 Measurement: each feature's own AC gate; final E2E above
 Do not touch: upstream attribution (LICENSE, COPYING)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-09, 2026-12-05) — operative overrides
+- Goal statement reads: k9s shell running on a git domain — internal/git CLI engine behind the **re-typed** dao.Factory/Accessor seam (the seam re-typing is t1_3's deliverable; today's Factory/Accessor signatures are k8s-typed end to end — verified dao/types.go:22-79).
+- Fork-base tieback recorded in milestone DECIDED (in-place fork won; reason there). k9s-architecture.md §6's greenfield lean was overruled.
+- grv's tabs and query language are **v1.x** (parity nice-to-haves), not v1 gates.
+- AC 1 adds `rakyll/hey` to the banned-family list (k8s.io, helm.sh, anchore, hey).
+- AC 3 rewritten: E2E runs on a disposable fixture clone of this repo, driven from inside the TUI (recorded key script / golden transcript), never on the ledger's working tree; each step names its owning feature.
+- AC 4 reads: 5 NEW g1t skins beyond the 46 stock k9s skins; README screenshots per c0ke.
+- Estimate: 274h children sum + ~55h E2E reserve (five feature E2Es + program E2E) = **329h human dev**.
+- Promotion order: j8ne flips in-progress only after the gosw subtree's batch-01 fixes are operative and re-verified; 08fe/deq5 stay draft.

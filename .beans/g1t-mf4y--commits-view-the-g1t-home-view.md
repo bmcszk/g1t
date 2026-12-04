@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-lctk
@@ -44,3 +44,12 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 10h human dev
 Measurement: screenshot + interaction test + green gates
 Do not touch: Browser core flow (bind via registrar/extender pattern)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 03-04, 2026-12-05) — operative overrides
+- "Default view = git/commits" is OWNED HERE (one line in config defaults + the first-view branch of defaultCmd) — batch-04's ownerless gap closed.
+- Virtualization deferred: TableContent is upstream-tview only (dufu dependency); v1 ships the LOAD CAP (log -n cap + stop-loading key) and the cap satisfies AC 3; TableContent virtualization is a v1.x follow-up.
+- Graph column: rendered from parent SHAs (t2_2's %P output), NOT parsed from log --graph output; row ID = FULL SHA (delta coloring keys on row.ID; short SHAs collide).
+- AC 2 scoped to the enterFn seam (enter calls enterFn with the selected SHA; back restores selection via PageStack) — parallelizable with t3_4; no blocked_by added.

@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-jqse
 blocked_by:
     - g1t-z7jn
@@ -43,3 +43,9 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 16h human dev
 Measurement: integration suite on fixture repos; green gates
 Do not touch: user's real repos in tests — fixtures only
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Triage (brainer batch-03, 2026-12-05)
+brainer verdict NEEDS-WORK — headline fixes (operative at wave-2 promotion pass): inject Confirmer/Editor behind interfaces (tview adapters move to the view tasks); define the GIT_EDITOR resolution contract (GIT_EDITOR, core.editor, VISUAL, EDITOR — g1t supplies suspend-and-resume only; exec.go exports KUBE_EDITOR today, no GIT_EDITOR); HEAD-safety + read-only refusals live here (ErrDeleteHead/ErrAlreadyOnBranch pattern); ShowConfirmAck for the sharp edges; --force-with-lease for force pushes; destructive confirm = no-op when declined (tested); Nuker signature aligned with t1_3's output. Report: `.hermes/lane/g1t-plan/triage/batch-03.md`.

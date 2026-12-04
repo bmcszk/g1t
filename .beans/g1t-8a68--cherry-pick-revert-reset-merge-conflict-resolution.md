@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-62st
 blocked_by:
     - g1t-7jza
@@ -43,3 +43,15 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 16h human dev
 Measurement: fixture scenario suite
 Do not touch: MERGE state files — operate only via git commands
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-06, 2026-12-05) — operative overrides
+- SPLIT DECISION: kept as one task, estimate 16h → **22h human dev** (four op families + resolver; three host views); revisit at wave-4 dispatch.
+- grv claim corrected: merge with conflicts SHOWN but no resolver; no cherry-pick/revert/reset bindings.
+- Cherry-pick order = ancestry via `git rev-list --reverse` (GetSelectedItems is UnsortedList); non-contiguous selection = N ordered picks, each with its own conflict stop. Keys: Shift-C copy / Shift-V paste (lowercase c is k9s Copy on every Browser view; t3_2 rebinds it to commit on status).
+- Reset gating: --hard and upstream reset behind ShowConfirmAck with the ref in the accept string; --soft/--mixed plain confirm; never clean; dirty-tree refuse for --hard.
+- Conflict resolver is a conflict-MARKER parser (<<<<<<< blocks → {base?, ours, theirs} → chosen combination → git add; undo resolution = git checkout -m <file>), NOT a patch transformer — nothing shared with t4_1's patch code.
+- Merge menu adds --ff-only. One OpState{Kind} model + one menu shared with t4_2 (command table per kind: merge/rebase/cherry-pick/revert).
+- AC 1/2 handler-level: rev-parse HEAD / write-tree / status --porcelain assertions; abort-clean = porcelain empty + HEAD/index/tree equal to pre-merge.

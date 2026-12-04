@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-0ogr
@@ -40,3 +40,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 4h human dev
 Measurement: snapshot test + manual check in PoW
 Do not touch: KeyActions machinery
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-05, 2026-12-05) — operative overrides
+- AC 1 rewritten as a table-driven gate: for each git view V, Hints() ⊇ the key set V's bean declares (one row per view) — the single place pinning every view's bindings; fails loudly when a view ships without them.
+- AC 2 is already true (Menu.StackPushed/StackTop + PageStack) — made a Menu unit test (push A → assert cells; push B → assert; pop → assert A).
+- Dangerous markers: new MenuHint.Dangerous field (~1h, honest) over description convention.
+- GENERAL/NAVIGATION tables reviewed for git; table-only entries (Mark/Save/Select Column) routed via Visible/ExtraHints.
+- HOTKEYS section sourced from bound Opts.HotKey actions, not the file (double-sourcing fixed). "Header hint bar" = the menu column. Estimate 4h → 6h.

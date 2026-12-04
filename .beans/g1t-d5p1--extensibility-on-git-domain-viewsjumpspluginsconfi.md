@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-0ogr
@@ -45,3 +45,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 10h human dev
 Measurement: config-driven tests + validation error test
 Do not touch: YAML schema key compat beyond the documented renames
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-08, 2026-12-05) — operative overrides
+- jq dispatch rewritten: cust_cols.go routes gojq ONLY for runtime.Unstructured rows today — new rule: any map[string]any-shaped row → gojq; jsonpath branch dropped with the strip; two-pipe isJQSpec rule kept and documented in the sample views.yaml (spec format `COL:.author.name||`).
+- Config rename surface pinned: the main file is ALREADY config.yaml; the rename = config root tag `k9s:`→`g1t:` + k9s.json schema + K9sSchema name/embed + error text + testdata fixtures + AppName (XDG dir) — HARD rename, one commit (f5 ruling); skin root NOT touched here.
+- Jump keys = git/* strings; row template shape = {"id","path","branch","author","date"} documented in the sample jumps.yaml ({{.metadata.name}} templates run against it); jump validation stays warn-not-fail in v1 (behavior recorded; fatal is a v1.x change).
+- Plugins: COL-<HEADER> is already generic — add GIT_SHA/GIT_BRANCH/GIT_FILE/GIT_REPO/GIT_WORKTREE producers in the commits/status/tree views' defaultEnv; plugins/ + jumps/ pruned to ~5 git samples (the 57 k8s sample plugins retired) with a dir-walk validation test added (validator_test.go pattern).
+- Per-repo override deferred to t3_6's context remap — this task only wires Config.Load to merge it once the path exists. Estimate 10h → 12h.

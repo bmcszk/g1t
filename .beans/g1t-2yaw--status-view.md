@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-p69m
@@ -43,3 +43,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 12h human dev
 Measurement: E2E interaction test + green gates
 Do not touch: commit editor contract ($EDITOR semantics identical to git CLI)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 03-04, 2026-12-05) — operative overrides
+- Editor integration narrowed: t2_3 owns GIT_EDITOR resolution + env; this view owns only the tview Suspend wrapper + the message preview in the prompt buffer.
+- Stash key `s`: bound here as stash push (delegates to t2_3's op); list/apply/pop/drop live in t3_5.
+- Discard is per-section: unstaged → git restore; staged → git restore --staged; untracked → git clean -f behind ShowConfirmAck (typed ack).
+- Dirty flag lives on the git accessor (computed by the status loader), read by the header decorator — one home, three consumers (status, commits, branches).
+- blocked_by edge ADDED: t2_2 (status loader rows). AC 1 scoped to handler-level tests (Confirmer-injected); UI-driven E2E stays manual PoW.

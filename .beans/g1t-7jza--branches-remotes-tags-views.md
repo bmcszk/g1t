@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T12:06:27Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-p69m
@@ -43,3 +43,14 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 12h human dev
 Measurement: fixture integration tests + green gates
 Do not touch: checked-out worktree safety (never delete HEAD branch)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batches 03-04, 2026-12-05) — operative overrides
+- Estimate 12h → 18h or SPLIT: branches (10h) + remotes+tags (8h). DECISION: keep one task at **18h human dev** (one worker, shared bindKeysFn surface); revisit at wave-3 dispatch if it stalls.
+- HEAD-safety is the OPS layer's invariant (t2_3 errors: ErrDeleteHead, ErrAlreadyOnBranch); the view surfaces via Flash().Errf and renders the HEAD marker — AC 2 reworded accordingly.
+- Remote-branch delete = ShowConfirmAck (network-destructive, shared remote); prune is local-only (plain confirm).
+- "u upstream set" UX: picker of remotes/*/* rows (ShowSelection).
+- r (rebase-onto) deliberately deferred to t4_2; R = rename only.
+- blocked_by edge ADDED: t2_2 (branch/remotes/tags loader rows).

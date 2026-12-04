@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-jqse
 blocked_by:
     - g1t-z7jn
@@ -43,3 +43,9 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 12h human dev
 Measurement: golden tests + registry lookup test; green gates
 Do not touch: loader output shape stability (views bind to it)
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Triage (brainer batch-03, 2026-12-05)
+brainer verdict NEEDS-WORK — headline fixes (operative edits land at this task's wave-2 promotion pass): AC 2 must cover three registries + the IsK8sRes classification ruling; six renderers added to scope or the task splits (16h); goldens use a pinned fixture repo, never "this repo"; z7jn/lctk parser boundary stated (fields→rows); stash-push version note moves to t2_3. Report: `.hermes/lane/g1t-plan/triage/batch-03.md`.

@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T12:06:26Z
+updated_at: 2026-12-04T13:53:57Z
 parent: g1t-gosw
 blocked_by:
     - g1t-smzl
@@ -43,3 +43,13 @@ brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies lo
 Estimate: 8h human dev
 Measurement: grep gate + screenshot evidence + green suite
 Do not touch: tview/tcell vendored behavior patches beyond what k9s widgets need
+
+
+## Triage (brainer wave write-back, 2026-12-05)
+brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
+## Write-back rulings (brainer batch-02, 2026-12-05) — operative overrides
+- AC 3 path fixed: fork-delta notes go to `docs/fork-deltas.md` — `.hermes/` is gitignored and cannot carry a committed artifact.
+- Scope bullet 1 widened: audit EVERY `tview.`/`tcell.` symbol used under internal/{ui,dialog,tchart,config,model,model1,render,view} against upstream (77 files import tview, 100 import tcell; fork-only APIs confirmed beyond prompt/dialog/tchart: NewModalForm, SetItemPadding, SetButtonsAlign, SetBackgroundColorActivated, Styles.PrimitiveBackgroundColor, SemigraphicsHorizontalEllipsis, …).
+- AC addition: BEFORE/after screenshots of header/menu/crumbs/prompt on the same terminal size — the BEFORE captured on the pinned forks prior to the go.mod edit.
+- Estimate: 8h → **12h human dev** (177 importing files, ≥8 fork-only symbols, v0.8.5→v0.42.0 drift).
+- Note: doing this AFTER the strip (blocked_by t1_3) is deliberate — the swap lands on the smaller post-strip tree; do not reorder.
