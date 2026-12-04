@@ -4,15 +4,18 @@
 package view
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"regexp"
 	"runtime/debug"
 	"strings"
 	"sync"
 
 	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
@@ -21,7 +24,8 @@ import (
 
 const (
 	podCmd = "v1/pods"
-	ctxCmd = "ctx"
+
+	commitShortCmd = "commits"
 
 	aliasCmd resource.GVR = "aliases"
 )
@@ -63,8 +67,9 @@ func (c *Command) Init(path string) error {
 		return err
 	}
 	customViewers = loadCustomViewers()
+	c.alias.Define(string(commitCmd), commitShortCmd)
 
-	return nil
+	return c.alias.LoadFile(path)
 }
 
 // Reset resets Command and reload aliases.
@@ -147,12 +152,12 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 		p.Merge(comd)
 	}
 
-	if context, ok := p.HasContext(); ok {
-		if context != c.app.Config.ActiveContextName() {
+	if ctxName, ok := p.HasContext(); ok {
+		if ctxName != c.app.Config.ActiveContextName() {
 			if err := c.app.Config.Save(true); err != nil {
 				slog.Error("Config save failed during command exec", slogs.Error, err)
 			} else {
-				slog.Debug("Successfully saved config", slogs.Context, context)
+				slog.Debug("Successfully saved config", slogs.Context, ctxName)
 			}
 		}
 		if err := c.app.switchContext(p, false); err != nil {
@@ -189,11 +194,24 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 	return c.exec(p, gvr, co, clearStack, pushCmd)
 }
 
-func (c *Command) defaultCmd(isRoot bool) error {
-	defCmd := defaultView
-	if isRoot {
-		defCmd = ctxCmd
+// homeCmd picks the view a bare start lands on: the repository history when the session sits in a repo, the
+// configured context view otherwise.
+func (*Command) homeCmd() string {
+	wd, err := os.Getwd()
+	if err != nil {
+		return defaultView
 	}
+	if _, err := git.OpenWorktree(context.Background(), wd); err != nil {
+		return defaultView
+	}
+
+	return commitShortCmd
+}
+
+// defaultCmd opens the session home view; being inside a repository is the one thing that outranks the
+// configured view, so a bare start lands on the history rather than on a command this build cannot serve.
+func (c *Command) defaultCmd(bool) error {
+	defCmd := c.homeCmd()
 	p := cmd.NewInterpreter(c.app.Config.ActiveView())
 	if p.IsBlank() {
 		return c.run(p.Reset(defCmd, ""), "", true, true)
