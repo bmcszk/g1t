@@ -2,6 +2,13 @@
 
 ## K9s - Kubernetes CLI To Manage Your Clusters In Style!
 
+## Attribution
+
+g1t is a git-domain rewrite of [k9s](https://github.com/derailed/k9s) by
+[Imhotep Software LLC and contributors](https://github.com/derailed/k9s), used
+under the Apache License 2.0. g1t is not affiliated with or endorsed by the k9s
+project. See [NOTICE](NOTICE) for the full attribution statement.
+
 K9s provides a terminal UI to interact with your Kubernetes clusters.
 The aim of this project is to make it easier to navigate, observe and manage
 your applications in the wild. K9s continually watches Kubernetes
