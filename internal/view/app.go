@@ -67,8 +67,7 @@ func (a *App) ReloadStyles() {
 	a.RefreshStyles(a)
 }
 
-// Repo returns the backing resource store.
-// TODO(t1_3): seam — the neutral repo handle replaces this null store.
+// Repo returns the backing store handle.
 func (*App) Repo() dao.Repo {
 	return dao.NullRepo{}
 }

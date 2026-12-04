@@ -5,7 +5,6 @@ package dao
 
 import (
 	"context"
-	"errors"
 	"path"
 	"strings"
 )
@@ -23,29 +22,6 @@ func (r *Resource) List(_ context.Context, ns string) ([]any, error) {
 // Get returns a resource instance if found, else an error.
 func (r *Resource) Get(_ context.Context, p string) (any, error) {
 	return r.getFactory().Get(r.GVR(), p, true, nil)
-}
-
-// Repo represents the backing resource store.
-// TODO(t1_3): seam — the neutral repo handle lands in t1_3; views talk to the store through this.
-type Repo interface {
-	// Get returns the rendered fields of a resource row.
-	Get(ctx context.Context, path string) (map[string]any, error)
-
-	// List returns the row ids in the given namespace.
-	List(ctx context.Context, ns string) ([]string, error)
-}
-
-// NullRepo is a Repo with no data behind it.
-type NullRepo struct{}
-
-// Get returns an error: nothing backs this store yet.
-func (NullRepo) Get(context.Context, string) (map[string]any, error) {
-	return nil, errors.New("no resource store available")
-}
-
-// List returns an error: nothing backs this store yet.
-func (NullRepo) List(context.Context, string) ([]string, error) {
-	return nil, errors.New("no resource store available")
 }
 
 // ContinuousRanges turns a sorted index list into continuous index ranges.
