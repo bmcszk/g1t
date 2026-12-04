@@ -29,6 +29,12 @@ const (
 
 	statusShortCmd = "status"
 
+	branchesShortCmd = "branches"
+
+	remotesShortCmd = "remotes"
+
+	tagsShortCmd = "tags"
+
 	aliasCmd resource.GVR = "aliases"
 )
 
@@ -71,6 +77,9 @@ func (c *Command) Init(path string) error {
 	customViewers = loadCustomViewers()
 	c.alias.Define(string(commitCmd), commitShortCmd)
 	c.alias.Define(string(statusCmd), statusShortCmd)
+	c.alias.Define(string(branchesCmd), branchesShortCmd)
+	c.alias.Define(string(remotesCmd), remotesShortCmd)
+	c.alias.Define(string(tagsCmd), tagsShortCmd)
 
 	return c.alias.LoadFile(path)
 }

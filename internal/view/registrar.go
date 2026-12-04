@@ -20,6 +20,15 @@ func gitViewers(vv MetaViewers) {
 	vv[statusCmd] = MetaViewer{
 		viewerFn: NewStatus,
 	}
+	vv[branchesCmd] = MetaViewer{
+		viewerFn: NewBranches,
+	}
+	vv[remotesCmd] = MetaViewer{
+		viewerFn: NewRemotes,
+	}
+	vv[tagsCmd] = MetaViewer{
+		viewerFn: NewTags,
+	}
 }
 
 func miscViewers(vv MetaViewers) {
