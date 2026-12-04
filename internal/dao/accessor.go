@@ -7,8 +7,16 @@ import (
 	"github.com/bmcszk/g1t/internal/slogs"
 )
 
-// accessors maps a resource id to its accessor.
-var accessors = Accessors{}
+// accessors maps a resource id to its accessor; git resources carry bespoke loaders, everything else falls back to
+// the generic reader.
+var accessors = Accessors{
+	gitBranchesGVR: new(GitBranches),
+	gitRemotesGVR:  new(GitRemotes),
+	gitTagsGVR:     new(GitTags),
+	gitCommitsGVR:  NewGitCommits(nil, defaultCommitLimit),
+	gitStatusGVR:   new(GitStatus),
+	gitStashesGVR:  new(GitStashes),
+}
 
 // Accessors represents a collection of dao accessors.
 type Accessors map[resource.GVR]Accessor
