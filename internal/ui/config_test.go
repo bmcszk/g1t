@@ -21,7 +21,7 @@ import (
 )
 
 func TestSkinnedContext(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, "/tmp/k9s-test"))
+	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, t.TempDir()))
 	require.NoError(t, config.InitLocs())
 	defer require.NoError(t, os.RemoveAll(config.K9sEnvConfigDir))
 
