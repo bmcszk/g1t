@@ -52,6 +52,12 @@ const (
 
 var defaultView = podCmd
 
+// gitCommand is one line of the static command table: an address and the words that reach it.
+type gitCommand struct {
+	gvr   resource.GVR
+	names []string
+}
+
 var (
 	customViewers MetaViewers
 	contextRX     = regexp.MustCompile(`\s+@([\w-]+)`)
@@ -79,6 +85,24 @@ func (c *Command) AliasesFor(gvr resource.GVR) []string {
 	return c.alias.AliasesFor(string(gvr))
 }
 
+// gitCommands is the static command table: every git address with the words that reach it. The short forms stay clear
+// of the k9s aliases still shipped in aliases.yaml (dp, sec, jo, cr, crb, ro, rb, np) and of the interpreter words.
+func gitCommands() []gitCommand {
+	return []gitCommand{
+		{gvr: commitCmd, names: []string{commitShortCmd, "c", "log"}},
+		{gvr: statusCmd, names: []string{statusShortCmd, "st"}},
+		{gvr: branchesCmd, names: []string{branchesShortCmd, "b"}},
+		{gvr: remotesCmd, names: []string{remotesShortCmd}},
+		{gvr: tagsCmd, names: []string{tagsShortCmd, "t"}},
+		{gvr: stashesCmd, names: []string{stashesShortCmd, "s", "stash"}},
+		{gvr: reflogCmd, names: []string{reflogShortCmd, "rl"}},
+		{gvr: blameCmd, names: []string{blameShortCmd, "bm"}},
+		{gvr: treeCmd, names: []string{treeShortCmd, "tr"}},
+		{gvr: blobCmd, names: []string{blobShortCmd, "bl"}},
+		{gvr: diffCmd, names: []string{diffShortCmd}},
+	}
+}
+
 // Init initializes the command.
 func (c *Command) Init(path string) error {
 	c.alias = dao.NewAlias(nil)
@@ -87,17 +111,9 @@ func (c *Command) Init(path string) error {
 		return err
 	}
 	customViewers = loadCustomViewers()
-	c.alias.Define(string(commitCmd), commitShortCmd)
-	c.alias.Define(string(statusCmd), statusShortCmd)
-	c.alias.Define(string(branchesCmd), branchesShortCmd)
-	c.alias.Define(string(remotesCmd), remotesShortCmd)
-	c.alias.Define(string(tagsCmd), tagsShortCmd)
-	c.alias.Define(string(diffCmd), diffShortCmd)
-	c.alias.Define(string(stashesCmd), stashesShortCmd)
-	c.alias.Define(string(reflogCmd), reflogShortCmd)
-	c.alias.Define(string(treeCmd), treeShortCmd)
-	c.alias.Define(string(blobCmd), blobShortCmd)
-	c.alias.Define(string(blameCmd), blameShortCmd)
+	defineGitCommands(c.alias)
+	c.mx.Lock()
+	defer c.mx.Unlock()
 
 	return c.alias.LoadFile(path)
 }
@@ -117,8 +133,16 @@ func (c *Command) Reset(path string, nuke bool) error {
 	if err := c.alias.Load(path); err != nil {
 		return err
 	}
+	defineGitCommands(c.alias)
 
 	return nil
+}
+
+// defineGitCommands declares the static table, so a reload or a nuke brings it back with the files it reads.
+func defineGitCommands(a *dao.Alias) {
+	for _, c := range gitCommands() {
+		a.Define(string(c.gvr), append([]string{string(c.gvr)}, c.names...)...)
+	}
 }
 
 func (c *Command) contextCmd(p *cmd.Interpreter, pushCmd bool) error {
@@ -182,30 +206,15 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 		p.Merge(comd)
 	}
 
-	if ctxName, ok := p.HasContext(); ok {
-		if ctxName != c.app.Config.ActiveContextName() {
-			if err := c.app.Config.Save(true); err != nil {
-				slog.Error("Config save failed during command exec", slogs.Error, err)
-			} else {
-				slog.Debug("Successfully saved config", slogs.Context, ctxName)
-			}
-		}
-		if err := c.app.switchContext(p, false); err != nil {
-			return err
-		}
-	}
-
-	ns := c.app.Config.ActiveNamespace()
-	if cns, ok := p.NSArg(); ok {
-		ns = cns
-	}
-	if dao.MetaAccess.MetaFor(gvr).Namespaced {
-		if err := c.app.switchNS(ns); err != nil {
-			return err
-		}
-		p.SwitchNS(ns)
+	if gvr.IsGit() {
+		fqn = gitInstance(p, fqn)
 	} else {
-		p.ClearNS()
+		if err := c.switchContext(p); err != nil {
+			return err
+		}
+		if err := c.switchNamespace(p, gvr); err != nil {
+			return err
+		}
 	}
 
 	co := c.componentFor(gvr, fqn, v)
@@ -222,6 +231,51 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 	}
 
 	return c.exec(p, gvr, co, clearStack, pushCmd)
+}
+
+// gitInstance answers the instance a git command names in its one argument slot: a revision, or `<rev>:<path>`. A git
+// address has no context and no namespace, so that slot is the only place an instance can arrive from.
+func gitInstance(p *cmd.Interpreter, fqn string) string {
+	if inst, ok := p.NSArg(); ok {
+		return inst
+	}
+
+	return fqn
+}
+
+// switchContext honors the `@context` argument of a k8s command.
+func (c *Command) switchContext(p *cmd.Interpreter) error {
+	ctxName, ok := p.HasContext()
+	if !ok {
+		return nil
+	}
+	if ctxName != c.app.Config.ActiveContextName() {
+		if err := c.app.Config.Save(true); err != nil {
+			slog.Error("Config save failed during command exec", slogs.Error, err)
+		} else {
+			slog.Debug("Successfully saved config", slogs.Context, ctxName)
+		}
+	}
+
+	return c.app.switchContext(p, false)
+}
+
+// switchNamespace honors the namespace argument of a k8s command and drops it for a cluster-scoped address.
+func (c *Command) switchNamespace(p *cmd.Interpreter, gvr resource.GVR) error {
+	ns := c.app.Config.ActiveNamespace()
+	if cns, ok := p.NSArg(); ok {
+		ns = cns
+	}
+	if !dao.MetaAccess.MetaFor(gvr).Namespaced {
+		p.ClearNS()
+		return nil
+	}
+	if err := c.app.switchNS(ns); err != nil {
+		return err
+	}
+	p.SwitchNS(ns)
+
+	return nil
 }
 
 // homeCmd picks the view a bare start lands on: the repository history when the session sits in a repo, the
