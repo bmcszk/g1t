@@ -61,6 +61,21 @@ func (o *Ops) Fetch(ctx context.Context, remote string) (OpRecord, error) {
 	return o.apply(ctx, opPlan{kind: OpFetch, args: []string{"fetch", remote}})
 }
 
+// Prune drops the remote-tracking branches that no longer exist on the remote; it touches the local repo only.
+func (o *Ops) Prune(ctx context.Context, remote string) (OpRecord, error) {
+	if err := o.admit(ctx, OpRemotePrune, false); err != nil {
+		return OpRecord{}, err
+	}
+	if strings.TrimSpace(remote) == "" {
+		return OpRecord{}, fmt.Errorf("%s: %w", OpRemotePrune, ErrNoRemote)
+	}
+	if !o.ask("Prune remote", "Drop the remote-tracking branches of "+remote+" that no longer exist on it?") {
+		return OpRecord{}, fmt.Errorf("%s: %w", OpRemotePrune, ErrDeclined)
+	}
+
+	return o.apply(ctx, opPlan{kind: OpRemotePrune, args: []string{"remote", "prune", remote}})
+}
+
 func targetArgs(kind OpKind, remote, branch string) error {
 	if strings.TrimSpace(remote) == "" {
 		return fmt.Errorf("%s: %w", kind, ErrNoRemote)

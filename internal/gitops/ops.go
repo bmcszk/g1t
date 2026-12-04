@@ -34,6 +34,7 @@ const (
 	OpBranchCreate       OpKind = "branch-create"
 	OpBranchDelete       OpKind = "branch-delete"
 	OpBranchRename       OpKind = "branch-rename"
+	OpBranchUpstream     OpKind = "branch-upstream"
 	OpCheckout           OpKind = "checkout"
 	OpStashPush          OpKind = "stash-push"
 	OpStashPop           OpKind = "stash-pop"
@@ -44,6 +45,10 @@ const (
 	OpPull               OpKind = "pull"
 	OpFetch              OpKind = "fetch"
 	OpRemoteBranchDelete OpKind = "remote-branch-delete"
+	OpRemotePrune        OpKind = "remote-prune"
+	OpTagCreate          OpKind = "tag-create"
+	OpTagDelete          OpKind = "tag-delete"
+	OpTagPush            OpKind = "tag-push"
 )
 
 var (
@@ -59,6 +64,7 @@ var (
 	ErrHeadMoved       = errors.New("HEAD moved since the operation")
 	ErrNoRemote        = errors.New("no remote named")
 	ErrNoBranch        = errors.New("no branch named")
+	ErrNoTag           = errors.New("no tag named")
 	ErrStashMoved      = errors.New("the stash entry is no longer the newest one")
 )
 

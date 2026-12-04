@@ -102,6 +102,18 @@ func (o *Ops) RenameBranch(ctx context.Context, oldName, newName string) (OpReco
 	})
 }
 
+// SetUpstream points a local branch at the remote branch it tracks.
+func (o *Ops) SetUpstream(ctx context.Context, branch, upstream string) (OpRecord, error) {
+	if err := o.admit(ctx, OpBranchUpstream, false); err != nil {
+		return OpRecord{}, err
+	}
+	if strings.TrimSpace(branch) == "" || strings.TrimSpace(upstream) == "" {
+		return OpRecord{}, fmt.Errorf("%s: %w", OpBranchUpstream, ErrNoBranch)
+	}
+
+	return o.apply(ctx, opPlan{kind: OpBranchUpstream, args: []string{branchCmd, "--set-upstream-to=" + upstream, branch}})
+}
+
 // DeleteRemoteBranch deletes the branch on a shared remote; the caller has to type remote/branch back to approve it.
 func (o *Ops) DeleteRemoteBranch(ctx context.Context, remote, branch string) (OpRecord, error) {
 	if err := o.admit(ctx, OpRemoteBranchDelete, false); err != nil {
