@@ -183,6 +183,7 @@ func (w *Watcher) classify(name string) (ChangeKind, bool) {
 	if err != nil {
 		return 0, false
 	}
+	rel = filepath.ToSlash(rel)
 	switch {
 	case rel == headFile || rel == origHeadFile || strings.HasPrefix(rel, refsPrefix):
 		return ChangeRefs, true
