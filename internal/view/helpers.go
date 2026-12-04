@@ -96,6 +96,15 @@ func extractApp(ctx context.Context) (*App, error) {
 	return app, nil
 }
 
+// onEventLoop runs f on the event loop while the app runs, and inline before it, which is how the tests drive the views.
+func onEventLoop(app *App, f func()) {
+	if !app.IsRunning() {
+		f()
+		return
+	}
+	app.QueueUpdateDraw(f)
+}
+
 // worktreeOf resolves the repository root once per view, so a session started in a subdirectory still reads the whole
 // repo. A path that already left the configured namespace is the cached answer.
 func worktreeOf(path *string, loadPath string) (string, error) {

@@ -67,11 +67,7 @@ func (w *writeSeam) apply(work func(context.Context, *gitops.Ops) error) error {
 
 // onLoop runs f on the event loop while the app runs, and inline before it, which is how the tests drive the views.
 func (w *writeSeam) onLoop(f func()) {
-	if !w.app.IsRunning() {
-		f()
-		return
-	}
-	w.app.QueueUpdateDraw(f)
+	onEventLoop(w.app, f)
 }
 
 func (w *writeSeam) writeOps() (*gitops.Ops, error) {
