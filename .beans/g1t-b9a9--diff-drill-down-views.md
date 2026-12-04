@@ -1,11 +1,11 @@
 ---
 # g1t-b9a9
 title: Diff drill-down views
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T22:49:00Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-kvtd
@@ -52,3 +52,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Staged vs unstaged = ViewerToggleOpts TOGGLE (PageStack has no split panes) — not a side-by-side pane.
 - DiffOpts{Context int, WordDiff bool, IgnoreWS bool} is THIS view's struct; t2_5 owns parsing each mode.
 - Screenshot pair is PoW evidence, not the gate; the gate is a render golden per knob setting.
+
+## Summary of Changes
+Four commits on feat/view-diff (stacked on the refs tip): the diff view (git/diff registered viewer; enterCommitDiff as the commits enterFn; one openDiff seam for commit/worktree patches) with hunk walk (left/right over hunk-header rows), knobs (`[`/`]` context, `w` word-diff, `W` ignore-ws, `t` staged toggle) on DiffOpts; chunked patch painting keeping the newest load; a view-claims-key mechanism (a non-shared view binding wins over a shared app shortcut); the diff renderer on the shared base (OLD/NEW/TEXT header, kind-keyed coloring). Five render goldens under internal/view/testdata/diff/. Space/v/Enter left free for t4_1 (line selection/staging) with GetSelectedItems/SpanMark from the row-per-line table.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 19 ok lines; golangci 0 issues.
+- RED dated per behavior; goldens per knob setting (context3, context1, worddiff, ignorews×2).
+- Push verified: git ls-remote origin feat/view-diff == local HEAD (8f8e172).
+- Known limits (lane log): gitpipe returns slices (goroutine fetch + chunk paint, not a live channel); DiffStaged/DiffWorktree take no path (file diff slices the worktree block; untracked → "No diff"); ShowCommit takes no DiffOpts (diffstat line stays plain); word-diff rows carry git's plain [-…-]/{+…+} markers as t2_5 parses them.
+Residual: none for this bean.

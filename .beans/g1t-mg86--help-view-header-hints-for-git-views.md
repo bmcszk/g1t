@@ -1,11 +1,11 @@
 ---
 # g1t-mg86
 title: Help view + header hints for git views
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T23:48:18Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-0ogr
@@ -50,3 +50,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Dangerous markers: new MenuHint.Dangerous field (~1h, honest) over description convention.
 - GENERAL/NAVIGATION tables reviewed for git; table-only entries (Mark/Save/Select Column) routed via Visible/ExtraHints.
 - HOTKEYS section sourced from bound Opts.HotKey actions, not the file (double-sourcing fixed). "Header hint bar" = the menu column. Estimate 4h → 6h.
+
+## Summary of Changes
+Two commits on feat/help-views: (1) the key-set gate over all 11 git views (blackbox test with its own GVR→constructor table + 11-row key table; require.Len keeps them in step), dangerous-key set per view, menu-column stack pins (AC 2 as a Menu unit test over StackPushed/Popped/Top), GENERAL/NAVIGATION/extras/hotkeys pins — Mark/Save/column-select surfaced via ExtraHints; (2) MenuHint.Dangerous carried through the hints chain (keyActionDanger → help view + menu column), routing through ClearDanger for read-only mode; HOTKEYS section sourced from bound Opts.HotKey actions (double-sourcing fixed); "menu column" terminology in tests + log.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 20 ok lines; golangci 0 issues.
+- RED baseline recorded pre-fix (dated); the gate pins every git view's declared keys.
+- Push verified: git ls-remote origin feat/help-views == local HEAD (ea88832).
+- Known limits: the gate carries its own 11-row table (a 12th git view means adding a row — require.Len enforces it); read-only ClearDanger path untested in git-view tests (k9s-era mechanism, compiles + routes).
+Residual: none for this bean.

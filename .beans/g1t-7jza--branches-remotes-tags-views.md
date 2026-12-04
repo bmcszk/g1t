@@ -1,11 +1,11 @@
 ---
 # g1t-7jza
 title: Branches, remotes, tags views
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T22:09:22Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-p69m
@@ -54,3 +54,14 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - "u upstream set" UX: picker of remotes/*/* rows (ShowSelection).
 - r (rebase-onto) deliberately deferred to t4_2; R = rename only.
 - blocked_by edge ADDED: t2_2 (branch/remotes/tags loader rows).
+
+## Summary of Changes
+Four commits on feat/view-refs (stacked on the status-view tip): gitops tag/upstream/prune ops (CreateTag/DeleteTag/PushTag/SetUpstream/Prune + sentinels, 12 RED-first tests); the three ref renderers; the three Browser subclasses (git/branches: local+remote sections + HEAD marker + space checkout + n create + d delete + R rename + u upstream picker via ShowSelection; git/remotes: fetch/push actions; git/tags: n light/annotated + d delete + push + space checkout) with a SHARED write seam (internal/view/seam.go — status.go embeds it too); three GVRs + short aliases registered (registrar tests); Flash.Last() added for the non-racy flash assertions the handler tests use.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 19 ok lines; golangci 0 issues.
+- RED dated per view; fixture tests: branch create→checkout→delete; annotated tag create/delete; push/prune against a local bare remote; current-branch checkout + HEAD-branch delete refusal flashes asserted via Flash.Last.
+- HEAD-safety surfaced from ops errors only (ErrDeleteHead/ErrAlreadyOnBranch) — the view never re-implements the check.
+- Push verified: git ls-remote origin feat/view-refs == local HEAD (ba80877).
+- Known limits (lane log): annotated tag message = tag name (no message prompt yet); tags push to origin only; ref views refresh on Start + after write ops (watcher wiring follow-up); r rebase-onto deferred to t4_2 (recorded in branches.go).
+Residual: none for this bean.

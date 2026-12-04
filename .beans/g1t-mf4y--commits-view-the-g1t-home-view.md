@@ -1,11 +1,11 @@
 ---
 # g1t-mf4y
 title: Commits view (the g1t home view)
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T21:11:06Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-lctk
@@ -53,3 +53,14 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Virtualization deferred: TableContent is upstream-tview only (dufu dependency); v1 ships the LOAD CAP (log -n cap + stop-loading key) and the cap satisfies AC 3; TableContent virtualization is a v1.x follow-up.
 - Graph column: rendered from parent SHAs (t2_2's %P output), NOT parsed from log --graph output; row ID = FULL SHA (delta coloring keys on row.ID; short SHAs collide).
 - AC 2 scoped to the enterFn seam (enter calls enterFn with the selected SHA; back restores selection via PageStack) — parallelizable with t3_4; no blocked_by added.
+
+## Summary of Changes
+Seven commits on feat/view-commits (stacked on the E2E tip): git.OpenWorktree root resolution (+test); internal/render/graph.go lane assignment from parent SHAs (Lane exposed for t5_2 coloring); internal/render/commit.go six-column renderer + ref-ranked colorer; internal/view/commits.go — the Commits Browser subclass (cap 300, `z` stop-loading, enter seam, hidden ORDINAL sort column, 12 behaviour tests incl. a 12000-commit page); defaultCmd opens git/commits inside a repo (homeCmd; dead ctxCmd removed); missing-diff-seam flashes instead of panicking; render-error propagation. Registrar registers git/commits.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide suite 19 ok lines; golangci 0 issues.
+- RED dated per behaviour (log); expectations on real generated repos (fast-import, no mocks) incl. the 12k-commit cap page and the SimulationScreen colorer draw.
+- Design finding recorded: model.Table Watch/Refresh are stubs, so the Commits view owns its load path (one git log per load; refresh = Start / z z; watcher wiring is a follow-up under f3's E2E).
+- Push verified: git ls-remote origin feat/view-commits == local HEAD (d79076a).
+- Known limits (lane log): cap is a view constant (config knob deferred); graph coloring = t5_2; enter flashes when no diff seam is wired (t3_4); model1 regex filter ignores space-containing queries (pre-existing generic behaviour, untouched).
+Residual: none for this bean.

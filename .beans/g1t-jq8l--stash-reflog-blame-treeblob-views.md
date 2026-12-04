@@ -1,11 +1,11 @@
 ---
 # g1t-jq8l
 title: Stash, reflog, blame, tree/blob views
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T23:04:07Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-lctk
@@ -53,3 +53,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Unowned loaders assigned: reflog (git reflog --format), tree (git ls-tree), blob (git cat-file) loaders are THIS task's deliverables with golden tests (t2_2's scope stays as filed).
 - "Selector" dropped: reflog is a plain table with checkout/reset keys.
 - blocked_by edge ADDED: t2_3 (stash/reflog ops). AC 2 scoped to handler-level Confirmer tests + ShowConfirmAck for reset --hard; E2E uses the deterministic fixture.
+
+## Summary of Changes
+Four commits on feat/view-secondary (stacked on the diff tip): dao loaders for reflog/tree/blob (+goldens); gitops reset --hard + stash-branch ops; five renderers; five views (git/stashes: space apply, g pop, d drop confirm-gated through the shared seam, n branch-from-stash; git/reflog: plain table, space checkout, R reset --hard behind ShowConfirmAck; git/tree; git/blob; git/blame with lineno row IDs + bare-open path prompt); drill.go — the single instance encoder (commit→tree at <rev>, tree→blob at <rev>:<path>, blob→blame; NO jumps rules for git/* per ruling); gitrows.go shared table-paint path; five GVRs + short names registered; commits view gained `t` = view tree (Enter stays on the diff seam per t3_4).
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 19 ok lines; golangci 0 issues.
+- RED dated per view/loader; goldens for the three loaders; handler Confirmer tests (declined = no-op; Ack for reset --hard); drill-chain exercised commit→tree→blob→blame on a fixture repo.
+- Push verified: git ls-remote origin feat/view-secondary == local HEAD (e9413b4).
+- Known limits (lane log): tree lists one directory per instance (no in-place expansion); blame bare-open is a one-line prompt (no file picker); the five views refresh on Start + write ops (watcher wiring follow-up).
+Residual: none for this bean.

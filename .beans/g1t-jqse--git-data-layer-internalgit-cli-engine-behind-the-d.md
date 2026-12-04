@@ -1,11 +1,11 @@
 ---
 # g1t-jqse
 title: 'Git data layer: internal/git CLI engine behind the dao seam'
-status: draft
+status: completed
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T19:17:38Z
 parent: g1t-j8ne
 ---
 
@@ -55,3 +55,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Do-not-touch reworded: do not change the SIGNATURES t1_3 lands; implementing them in internal/git is in scope (registering accessors means editing dao/accessor.go — allowed).
 - ns mapping decided: Accessor.List's ns parameter = **worktree path** (v1: main worktree only); record in t1_3's seam doc as well.
 - Fixtures are built with the real git CLI in TestMain (zero new deps); go-git becomes a direct test dep only if a test needs structured reads porcelain cannot give.
+
+## Summary of Changes
+All six children completed: z7jn (internal/git core: builder/version-gate/streaming/parsers, 53 RED tests), lctk (six read loaders + row contracts + version cache + dao registry resolution), p69m (internal/gitops write layer: 19 ops, injected Confirm/Ack/Editor seams, OpRecord journal, force-with-lease only), kvtd (internal/gitpipe diff/blame/show typed streams + round-trip), i8h5 (dao watcher + coalescer, directory-watch + pending re-arm), 1fym (the feature-level E2E: one fixture repo, whole loop, ×3 green).
+
+## Proof of Work
+- E2E (the feature gate): test/integration gitloop green ×3 consecutive (parent-run); repo-wide suite green after every child (19 ok lines final).
+- Branches: feat/git-core → feat/git-loaders → feat/git-writeops → feat/git-pipelines → feat/git-watch → feat/git-e2e (stacked chain, all pushed and ls-remote verified per child PoW).
+- Estimate reconciliation: children 16+12+16+12+10+4 = 70h vs declared 60h — the +10h is the E2E reserve being spent as its own child (1fym) rather than a line item; recorded here per the reconciliation ruling.
+
+Residual: none. The git data layer feature is complete.

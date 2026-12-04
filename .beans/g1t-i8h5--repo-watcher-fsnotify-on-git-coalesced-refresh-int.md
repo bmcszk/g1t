@@ -1,11 +1,11 @@
 ---
 # g1t-i8h5
 title: 'Repo watcher: fsnotify on .git + coalesced refresh into the Factory shape'
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T17:13:40Z
+updated_at: 2026-12-04T18:57:49Z
 parent: g1t-jqse
 blocked_by:
     - g1t-z7jn
@@ -54,3 +54,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Worktree watching DROPPED from v1 (inotify limits; the existing 2s poll covers worktree edits — parity ruled fs-watch for .git only in grv/tig).
 - Lifecycle hooks named: factory Start/Terminate (watch/factory.go:48/60); the git Factory must expose HasSynced (browser.go:319 calls the concrete type's method).
 - AC 1 split: (i) unit — 100 Notify calls in-window → exactly one tick; (ii) integration — a real ref write in a temp repo → one tick.
+
+## Summary of Changes
+Three commits on feat/git-watch (stacked on the pipelines tip; +526/-0, all internal/dao): (1) Coalescer — pure core (ChangeKind refs|index|packed-refs, arm/fire with one buffered tick + pending re-arm for the CAS-drop window, default window = 2s = one model refresh cycle); (2) Watcher over .git/ + refs/heads|tags|remotes directories (re-ADD on Create; filter HEAD/ORIG_HEAD/refs/** + index + packed-refs; worktree watch deliberately out of v1; Start/Terminate idempotent, WaitGroup shutdown); (3) slash-normalized ref path compare. Ticks fan out to a consumer-side Refresher interface *model.Table satisfies — the polling updater loop is untouched (option (b) as ruled).
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; dao suite 38 tests pass; repo-wide 18 ok lines.
+- TDD: coalescer RED dated; unit (100-in-window → 1 tick) + real-fsnotify integration (ref write → 1 tick); goroutine-leak cycle test.
+- Push verified: git ls-remote origin feat/git-watch == local HEAD (24f953b); pre-push hook ran the full suite (parent dirt stash-parked, restored).
+- Honest scope note: the strip left dao.Factory an interface with zero implementers, so the ruled "Watcher type the factory owns" branch was taken; docs/seam.md stays accurate.
+Residual: none for this bean.
