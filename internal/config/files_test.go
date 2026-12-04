@@ -9,10 +9,11 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func TestInitLogLoc(t *testing.T) {
@@ -65,30 +66,28 @@ func TestEnsureBenchmarkCfg(t *testing.T) {
 	require.NoError(t, config.InitLocs())
 	defer require.NoError(t, os.RemoveAll("/tmp/test-config"))
 
-	require.NoError(t, data.EnsureFullPath("/tmp/test-config/clusters/cl-1/ct-2", data.DefaultDirMod))
-	require.NoError(t, os.WriteFile("/tmp/test-config/clusters/cl-1/ct-2/benchmarks.yaml", []byte{}, data.DefaultFileMod))
+	require.NoError(t, data.EnsureFullPath("/tmp/test-config/clusters/ct-2", data.DefaultDirMod))
+	require.NoError(t, os.WriteFile("/tmp/test-config/clusters/ct-2/benchmarks.yaml", []byte{}, data.DefaultFileMod))
 
 	uu := map[string]struct {
-		cluster, context string
-		f, e             string
+		context string
+		f, e    string
 	}{
 		"not-exist": {
-			cluster: "cl-1",
 			context: "ct-1",
-			f:       "/tmp/test-config/clusters/cl-1/ct-1/benchmarks.yaml",
+			f:       "/tmp/test-config/clusters/ct-1/benchmarks.yaml",
 			e:       "benchmarks:\n  defaults:\n    concurrency: 2\n    requests: 200",
 		},
 		"exist": {
-			cluster: "cl-1",
 			context: "ct-2",
-			f:       "/tmp/test-config/clusters/cl-1/ct-2/benchmarks.yaml",
+			f:       "/tmp/test-config/clusters/ct-2/benchmarks.yaml",
 		},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			f, err := config.EnsureBenchmarksCfgFile(u.cluster, u.context)
+			f, err := config.EnsureBenchmarksCfgFile(u.context)
 			require.NoError(t, err)
 			assert.Equal(t, u.f, f)
 			bb, err := os.ReadFile(f)

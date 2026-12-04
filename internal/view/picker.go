@@ -7,12 +7,12 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/view/cmd"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"k8s.io/apimachinery/pkg/labels"
+
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 // Picker represents a container picker.
@@ -30,9 +30,9 @@ func NewPicker() *Picker {
 	}
 }
 
-func (*Picker) SetCommand(*cmd.Interpreter)            {}
-func (*Picker) SetFilter(string, bool)                 {}
-func (*Picker) SetLabelSelector(labels.Selector, bool) {}
+func (*Picker) SetCommand(*cmd.Interpreter) {}
+func (*Picker) SetFilter(string, bool)      {}
+func (*Picker) SetLabelSelector(any, bool)  {}
 
 // Init initializes the view.
 func (p *Picker) Init(ctx context.Context) error {
@@ -84,11 +84,4 @@ func (p *Picker) Hints() model.MenuHints {
 // ExtraHints returns additional hints.
 func (*Picker) ExtraHints() map[string]string {
 	return nil
-}
-
-func (p *Picker) populate(ss []string) {
-	p.Clear()
-	for i, s := range ss {
-		p.AddItem(s, "Select a container", rune('a'+i), nil)
-	}
 }

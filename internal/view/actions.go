@@ -10,12 +10,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/ui/dialog"
 	"github.com/derailed/tcell/v2"
-	"k8s.io/apimachinery/pkg/util/sets"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/ui/dialog"
 )
 
 // AllScopes represents actions available for all views.
@@ -29,8 +29,8 @@ type Runner interface {
 	// GetSelectedItem returns the current selected item.
 	GetSelectedItem() string
 
-	// Aliases returns all aliases assoxciated with the view GVR.
-	Aliases() sets.Set[string]
+	// Aliases returns all aliases associated with the view resource.
+	Aliases() []string
 
 	// EnvFn returns the current environment function.
 	EnvFn() EnvFunc
@@ -44,13 +44,13 @@ func includes(aliases []string, s string) bool {
 	return slices.Contains(aliases, s)
 }
 
-func inScope(scopes []string, aliases sets.Set[string]) bool {
+func inScope(scopes, aliases []string) bool {
 	if hasAll(scopes) {
 		return true
 	}
 	for _, s := range scopes {
-		if _, ok := aliases[s]; ok {
-			return ok
+		if slices.Contains(aliases, s) {
+			return true
 		}
 	}
 
@@ -113,11 +113,6 @@ func gotoCmd(r Runner, cmd, path string, clearStack bool) ui.ActionHandler {
 }
 
 func pluginActions(r Runner, aa *ui.KeyActions) error {
-	// Skip plugin loading if no valid connection
-	if r.App().Conn() == nil || !r.App().Conn().ConnectionOK() {
-		return nil
-	}
-
 	aa.Range(func(k tcell.Key, a ui.KeyAction) {
 		if a.Opts.Plugin {
 			aa.Delete(k)

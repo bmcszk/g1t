@@ -6,9 +6,10 @@ package ui
 import (
 	"context"
 
-	"github.com/derailed/k9s/internal/model"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+
+	"github.com/bmcszk/g1t/internal/model"
 )
 
 // KeyListenerFunc listens to key presses.

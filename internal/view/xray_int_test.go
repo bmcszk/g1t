@@ -6,17 +6,17 @@ package view
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
 	"github.com/stretchr/testify/assert"
 )
 
-func TestXrayGotoCmdBeforeTreeLoaded(t *testing.T) {
-	v, ok := NewXray(client.NewGVR("deployments")).(*Xray)
+func TestXrayNew(t *testing.T) {
+	v, ok := NewXray("deployments").(*Xray)
 	assert.True(t, ok)
-	v.CmdBuff().SetActive(true)
 
-	assert.NotPanics(t, func() {
-		v.gotoCmd(nil)
-	})
+	// when
+	v.CmdBuff().SetActive(true)
+	v.resetCmd(nil)
+
+	// then
 	assert.False(t, v.CmdBuff().IsActive())
 }

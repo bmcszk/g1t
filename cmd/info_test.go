@@ -6,8 +6,9 @@ package cmd
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func Test_getScreenDumpDirForInfo(t *testing.T) {

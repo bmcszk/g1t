@@ -8,12 +8,12 @@ import (
 	"os"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 // App represents an application.
@@ -134,11 +134,6 @@ func (a *App) StylesChanged(s *config.Styles) {
 	} else {
 		slog.Error("Main panel not found", slogs.Subsys, "styles", slogs.Component, "app")
 	}
-}
-
-// Conn returns an api server connection.
-func (a *App) Conn() client.Connection {
-	return a.Config.GetConnection()
 }
 
 func (a *App) bindKeys() {

@@ -137,7 +137,7 @@ func Test_screenDumpDirOverride(t *testing.T) {
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			cfg := NewConfig(nil)
+			cfg := NewConfig()
 			require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
 
 			cfg.K9s.manualScreenDumpDir = &u.dir

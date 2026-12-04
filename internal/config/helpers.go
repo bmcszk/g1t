@@ -9,7 +9,7 @@ import (
 	"os/user"
 	"path/filepath"
 
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 const (

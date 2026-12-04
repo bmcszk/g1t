@@ -11,14 +11,6 @@ updates:
       - dependency-name: "github.com/derailed/tcell/v2"
     cooldown:
       default-days: 7
-    groups:
-      kubernetes:
-        patterns:
-          - "k8s.io/*"
-          - "sigs.k8s.io/*"
-      anchore:
-        patterns:
-          - "github.com/anchore/*"
 
   # Maintain dependencies for GitHub Actions
   - package-ecosystem: "github-actions"

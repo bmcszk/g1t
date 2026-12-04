@@ -9,9 +9,10 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/derailed/k9s/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func Test_initXDGLocs(t *testing.T) {
@@ -45,10 +46,10 @@ func Test_initXDGLocs(t *testing.T) {
 			configFile:         filepath.Join(tmp, "k9s-xdg", "config", "k9s", data.MainConfigFile),
 			benchmarksDir:      filepath.Join(tmp, "k9s-xdg", "state", "k9s", "benchmarks"),
 			contextsDir:        filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters"),
-			contextHotkeysFile: filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "cl-1", "ct-1-1", "hotkeys.yaml"),
-			contextConfig:      filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "cl-1", "ct-1-1", data.MainConfigFile),
-			dumpsDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9s", "screen-dumps", "cl-1", "ct-1-1"),
-			benchDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9s", "benchmarks", "cl-1", "ct-1-1"),
+			contextHotkeysFile: filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "ct-1-1", "hotkeys.yaml"),
+			contextConfig:      filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "ct-1-1", data.MainConfigFile),
+			dumpsDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9s", "screen-dumps", "ct-1-1"),
+			benchDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9s", "benchmarks", "ct-1-1"),
 			hkFile:             filepath.Join(tmp, "k9s-xdg", "config", "k9s", "hotkeys.yaml"),
 		},
 	}
@@ -61,12 +62,12 @@ func Test_initXDGLocs(t *testing.T) {
 			assert.Equal(t, u.configFile, AppConfigFile)
 			assert.Equal(t, u.benchmarksDir, AppBenchmarksDir)
 			assert.Equal(t, u.contextsDir, AppContextsDir)
-			assert.Equal(t, u.contextHotkeysFile, AppContextHotkeysFile("cl-1", "ct-1-1"))
-			assert.Equal(t, u.contextConfig, AppContextConfig("cl-1", "ct-1-1"))
-			dir, err := DumpsDir("cl-1", "ct-1-1")
+			assert.Equal(t, u.contextHotkeysFile, AppContextHotkeysFile("ct-1-1"))
+			assert.Equal(t, u.contextConfig, AppContextConfig("ct-1-1"))
+			dir, err := DumpsDir("ct-1-1")
 			require.NoError(t, err)
 			assert.Equal(t, u.dumpsDir, dir)
-			bdir, err := EnsureBenchmarksDir("cl-1", "ct-1-1")
+			bdir, err := EnsureBenchmarksDir("ct-1-1")
 			require.NoError(t, err)
 			assert.Equal(t, u.benchDir, bdir)
 			hk, err := EnsureHotkeysCfgFile()

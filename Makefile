@@ -1,13 +1,13 @@
-NAME            := k9s
+NAME            := g1t
 VERSION         ?= v0.51.0
-PACKAGE         := github.com/derailed/$(NAME)
+PACKAGE         := github.com/bmcszk/$(NAME)
 OUTPUT_BIN      ?= execs/${NAME}
 GO_FLAGS        ?=
 GO_TAGS	        ?= netgo
 CGO_ENABLED     ?=0
 GIT_REV         ?= $(shell git rev-parse --short HEAD)
 
-IMG_NAME        := derailed/k9s
+IMG_NAME        := bmcszk/$(NAME)
 IMAGE           := ${IMG_NAME}:${VERSION}
 IMAGE_LATEST    := ${IMG_NAME}:latest
 BUILD_PLATFORMS ?= linux/amd64,linux/arm64
@@ -27,6 +27,9 @@ test:                    ## Run all tests
 lint:                    ## Run golangci-lint
 	@command -v golangci-lint >/dev/null 2>&1 || go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.13.2
 	@golangci-lint run
+
+hooks:                   ## Install git hooks (commit: vet+lint, push: test)
+	@cp -f .githooks/pre-commit .githooks/pre-push .git/hooks/ && chmod +x .git/hooks/pre-*
 
 cover:                   ## Run test coverage suite
 	@go test ./... --coverprofile=cov.out

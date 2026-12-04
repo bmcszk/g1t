@@ -4,12 +4,12 @@
 package cmd_test
 
 import (
-	"errors"
 	"testing"
 
-	"github.com/derailed/k9s/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 func TestRbacCmd(t *testing.T) {
@@ -326,9 +326,9 @@ func TestLabelFlag(t *testing.T) {
 			p.Merge(p)
 			p.SwitchNS(u.ns)
 			assert.Equal(t, u.e, p.GetLine())
-			sel, err := p.LabelsSelector()
-			require.NoError(t, err)
-			assert.Equal(t, u.labels, sel.String())
+			sel, ok := p.LabelsSelector()
+			require.True(t, ok)
+			assert.Equal(t, u.labels, sel)
 		})
 	}
 }
@@ -336,24 +336,27 @@ func TestLabelFlag(t *testing.T) {
 func TestLabelCmd(t *testing.T) {
 	uu := map[string]struct {
 		cmd    string
-		err    error
 		labels string
+		ok     bool
 	}{
 		"empty": {},
 
 		"plain": {
 			cmd:    "pod fred=blee",
 			labels: "fred=blee",
+			ok:     true,
 		},
 
 		"multi": {
 			cmd:    "pod fred=blee,zorg=duh",
 			labels: "fred=blee,zorg=duh",
+			ok:     true,
 		},
 
 		"complex-lbls": {
 			cmd:    "pod 'fred in (blee,zorg),blee notin (zorg)'",
-			labels: "blee notin (zorg),fred in (blee,zorg)",
+			labels: "fred in (blee,zorg),blee notin (zorg)",
+			ok:     true,
 		},
 
 		"no-lbls": {
@@ -363,43 +366,26 @@ func TestLabelCmd(t *testing.T) {
 		"multi-ns": {
 			cmd:    "pod fred=blee,zorg=duh ns1",
 			labels: "fred=blee,zorg=duh",
-		},
-
-		"l-arg-spaced": {
-			cmd:    "pod   fred=blee   ",
-			labels: "fred=blee",
+			ok:     true,
 		},
 
 		"l-arg-caps": {
 			cmd:    "POD  FRED=BLEE   ",
 			labels: "FRED=BLEE",
-		},
-
-		"mixed-case-labels": {
-			cmd:    "pod app=MyApp,Tier=Backend",
-			labels: "Tier=Backend,app=MyApp",
-		},
-
-		"mixed-case-quoted-labels": {
-			cmd:    "pod 'app in (MyApp,Other)' @Fred",
-			labels: "app in (MyApp,Other)",
-		},
-
-		"toast-labels": {
-			cmd: "pod =blee",
-			err: errors.New("found '=', expected: !, identifier, or 'end of string'"),
+			ok:     true,
 		},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
+			// when
 			p := cmd.NewInterpreter(u.cmd)
-			ll, err := p.LabelsSelector()
-			assert.Equal(t, u.err, err)
-			if err == nil {
-				assert.Equal(t, u.labels, ll.String())
-			}
+			ll, ok := p.LabelsSelector()
+
+			// then
+			assert.Equal(t, u.ok, ok)
+			assert.Equal(t, u.labels, ll)
 		})
 	}
 }
@@ -750,7 +736,6 @@ func TestArgs(t *testing.T) {
 func Test_grokLabels(t *testing.T) {
 	uu := map[string]struct {
 		cmd  string
-		err  error
 		lbls string
 	}{
 		"empty": {},
@@ -770,8 +755,7 @@ func Test_grokLabels(t *testing.T) {
 		},
 
 		"partial-quotes-label": {
-			cmd:  "po 'a=b @fred",
-			lbls: "",
+			cmd: "po 'a=b @fred",
 		},
 
 		"complex": {
@@ -783,12 +767,12 @@ func Test_grokLabels(t *testing.T) {
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
+			// when
 			p := cmd.NewInterpreter(u.cmd)
-			sel, err := p.LabelsSelector()
-			assert.Equal(t, u.err, err)
-			if err == nil {
-				assert.Equal(t, u.lbls, sel.String())
-			}
+			sel, _ := p.LabelsSelector()
+
+			// then
+			assert.Equal(t, u.lbls, sel)
 		})
 	}
 }

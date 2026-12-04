@@ -7,8 +7,8 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/render"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/render"
 )
 
 // MaxyPad tracks uniform column padding.

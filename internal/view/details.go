@@ -9,14 +9,14 @@ import (
 	"io"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/view/cmd"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
 	"github.com/sahilm/fuzzy"
-	"k8s.io/apimachinery/pkg/labels"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const (
@@ -60,9 +60,9 @@ func NewDetails(app *App, title, subject, contentType string, searchable bool) *
 	return &d
 }
 
-func (*Details) SetCommand(*cmd.Interpreter)            {}
-func (*Details) SetFilter(string, bool)                 {}
-func (*Details) SetLabelSelector(labels.Selector, bool) {}
+func (*Details) SetCommand(*cmd.Interpreter) {}
+func (*Details) SetFilter(string, bool)      {}
+func (*Details) SetLabelSelector(any, bool)  {}
 
 // Init initializes the viewer.
 func (d *Details) Init(_ context.Context) error {

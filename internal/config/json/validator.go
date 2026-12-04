@@ -11,9 +11,10 @@ import (
 	"log/slog"
 	"slices"
 
-	"github.com/derailed/k9s/internal/slogs"
 	"github.com/xeipuuv/gojsonschema"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 const (

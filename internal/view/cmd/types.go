@@ -5,8 +5,6 @@ package cmd
 
 import (
 	"regexp"
-
-	"k8s.io/apimachinery/pkg/util/sets"
 )
 
 const (
@@ -35,43 +33,43 @@ var (
 	}
 	rbacRX = regexp.MustCompile(`^can\s+([ugs]):\s*([\w-:]+)\s*$`)
 
-	contextCmd = sets.New(
+	contextCmd = []string{
 		"ctx",
 		"context",
 		"contexts",
-	)
-	namespaceCmd = sets.New(
+	}
+	namespaceCmd = []string{
 		"ns",
 		"namespace",
 		"namespaces",
-	)
-	dirCmd = sets.New(
+	}
+	dirCmd = []string{
 		"dir",
 		"dirs",
 		"d",
 		"ls",
-	)
-	bailCmd = sets.New(
+	}
+	bailCmd = []string{
 		"q",
 		"q!",
 		"qa",
 		"Q",
 		"quit",
 		"exit",
-	)
-	helpCmd = sets.New(
+	}
+	helpCmd = []string{
 		"?",
 		"h",
 		"help",
-	)
-	aliasCmd = sets.New(
+	}
+	aliasCmd = []string{
 		"a",
 		"alias",
 		"aliases",
-	)
-	xrayCmd = sets.New(
+	}
+	xrayCmd = []string{
 		"x",
 		"xr",
 		"xray",
-	)
+	}
 )

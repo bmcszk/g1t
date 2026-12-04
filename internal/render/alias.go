@@ -8,10 +8,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/model1"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
 var defaultAliasHeader = model1.Header{
@@ -31,8 +28,7 @@ func (Alias) Header(string) model1.Header {
 	return defaultAliasHeader
 }
 
-// Render renders a K8s resource to screen.
-// BOZO!! Pass in a row with pre-alloc fields??
+// Render renders an alias resource to screen.
 func (Alias) Render(o any, _ string, r *model1.Row) error {
 	a, ok := o.(AliasRes)
 	if !ok {
@@ -40,13 +36,9 @@ func (Alias) Render(o any, _ string, r *model1.Row) error {
 	}
 	slices.Sort(a.Aliases)
 
-	r.ID = a.GVR.String()
-	r.Fields = append(r.Fields,
-		a.GVR.R(),
-		a.GVR.G(),
-		a.GVR.V(),
-		strings.Join(a.Aliases, " "),
-	)
+	// TODO(t1_3): seam — alias targets carry no resource identity until the neutral resource type lands.
+	r.ID = fmt.Sprint(a.GVR)
+	r.Fields = append(r.Fields, strings.Join(a.Aliases, " "))
 
 	return nil
 }
@@ -56,16 +48,7 @@ func (Alias) Render(o any, _ string, r *model1.Row) error {
 
 // AliasRes represents an alias resource.
 type AliasRes struct {
-	GVR     *client.GVR
+	// TODO(t1_3): seam — was *client.GVR.
+	GVR     any
 	Aliases []string
-}
-
-// GetObjectKind returns a schema object.
-func (AliasRes) GetObjectKind() schema.ObjectKind {
-	return nil
-}
-
-// DeepCopyObject returns a container copy.
-func (a AliasRes) DeepCopyObject() runtime.Object {
-	return a
 }

@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 // Env represent K9s and K8s available environment variables.

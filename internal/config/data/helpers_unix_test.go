@@ -10,8 +10,9 @@ import (
 	"syscall"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config/data"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 // TestSaveYAMLNoFDLeak lowers the fd limit so a leaked fd per call

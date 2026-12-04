@@ -7,10 +7,10 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func init() {
@@ -28,7 +28,7 @@ func TestCustomViewLoad(t *testing.T) {
 
 		"gvr": {
 			path: "testdata/views/views.yaml",
-			key:  client.PodGVR.String(),
+			key:  "v1/pods",
 			e:    []string{"NAMESPACE", "NAME", "AGE", "IP"},
 		},
 

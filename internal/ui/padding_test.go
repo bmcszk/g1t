@@ -6,9 +6,9 @@ package ui
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/model1"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
 func TestMaxColumn(t *testing.T) {
@@ -19,7 +19,7 @@ func TestMaxColumn(t *testing.T) {
 	}{
 		"ascii col 0": {
 			model1.NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				model1.Header{model1.HeaderColumn{Name: "A"}, model1.HeaderColumn{Name: "B"}},
 				model1.NewRowEventsWithEvts(
 					model1.RowEvent{
@@ -39,7 +39,7 @@ func TestMaxColumn(t *testing.T) {
 		},
 		"ascii col 1": {
 			model1.NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				model1.Header{model1.HeaderColumn{Name: "A"}, model1.HeaderColumn{Name: "B"}},
 				model1.NewRowEventsWithEvts(
 					model1.RowEvent{
@@ -59,7 +59,7 @@ func TestMaxColumn(t *testing.T) {
 		},
 		"non_ascii": {
 			model1.NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				model1.Header{model1.HeaderColumn{Name: "A"}, model1.HeaderColumn{Name: "B"}},
 				model1.NewRowEventsWithEvts(
 					model1.RowEvent{
@@ -124,7 +124,7 @@ func TestPad(t *testing.T) {
 
 func BenchmarkMaxColumn(b *testing.B) {
 	table := model1.NewTableDataWithRows(
-		client.NewGVR("test"),
+		"test",
 		model1.Header{model1.HeaderColumn{Name: "A"}, model1.HeaderColumn{Name: "B"}},
 		model1.NewRowEventsWithEvts(
 			model1.RowEvent{

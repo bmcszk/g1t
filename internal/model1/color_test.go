@@ -6,9 +6,10 @@ package model1_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/model1"
 	"github.com/derailed/tcell/v2"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
 func TestDefaultColorer(t *testing.T) {

@@ -8,17 +8,14 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
-	"net/http"
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 type gpuVendors map[string]string
@@ -47,7 +44,6 @@ type K9s struct {
 	UI                  UI         `json:"ui" yaml:"ui"`
 	SkipLatestRevCheck  bool       `json:"skipLatestRevCheck" yaml:"skipLatestRevCheck"`
 	DisablePodCounting  bool       `json:"disablePodCounting" yaml:"disablePodCounting"`
-	ShellPod            *ShellPod  `json:"shellPod" yaml:"shellPod"`
 	ImageScans          ImageScans `json:"imageScans" yaml:"imageScans"`
 	Logger              Logger     `json:"logger" yaml:"logger"`
 	Thresholds          Threshold  `json:"thresholds" yaml:"thresholds"`
@@ -60,28 +56,21 @@ type K9s struct {
 	dir                 *data.Dir
 	activeContextName   string
 	activeConfig        *data.Config
-	conn                client.Connection
-	ks                  data.KubeSettings
 	mx                  sync.RWMutex
 	contextSwitch       bool
 }
 
 // NewK9s create a new K9s configuration.
-func NewK9s(conn client.Connection, ks data.KubeSettings) *K9s {
+func NewK9s() *K9s {
 	return &K9s{
 		RefreshRate:        defaultRefreshRate,
 		GPUVendors:         make(gpuVendors),
 		MaxConnRetry:       defaultMaxConnRetry,
-		APIServerTimeout:   client.DefaultCallTimeoutDuration.String(),
 		ScreenDumpDir:      AppDumpsDir,
 		Logger:             NewLogger(),
 		Thresholds:         NewThreshold(),
 		PortForwardAddress: defaultPFAddress(),
-		ShellPod:           NewShellPod(),
-		ImageScans:         NewImageScans(),
 		dir:                data.NewDir(AppContextsDir),
-		conn:               conn,
-		ks:                 ks,
 	}
 }
 
@@ -99,18 +88,11 @@ func (k *K9s) getContextSwitch() bool {
 	return k.contextSwitch
 }
 
-func (k *K9s) resetConnection(conn client.Connection) {
-	k.mx.Lock()
-	defer k.mx.Unlock()
-
-	k.conn = conn
-}
-
 // Save saves the k9s config to disk.
-func (k *K9s) Save(contextName, clusterName string, force bool) error {
+func (k *K9s) Save(contextName string, force bool) error {
 	path := filepath.Join(
 		AppContextsDir,
-		data.SanitizeContextSubpath(clusterName, contextName),
+		data.SanitizeFileName(contextName),
 		data.MainConfigFile,
 	)
 
@@ -150,7 +132,6 @@ func (k *K9s) Merge(k1 *K9s) {
 	k.UI = k1.UI
 	k.SkipLatestRevCheck = k1.SkipLatestRevCheck
 	k.DisablePodCounting = k1.DisablePodCounting
-	k.ShellPod = k1.ShellPod
 	k.Logger = k1.Logger
 	k.ImageScans = k1.ImageScans
 	if k1.Thresholds != nil {
@@ -198,7 +179,7 @@ func (k *K9s) Reset() {
 func (k *K9s) ActiveContextNamespace() (string, error) {
 	// If no context is set, return default namespace
 	if k.ActiveContextName() == "" {
-		return client.DefaultNamespace, nil
+		return data.DefaultNamespace, nil
 	}
 	act, err := k.ActiveContext()
 	if err != nil {
@@ -258,44 +239,14 @@ func (k *K9s) getActiveContextName() string {
 // ActivateContext initializes the active context if not present.
 func (k *K9s) ActivateContext(contextName string) (*data.Context, error) {
 	k.setActiveContextName(contextName)
-	ct, err := k.ks.GetContext(contextName)
-	if err != nil {
-		return nil, err
-	}
-
-	cfg, err := k.dir.Load(contextName, ct)
+	cfg, err := k.dir.Load(contextName)
 	if err != nil {
 		return nil, err
 	}
 	k.setActiveConfig(cfg)
-
-	if cfg.Context.Proxy != nil {
-		k.ks.SetProxy(func(*http.Request) (*url.URL, error) {
-			slog.Debug("Using proxy address", slogs.Address, cfg.Context.Proxy.Address)
-			return url.Parse(cfg.Context.Proxy.Address)
-		})
-
-		if k.conn != nil && k.conn.Config() != nil {
-			// We get on this branch when the user switches the context and k9s
-			// already has an API connection object so we just set the proxy to
-			// avoid recreation using client.InitConnection
-			k.conn.Config().SetProxy(func(*http.Request) (*url.URL, error) {
-				slog.Debug("Setting proxy address", slogs.Address, cfg.Context.Proxy.Address)
-				return url.Parse(cfg.Context.Proxy.Address)
-			})
-
-			if !k.conn.CheckConnectivity() {
-				return nil, fmt.Errorf("unable to connect to context %q", contextName)
-			}
-		}
-	}
-
-	k.Validate(k.conn, contextName, ct.Cluster)
-	// If the context specifies a namespace, use it!
-	if ns := ct.Namespace; ns != client.BlankNamespace {
-		k.getActiveConfig().Context.Namespace.Active = ns
-	} else if k.getActiveConfig().Context.Namespace.Active == "" {
-		k.getActiveConfig().Context.Namespace.Active = client.DefaultNamespace
+	k.Validate()
+	if k.getActiveConfig().Context.Namespace.Active == "" {
+		k.getActiveConfig().Context.Namespace.Active = data.DefaultNamespace
 	}
 	if k.getActiveConfig().Context == nil {
 		return nil, fmt.Errorf("context activation failed for: %s", contextName)
@@ -314,17 +265,12 @@ func (k *K9s) Reload() error {
 	if ctxName == "" {
 		return errors.New("no active context available")
 	}
-	ct, err := k.ks.GetContext(ctxName)
-	if err != nil {
-		return err
-	}
-
-	cfg, err := k.dir.Load(k.getActiveContextName(), ct)
+	cfg, err := k.dir.Load(ctxName)
 	if err != nil {
 		return err
 	}
 	k.setActiveConfig(cfg)
-	k.getActiveConfig().Validate(k.conn, k.getActiveContextName(), ct.Cluster)
+	k.getActiveConfig().Validate()
 
 	return nil
 }
@@ -349,6 +295,9 @@ func (k *K9s) Override(k9sFlags *Flags) {
 	}
 	k.manualCommand = k9sFlags.Command
 	k.manualScreenDumpDir = k9sFlags.ScreenDumpDir
+	if isStringSet(k.manualScreenDumpDir) {
+		k.ScreenDumpDir = *k.manualScreenDumpDir
+	}
 }
 
 // IsHeadless returns headless setting.
@@ -452,7 +401,7 @@ func (k *K9s) IsReadOnly() bool {
 }
 
 // Validate the current configuration.
-func (k *K9s) Validate(c client.Connection, contextName, clusterName string) {
+func (k *K9s) Validate() {
 	if k.RefreshRate <= 0 {
 		k.RefreshRate = defaultRefreshRate
 	}
@@ -468,15 +417,12 @@ func (k *K9s) Validate(c client.Connection, contextName, clusterName string) {
 	}
 
 	if k.getActiveConfig() == nil {
-		_, _ = k.ActivateContext(contextName)
-	}
-	if k.ShellPod != nil {
-		k.ShellPod.Validate()
+		_, _ = k.ActivateContext(k.getActiveContextName())
 	}
 	k.Logger = k.Logger.Validate()
 	k.Thresholds = k.Thresholds.Validate()
 
 	if cfg := k.getActiveConfig(); cfg != nil {
-		cfg.Validate(c, contextName, clusterName)
+		cfg.Validate()
 	}
 }

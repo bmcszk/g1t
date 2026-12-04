@@ -9,10 +9,11 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/json"
-	"github.com/derailed/k9s/internal/slogs"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/config/json"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 // HotKeys represents a collection of plugins.

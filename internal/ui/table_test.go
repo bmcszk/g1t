@@ -8,28 +8,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/stretchr/testify/assert"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func TestTableNew(t *testing.T) {
-	v := ui.NewTable(client.NewGVR("fred"))
+	v := ui.NewTable("fred")
 	v.Init(makeContext())
 
-	assert.Equal(t, "fred", v.GVR().String())
+	assert.Equal(t, "fred", v.GVR())
 }
 
 func TestTableUpdate(t *testing.T) {
-	v := ui.NewTable(client.NewGVR("fred"))
+	v := ui.NewTable("fred")
 	v.Init(makeContext())
 
 	data := makeTableData()
@@ -41,7 +38,7 @@ func TestTableUpdate(t *testing.T) {
 }
 
 func TestTableSelection(t *testing.T) {
-	v := ui.NewTable(client.NewGVR("fred"))
+	v := ui.NewTable("fred")
 	v.Init(makeContext())
 	m := new(mockModel)
 	v.SetModel(m)
@@ -73,8 +70,8 @@ var _ ui.Tabular = &mockModel{}
 
 func (*mockModel) SetViewSetting(context.Context, *config.ViewSetting) {}
 func (*mockModel) SetInstance(string)                                  {}
-func (*mockModel) SetLabelSelector(labels.Selector)                    {}
-func (*mockModel) GetLabelSelector() labels.Selector                   { return nil }
+func (*mockModel) SetLabelSelector(any)                                {}
+func (*mockModel) GetLabelSelector() any                               { return nil }
 func (*mockModel) Empty() bool                                         { return false }
 func (*mockModel) RowCount() int                                       { return 1 }
 func (*mockModel) HasMetrics() bool                                    { return true }
@@ -87,11 +84,11 @@ func (*mockModel) ToggleToast()                                        {}
 func (*mockModel) AddListener(model.TableListener)                     {}
 func (*mockModel) RemoveListener(model.TableListener)                  {}
 func (*mockModel) Watch(context.Context) error                         { return nil }
-func (*mockModel) Get(context.Context, string) (runtime.Object, error) { return nil, nil }
+func (*mockModel) Get(context.Context, string) (any, error)            { return nil, nil }
 func (*mockModel) InNamespace(string) bool                             { return true }
 func (*mockModel) SetRefreshRate(time.Duration)                        {}
 
-func (*mockModel) Delete(context.Context, string, *metav1.DeletionPropagation, dao.Grace) error {
+func (*mockModel) Delete(context.Context, string, any, dao.Grace) error {
 	return nil
 }
 
@@ -105,7 +102,7 @@ func (*mockModel) ToYAML(context.Context, string) (string, error) {
 
 func makeTableData() *model1.TableData {
 	return model1.NewTableDataWithRows(
-		client.NewGVR("test"),
+		"test",
 		model1.Header{
 			model1.HeaderColumn{Name: "A"},
 			model1.HeaderColumn{Name: "B"},

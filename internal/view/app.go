@@ -5,41 +5,33 @@ package view
 
 import (
 	"context"
-	"fmt"
 	"log/slog"
 	"maps"
 	"os"
 	"os/signal"
 	"sort"
 	"strings"
-	"sync/atomic"
 	"syscall"
 	"time"
 
-	"github.com/cenkalti/backoff/v4"
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/ui/dialog"
-	"github.com/derailed/k9s/internal/view/cmd"
-	"github.com/derailed/k9s/internal/vul"
-	"github.com/derailed/k9s/internal/watch"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	cfgdata "github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/ui/dialog"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 // ExitStatus indicates UI exit conditions.
 var ExitStatus = ""
 
-const (
-	splashDelay      = 1 * time.Second
-	clusterRefresh   = 15 * time.Second
-	clusterInfoWidth = 50
-	clusterInfoPad   = 15
-)
+const splashDelay = 1 * time.Second
 
 // App represents an application view.
 type App struct {
@@ -47,12 +39,9 @@ type App struct {
 	*ui.App
 	Content       *PageStack
 	command       *Command
-	factory       *watch.Factory
 	cancelFn      context.CancelFunc
-	clusterModel  *model.ClusterInfo
 	cmdHistory    *model.History
 	filterHistory *model.History
-	conRetry      int32
 	showHeader    bool
 	showLogo      bool
 	showCrumbs    bool
@@ -69,7 +58,6 @@ func NewApp(cfg *config.Config) *App {
 	a.ReloadStyles()
 
 	a.Views()["statusIndicator"] = ui.NewStatusIndicator(a.App, a.Styles)
-	a.Views()["clusterInfo"] = NewClusterInfo(&a)
 
 	return &a
 }
@@ -79,16 +67,20 @@ func (a *App) ReloadStyles() {
 	a.RefreshStyles(a)
 }
 
-// UpdateClusterInfo updates clusterInfo panel
-func (a *App) UpdateClusterInfo() {
-	if a.factory != nil {
-		a.clusterModel.Reset(a.factory)
-	}
+// Repo returns the backing resource store.
+// TODO(t1_3): seam — the neutral repo handle replaces this null store.
+func (*App) Repo() dao.Repo {
+	return dao.NullRepo{}
 }
 
-// ConOK checks the connection is cool, returns false otherwise.
-func (a *App) ConOK() bool {
-	return atomic.LoadInt32(&a.conRetry) == 0
+// switchContextByName activates a context by name.
+func (a *App) switchContextByName(name string) error {
+	return a.switchContext(cmd.NewInterpreter("ctx @"+name), true)
+}
+
+// ConOK checks the backing store is ready, returns false otherwise.
+func (*App) ConOK() bool {
+	return true
 }
 
 // Init initializes the application.
@@ -106,26 +98,6 @@ func (a *App) Init(version string, _ int) error {
 	a.SetInputCapture(a.keyboard)
 	a.bindKeys()
 
-	// Allow initialization even without a valid connection
-	// We'll fall back to context view in defaultCmd
-	if a.Conn() != nil {
-		ns := a.Config.ActiveNamespace()
-		a.factory = watch.NewFactory(a.Conn())
-		a.initFactory(ns)
-
-		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.K9s)
-		a.clusterModel.AddListener(a.clusterInfo())
-		a.clusterModel.AddListener(a.statusIndicator())
-		if a.Conn().ConnectionOK() {
-			go func() {
-				a.clusterModel.Refresh()
-				a.QueueUpdateDraw(func() {
-					a.clusterInfo().Init()
-				})
-			}()
-		}
-	}
-
 	a.command = NewCommand(a)
 	if err := a.command.Init(a.Config.ContextAliasesPath()); err != nil {
 		return err
@@ -134,33 +106,9 @@ func (a *App) Init(version string, _ int) error {
 
 	a.layout(ctx)
 	a.initSignals()
-
-	if a.Config.K9s.ImageScans.Enable {
-		a.initImgScanner(version)
-	}
 	a.ReloadStyles()
 
 	return nil
-}
-
-func (*App) stopImgScanner() {
-	if vul.ImgScanner != nil {
-		vul.ImgScanner.Stop()
-	}
-}
-
-func (a *App) clearHistory() {
-	a.cmdHistory.Clear()
-	a.filterHistory.Clear()
-}
-
-func (a *App) initImgScanner(version string) {
-	defer func(t time.Time) {
-		slog.Debug("Scanner init time", slogs.Elapsed, time.Since(t))
-	}(time.Now())
-
-	vul.ImgScanner = vul.NewImageScanner(a.Config.K9s.ImageScans, slog.Default())
-	go vul.ImgScanner.Init("k9s", version)
 }
 
 func (a *App) layout(ctx context.Context) {
@@ -193,11 +141,6 @@ func (*App) initSignals() {
 }
 
 func (a *App) suggestCommand() model.SuggestionFunc {
-	contextNames, err := a.contextNames()
-	if err != nil {
-		slog.Error("Failed to list contexts", slogs.Error, err)
-	}
-
 	return func(s string) (entries sort.StringSlice) {
 		if s == "" {
 			if a.cmdHistory.Empty() {
@@ -212,35 +155,13 @@ func (a *App) suggestCommand() model.SuggestionFunc {
 				entries = append(entries, suggest)
 			}
 		}
-
-		namespaceNames, err := a.factory.Client().ValidNamespaceNames()
-		if err != nil {
-			slog.Error("Failed to obtain list of namespaces", slogs.Error, err)
-		}
-		entries = append(entries, cmd.SuggestSubCommand(s, namespaceNames, contextNames)...)
+		entries = append(entries, cmd.SuggestSubCommand(s, nil, nil)...)
 		if len(entries) == 0 {
 			return nil
 		}
 		entries.Sort()
 		return
 	}
-}
-
-func (a *App) contextNames() ([]string, error) {
-	// Return empty list if no factory
-	if a.factory == nil {
-		return []string{}, nil
-	}
-	contexts, err := a.factory.Client().Config().Contexts()
-	if err != nil {
-		return nil, err
-	}
-	contextNames := make([]string, 0, len(contexts))
-	for ctxName := range contexts {
-		contextNames = append(contextNames, ctxName)
-	}
-
-	return contextNames, nil
 }
 
 func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
@@ -310,17 +231,6 @@ func (a *App) buildHeader() tview.Primitive {
 		return header
 	}
 
-	clWidth := clusterInfoWidth
-	if a.Conn() != nil && a.Conn().ConnectionOK() {
-		n, err := a.Conn().Config().CurrentClusterName()
-		if err == nil {
-			size := len(n) + clusterInfoPad
-			if size > clWidth {
-				clWidth = size
-			}
-		}
-	}
-	header.AddItem(a.clusterInfo(), clWidth, 1, false)
 	header.AddItem(a.Menu(), 0, 1, false)
 	if a.showLogo {
 		header.AddItem(a.Logo(), ui.LogoWidth, 0, false)
@@ -341,8 +251,6 @@ func (a *App) Resume() {
 	var ctx context.Context
 	ctx, a.cancelFn = context.WithCancel(context.Background())
 
-	go a.clusterUpdater(ctx)
-
 	if a.Config.K9s.UI.Reactive {
 		if err := a.ConfigWatcher(ctx, a); err != nil {
 			slog.Warn("ConfigWatcher failed", slogs.Error, err)
@@ -359,102 +267,15 @@ func (a *App) Resume() {
 	}
 }
 
-func (a *App) clusterUpdater(ctx context.Context) {
-	if a.Conn() == nil || !a.Conn().ConnectionOK() || a.factory == nil || a.clusterModel == nil {
-		slog.Debug("Skipping cluster updater - no valid connection")
-		return
-	}
-
-	if err := a.refreshCluster(ctx); err != nil {
-		slog.Error("Cluster updater failed!", slogs.Error, err)
-		return
-	}
-
-	bf := model.NewExpBackOff(ctx, clusterRefresh, 2*time.Minute)
-	delay := clusterRefresh
-	for {
-		select {
-		case <-ctx.Done():
-			slog.Debug("ClusterInfo updater canceled!")
-			return
-		case <-time.After(delay):
-			if err := a.refreshCluster(ctx); err != nil {
-				slog.Error("Cluster updates failed. Giving up ;(", slogs.Error, err)
-				if delay = bf.NextBackOff(); delay == backoff.Stop {
-					a.BailOut(1)
-					return
-				}
-			} else {
-				bf.Reset()
-				delay = clusterRefresh
-			}
-		}
-	}
-}
-
-func (a *App) refreshCluster(context.Context) error {
-	if a.Conn() == nil || a.factory == nil || a.clusterModel == nil {
-		return nil
-	}
-
-	c := a.Content.Top()
-	if ok := a.Conn().CheckConnectivity(); ok {
-		if atomic.LoadInt32(&a.conRetry) > 0 {
-			atomic.StoreInt32(&a.conRetry, 0)
-			a.Status(model.FlashInfo, "K8s connectivity OK")
-			if c != nil {
-				c.Start()
-			}
-		} else {
-			a.ClearStatus(true)
-		}
-		a.factory.ValidatePortForwards()
-	} else if c != nil {
-		atomic.AddInt32(&a.conRetry, 1)
-		c.Stop()
-	}
-
-	count, maxConnRetry := atomic.LoadInt32(&a.conRetry), a.Config.K9s.MaxConnRetry
-	if count >= maxConnRetry {
-		slog.Error("Conn check failed. Bailing out!",
-			slogs.Retry, count,
-			slogs.MaxRetries, maxConnRetry,
-		)
-		ExitStatus = fmt.Sprintf("Lost K8s connection (%d). Bailing out!", count)
-		a.BailOut(1)
-	}
-	if count > 0 {
-		a.Status(model.FlashWarn, fmt.Sprintf("Dial K8s Toast [%d/%d]", count, maxConnRetry))
-		return fmt.Errorf("conn check failed (%d/%d)", count, maxConnRetry)
-	}
-
-	// Reload alias
-	go func() {
-		if err := a.command.Reset(a.Config.ContextAliasesPath(), false); err != nil {
-			slog.Warn("Command reset failed", slogs.Error, err)
-			a.QueueUpdateDraw(func() {
-				a.Logo().Warn("Aliases load failed!")
-			})
-		}
-	}()
-	// Update cluster info
-	a.clusterModel.Refresh()
-
-	return nil
-}
-
 func (a *App) switchNS(ns string) error {
 	if a.Config.ActiveNamespace() == ns {
 		return nil
 	}
-	if ns == client.ClusterScope {
-		ns = client.BlankNamespace
-	}
-	if err := a.Config.SetActiveNamespace(ns); err != nil {
-		return err
+	if ns == cfgdata.ClusterScope {
+		ns = cfgdata.BlankNamespace
 	}
 
-	return a.factory.SetActiveNS(ns)
+	return a.Config.SetActiveNamespace(ns)
 }
 
 func (a *App) switchContext(ci *cmd.Interpreter, force bool) error {
@@ -475,32 +296,11 @@ func (a *App) switchContext(ci *cmd.Interpreter, force bool) error {
 		}
 		p := cmd.NewInterpreter(a.Config.ActiveView())
 		p.ResetContextArg()
-		if p.IsContextCmd() {
-			a.Config.SetActiveView(client.PodGVR.String())
-		}
 		ns := a.Config.ActiveNamespace()
-		_, nsExplicit := ci.NSArg()
-		if !nsExplicit && !a.Conn().IsValidNamespace(ns) {
-			slog.Warn("Unable to validate namespace", slogs.Namespace, ns)
-			if err := a.Config.SetActiveNamespace(ns); err != nil {
-				return err
-			}
-		}
 		a.Flash().Infof("Using %q namespace", ns)
 
 		if err := a.Config.Save(true); err != nil {
 			slog.Error("Fail to save config to disk", slogs.Subsys, "config", slogs.Error, err)
-		}
-
-		if a.factory == nil && a.Conn() != nil {
-			a.factory = watch.NewFactory(a.Conn())
-			a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.K9s)
-			a.clusterModel.AddListener(a.clusterInfo())
-			a.clusterModel.AddListener(a.statusIndicator())
-		}
-
-		if a.factory != nil {
-			a.initFactory(ns)
 		}
 
 		if err := a.command.Reset(a.Config.ContextAliasesPath(), true); err != nil {
@@ -515,17 +315,9 @@ func (a *App) switchContext(ci *cmd.Interpreter, force bool) error {
 		a.Flash().Infof("Switching context to %q::%q", contextName, ns)
 		a.ReloadStyles()
 		a.gotoResource(a.Config.ActiveView(), "", true, true)
-		if a.clusterModel != nil {
-			go a.clusterModel.Reset(a.factory)
-		}
 	}
 
 	return nil
-}
-
-func (a *App) initFactory(ns string) {
-	a.factory.Terminate()
-	a.factory.Start(ns)
 }
 
 // BailOut exists the application.
@@ -536,12 +328,6 @@ func (a *App) BailOut(exitCode int) {
 		}
 	}()
 
-	if err := nukeK9sShell(a); err != nil {
-		slog.Error("Unable to nuke k9s shell pod", slogs.Error, err)
-	}
-
-	a.stopImgScanner()
-	a.factory.Terminate()
 	a.App.BailOut(exitCode)
 }
 
@@ -780,7 +566,7 @@ func (a *App) aliasCmd(*tcell.EventKey) *tcell.EventKey {
 		return nil
 	}
 
-	if err := a.inject(NewAlias(client.AliGVR), false); err != nil {
+	if err := a.inject(NewAlias("aliases"), false); err != nil {
 		a.Flash().Err(err)
 	}
 
@@ -810,10 +596,6 @@ func (a *App) inject(c model.Component, clearStack bool) error {
 	a.Content.Push(c)
 
 	return nil
-}
-
-func (a *App) clusterInfo() *ClusterInfo {
-	return a.Views()["clusterInfo"].(*ClusterInfo)
 }
 
 func (a *App) statusIndicator() *ui.StatusIndicator {

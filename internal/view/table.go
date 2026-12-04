@@ -10,14 +10,15 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/view/cmd"
 	"github.com/derailed/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 // Table represents a table viewer.
@@ -32,7 +33,7 @@ type Table struct {
 }
 
 // NewTable returns a new viewer.
-func NewTable(gvr *client.GVR) *Table {
+func NewTable(gvr string) *Table {
 	t := Table{
 		Table: ui.NewTable(gvr),
 	}
@@ -45,9 +46,6 @@ func NewTable(gvr *client.GVR) *Table {
 func (t *Table) Init(ctx context.Context) (err error) {
 	if t.app, err = extractApp(ctx); err != nil {
 		return err
-	}
-	if t.app.Conn() != nil {
-		ctx = context.WithValue(ctx, internal.KeyHasMetrics, t.app.Conn().HasMetrics())
 	}
 	ctx = context.WithValue(ctx, internal.KeyStyles, t.app.Styles)
 	ctx = context.WithValue(ctx, internal.KeyViewConfig, t.app.CustomView())
@@ -127,7 +125,7 @@ func (t *Table) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 }
 
 // Name returns the table name.
-func (t *Table) Name() string { return t.GVR().R() }
+func (t *Table) Name() string { return t.GVR() }
 
 // AddBindKeysFn adds additional key bindings.
 func (t *Table) AddBindKeysFn(f BindKeysFunc) {
@@ -145,14 +143,12 @@ func (t *Table) EnvFn() EnvFunc {
 func (t *Table) defaultEnv() Env {
 	path := t.GetSelectedItem()
 	row := t.GetSelectedRow(path)
-	env := defaultEnv(t.app.Conn().Config(), path, t.GetModel().Peek().Header(), row)
+	env := defaultEnv(path, t.GetModel().Peek().Header(), row)
 	env["FILTER"] = t.CmdBuff().GetText()
 	if env["FILTER"] == "" {
-		env["NAMESPACE"], env["FILTER"] = client.Namespaced(path)
+		env["NAMESPACE"], env["FILTER"] = dao.Namespaced(path)
 	}
-	env["RESOURCE_GROUP"] = t.GVR().G()
-	env["RESOURCE_VERSION"] = t.GVR().V()
-	env["RESOURCE_NAME"] = t.GVR().R()
+	env["RESOURCE_NAME"] = t.GVR()
 
 	return env
 }
@@ -167,9 +163,9 @@ func (t *Table) Start() {
 	t.Stop()
 	t.CmdBuff().AddListener(t)
 	t.Styles().AddListener(t.Table)
-	cmds := []string{t.Table.GVR().String()}
+	cmds := []string{t.Table.GVR()}
 	if t.command != nil {
-		if t.command.GetLine() != t.Table.GVR().String() {
+		if t.command.GetLine() != t.Table.GVR() {
 			cmds = append(cmds, t.command.GetLine())
 		}
 		for _, a := range t.command.Aliases() {
@@ -213,7 +209,7 @@ func (t *Table) BufferActive(state bool, k model.BufferKind) {
 }
 
 func (t *Table) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	if path, err := saveTable(t.app.Config.K9s.ContextScreenDumpDir(), t.GVR().R(), t.Path, t.GetFilteredData()); err != nil {
+	if path, err := saveTable(t.app.Config.K9s.ContextScreenDumpDir(), t.GVR(), t.Path, t.GetFilteredData()); err != nil {
 		t.app.Flash().Err(err)
 	} else {
 		t.app.Flash().Infof("File saved successfully: %q", render.Truncate(filepath.Base(path), 50))
@@ -262,7 +258,7 @@ func (t *Table) cpCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	names := make([]string, 0, len(paths))
 	for _, path := range paths {
-		_, n := client.Namespaced(path)
+		_, n := dao.Namespaced(path)
 		names = append(names, n)
 	}
 
@@ -289,7 +285,7 @@ func (t *Table) cpNsCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	namespaces := make([]string, 0, len(paths))
 	for _, path := range paths {
-		ns, _ := client.Namespaced(path)
+		ns, _ := dao.Namespaced(path)
 		namespaces = append(namespaces, ns)
 	}
 

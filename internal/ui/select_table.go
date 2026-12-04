@@ -4,9 +4,11 @@
 package ui
 
 import (
+	"maps"
+	"slices"
+
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"k8s.io/apimachinery/pkg/util/sets"
 )
 
 // SelectTable represents a table with selections.
@@ -15,7 +17,7 @@ type SelectTable struct {
 
 	model      Tabular
 	selectedFn func(string) string
-	marks      sets.Set[string]
+	marks      map[string]struct{}
 	selFgColor tcell.Color
 	selBgColor tcell.Color
 }
@@ -45,14 +47,14 @@ func (s *SelectTable) SelectFirstRow() {
 
 // GetSelectedItems return currently marked or selected items names.
 func (s *SelectTable) GetSelectedItems() []string {
-	if s.marks.Len() == 0 {
+	if len(s.marks) == 0 {
 		if item := s.GetSelectedItem(); item != "" {
 			return []string{item}
 		}
 		return nil
 	}
 
-	return s.marks.UnsortedList()
+	return slices.Sorted(maps.Keys(s.marks))
 }
 
 // GetRowID returns the row id at given location.
@@ -129,12 +131,12 @@ func (s *SelectTable) selectionChanged(r, c int) {
 
 // ClearMarks delete all marked items.
 func (s *SelectTable) ClearMarks() {
-	s.marks.Clear()
+	clear(s.marks)
 }
 
 // DeleteMark delete a marked item.
 func (s *SelectTable) DeleteMark(k string) {
-	s.marks.Delete(k)
+	delete(s.marks, k)
 }
 
 // ToggleMark toggles marked row.
@@ -143,10 +145,10 @@ func (s *SelectTable) ToggleMark() {
 	if sel == "" {
 		return
 	}
-	if s.marks.Has(sel) {
-		s.marks.Delete(s.GetSelectedItem())
+	if _, ok := s.marks[sel]; ok {
+		delete(s.marks, s.GetSelectedItem())
 	} else {
-		s.marks.Insert(sel)
+		s.marks[sel] = struct{}{}
 	}
 
 	if cell := s.GetCell(s.GetSelectedRowIndex(), 0); cell != nil {
@@ -166,7 +168,7 @@ func (s *SelectTable) SpanMark() {
 		if !ok {
 			break
 		}
-		if s.marks.Has(id) {
+		if _, ok := s.marks[id]; ok {
 			prev = i
 			break
 		}
@@ -182,7 +184,7 @@ func (s *SelectTable) SpanMark() {
 		if !ok {
 			break
 		}
-		if s.marks.Has(id) {
+		if _, ok := s.marks[id]; ok {
 			prev = i
 			break
 		}
@@ -202,7 +204,7 @@ func (s *SelectTable) markRange(prev, curr int) {
 		if !ok {
 			break
 		}
-		s.marks.Insert(id)
+		s.marks[id] = struct{}{}
 		cell := s.GetCell(s.GetSelectedRowIndex(), 0)
 		if cell == nil {
 			break
@@ -213,5 +215,7 @@ func (s *SelectTable) markRange(prev, curr int) {
 
 // IsMarked returns true if this item was marked.
 func (s *SelectTable) IsMarked(item string) bool {
-	return s.marks.Has(item)
+	_, ok := s.marks[item]
+
+	return ok
 }

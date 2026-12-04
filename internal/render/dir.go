@@ -8,11 +8,10 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model1"
 	"github.com/derailed/tcell/v2"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
 // Dir renders a directory entry to screen.
@@ -69,14 +68,4 @@ func (Dir) Render(o any, _ string, r *model1.Row) error {
 type DirRes struct {
 	Entry os.DirEntry
 	Path  string
-}
-
-// GetObjectKind returns a schema object.
-func (DirRes) GetObjectKind() schema.ObjectKind {
-	return nil
-}
-
-// DeepCopyObject returns a container copy.
-func (d DirRes) DeepCopyObject() runtime.Object {
-	return d
 }

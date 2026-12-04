@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
 	"github.com/derailed/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 // LogoSmall K9s small log.

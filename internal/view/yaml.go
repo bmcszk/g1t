@@ -12,10 +12,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/slogs"
 	"github.com/derailed/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 var (
@@ -77,7 +78,7 @@ func saveYAML(dir, name, raw string) (string, error) {
 	fName := fmt.Sprintf("%s--%d.yaml", data.SanitizeFileName(name), time.Now().Unix())
 	fpath := filepath.Join(dir, fName)
 	mod := os.O_CREATE | os.O_WRONLY
-	file, err := os.OpenFile(fpath, mod, 0600)
+	file, err := os.OpenFile(fpath, mod, 0o600)
 	if err != nil {
 		slog.Error("Unable to open YAML file",
 			slogs.Path, fpath,

@@ -12,19 +12,20 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/view/cmd"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/util/sets"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const (
-	podCmd = "v1/pods"
-	ctxCmd = "ctx"
+	podCmd   = "v1/pods"
+	ctxCmd   = "ctx"
+	aliasCmd = "aliases"
 )
+
+// TODO(t1_3): seam — the resource catalog arrives with the neutral resource type.
+var defaultView = podCmd
 
 var (
 	customViewers MetaViewers
@@ -46,21 +47,19 @@ func NewCommand(app *App) *Command {
 }
 
 // AliasesFor gather all known aliases for a given resource.
-func (c *Command) AliasesFor(gvr *client.GVR) sets.Set[string] {
+func (c *Command) AliasesFor(gvr string) []string {
 	if c.alias == nil {
-		return sets.New[string]()
+		return nil
 	}
 	return c.alias.AliasesFor(gvr)
 }
 
 // Init initializes the command.
 func (c *Command) Init(path string) error {
-	if c.app.factory != nil {
-		c.alias = dao.NewAlias(c.app.factory)
-		if _, err := c.alias.Ensure(path); err != nil {
-			slog.Error("Ensure aliases failed", slogs.Error, err)
-			return err
-		}
+	c.alias = dao.NewAlias(nil)
+	if err := c.alias.Load(path); err != nil {
+		slog.Error("Load aliases failed", slogs.Error, err)
+		return err
 	}
 	customViewers = loadCustomViewers()
 
@@ -79,24 +78,11 @@ func (c *Command) Reset(path string, nuke bool) error {
 	if nuke {
 		c.alias.Clear()
 	}
-	if _, err := c.alias.Ensure(path); err != nil {
+	if err := c.alias.Load(path); err != nil {
 		return err
 	}
 
 	return nil
-}
-
-var allowedCmds = sets.New[*client.GVR](
-	client.PodGVR,
-	client.SvcGVR,
-	client.DpGVR,
-	client.DsGVR,
-	client.StsGVR,
-	client.RsGVR,
-)
-
-func allowedXRay(gvr *client.GVR) bool {
-	return allowedCmds.Has(gvr)
 }
 
 func (c *Command) contextCmd(p *cmd.Interpreter, pushCmd bool) error {
@@ -106,7 +92,7 @@ func (c *Command) contextCmd(p *cmd.Interpreter, pushCmd bool) error {
 	}
 
 	if ct != "" {
-		return useContext(c.app, ct)
+		return c.app.switchContextByName(ct)
 	}
 
 	gvr, v, comd, err := c.viewMetaFor(p)
@@ -127,7 +113,7 @@ func (*Command) namespaceCmd(p *cmd.Interpreter) bool {
 	}
 
 	if ns != "" {
-		_ = p.Reset(client.PodGVR.String(), "")
+		_ = p.Reset(podCmd, "")
 		p.SwitchNS(ns)
 	}
 
@@ -137,39 +123,15 @@ func (*Command) namespaceCmd(p *cmd.Interpreter) bool {
 func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 	filter, _ := p.FilterArg()
 
-	v := NewAlias(client.AliGVR)
+	v := NewAlias(aliasCmd)
 	v.SetFilter(filter, true)
 
-	return c.exec(p, client.AliGVR, v, false, pushCmd)
+	return c.exec(p, aliasCmd, v, false, pushCmd)
 }
 
-func (c *Command) xrayCmd(p *cmd.Interpreter, pushCmd bool) error {
-	arg, cns, ok := p.XrayArgs()
-	if !ok {
-		return errors.New("invalid command. use `xray xxx`")
-	}
-	if c.alias == nil {
-		return fmt.Errorf("no connection available")
-	}
-	gvr, ok := c.alias.Resolve(cmd.NewInterpreter(arg))
-	if !ok {
-		return fmt.Errorf("invalid resource name: %q", arg)
-	}
-	if !allowedXRay(gvr) {
-		return fmt.Errorf("unsupported resource %q", arg)
-	}
-	ns := c.app.Config.ActiveNamespace()
-	if cns != "" {
-		ns = cns
-	}
-	if err := c.app.Config.SetActiveNamespace(client.CleanseNamespace(ns)); err != nil {
-		return err
-	}
-	if err := c.app.switchNS(ns); err != nil {
-		return err
-	}
-
-	return c.exec(p, client.XGVR, NewXray(gvr), true, pushCmd)
+// TODO(t1_3): seam — xray needs the neutral resource tree; the command resolves nothing yet.
+func (*Command) xrayCmd(*cmd.Interpreter, bool) error {
+	return errors.New("xray is not available yet")
 }
 
 // Run execs the command by showing associated display.
@@ -193,18 +155,6 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 				slog.Debug("Successfully saved config", slogs.Context, context)
 			}
 		}
-		res, err := dao.AccessorFor(c.app.factory, client.CtGVR)
-		if err != nil {
-			return err
-		}
-		switcher, ok := res.(dao.Switchable)
-		if !ok {
-			return errors.New("expecting a switchable resource")
-		}
-		if err := switcher.Switch(context); err != nil {
-			slog.Error("Unable to switch context", slogs.Error, err)
-			return err
-		}
 		if err := c.app.switchContext(p, false); err != nil {
 			return err
 		}
@@ -214,7 +164,7 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 	if cns, ok := p.NSArg(); ok {
 		ns = cns
 	}
-	if ok, err := dao.MetaAccess.IsNamespaced(gvr); ok && err == nil {
+	if dao.MetaAccess.MetaFor(gvr).Namespaced {
 		if err := c.app.switchNS(ns); err != nil {
 			return err
 		}
@@ -225,28 +175,22 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 
 	co := c.componentFor(gvr, fqn, v)
 	co.SetFilter("", true)
-	co.SetLabelSelector(labels.Everything(), true)
+	co.SetLabelSelector(nil, true)
 	if f, ok := p.FilterArg(); ok {
 		co.SetFilter(f, true)
 	}
 	if f, ok := p.FuzzyArg(); ok {
 		co.SetFilter("-f "+f, true)
 	}
-	if sel, err := p.LabelsSelector(); err == nil {
+	if sel, ok := p.LabelsSelector(); ok {
 		co.SetLabelSelector(sel, false)
-	} else {
-		slog.Error("Unable to grok labels selector", slogs.Error, err)
 	}
 
 	return c.exec(p, gvr, co, clearStack, pushCmd)
 }
 
 func (c *Command) defaultCmd(isRoot bool) error {
-	if c.app.Conn() == nil || !c.app.Conn().ConnectionOK() {
-		return c.run(cmd.NewInterpreter("context"), "", true, true)
-	}
-
-	defCmd := podCmd
+	defCmd := defaultView
 	if isRoot {
 		defCmd = ctxCmd
 	}
@@ -287,12 +231,6 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 		if err := c.xrayCmd(p, pushCmd); err != nil {
 			c.app.Flash().Err(err)
 		}
-	case p.IsRBACCmd():
-		if cat, sub, ok := p.RBACArgs(); !ok {
-			c.app.Flash().Errf("Invalid command. Use `can [u|g|s]:xxx`")
-		} else if err := c.app.inject(NewPolicy(c.app, cat, sub), true); err != nil {
-			c.app.Flash().Err(err)
-		}
 	case p.IsContextCmd():
 		if err := c.contextCmd(p, pushCmd); err != nil {
 			c.app.Flash().Err(err)
@@ -312,19 +250,17 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 	return true
 }
 
-func (c *Command) viewMetaFor(p *cmd.Interpreter) (*client.GVR, *MetaViewer, *cmd.Interpreter, error) {
+func (c *Command) viewMetaFor(p *cmd.Interpreter) (string, *MetaViewer, *cmd.Interpreter, error) {
 	if c.alias == nil {
-		return client.NoGVR, nil, nil, fmt.Errorf("no connection available")
+		return "", nil, nil, errors.New("no command registry available")
 	}
-	gvr, ok := c.alias.Resolve(p)
+	gvr, ok := c.alias.Resolve(p.Cmd())
 	if !ok {
-		return client.NoGVR, nil, nil, fmt.Errorf("`%s` command not found", p.Cmd())
+		return "", nil, nil, fmt.Errorf("`%s` command not found", p.Cmd())
 	}
 
 	v := MetaViewer{
-		viewerFn: func(gvr *client.GVR) ResourceViewer {
-			return NewScaleExtender(NewOwnerExtender(NewBrowser(gvr)))
-		},
+		viewerFn: NewBrowser,
 	}
 	if mv, ok := customViewers[gvr]; ok {
 		v = mv
@@ -333,7 +269,7 @@ func (c *Command) viewMetaFor(p *cmd.Interpreter) (*client.GVR, *MetaViewer, *cm
 	return gvr, &v, p, nil
 }
 
-func (*Command) componentFor(gvr *client.GVR, fqn string, v *MetaViewer) ResourceViewer {
+func (*Command) componentFor(gvr, fqn string, v *MetaViewer) ResourceViewer {
 	var view ResourceViewer
 	if v.viewerFn != nil {
 		view = v.viewerFn(gvr)
@@ -349,7 +285,7 @@ func (*Command) componentFor(gvr *client.GVR, fqn string, v *MetaViewer) Resourc
 	return view
 }
 
-func (c *Command) exec(p *cmd.Interpreter, gvr *client.GVR, comp model.Component, clearStack, pushCmd bool) (err error) {
+func (c *Command) exec(p *cmd.Interpreter, gvr string, comp model.Component, clearStack, pushCmd bool) (err error) {
 	defer func() {
 		if e := recover(); e != nil {
 			slog.Error("Failure detected during command exec", slogs.Error, e)

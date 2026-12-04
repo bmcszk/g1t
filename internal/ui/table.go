@@ -9,17 +9,16 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/vul"
 	"github.com/derailed/tcell/v2"
 	"github.com/derailed/tview"
-	"k8s.io/apimachinery/pkg/util/sets"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	cfgdata "github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 const maxTruncate = 50
@@ -38,7 +37,8 @@ type (
 // Table represents tabular data.
 type Table struct {
 	*SelectTable
-	gvr            *client.GVR
+	// TODO(t1_3): seam — was *client.GVR.
+	gvr            string
 	sortCol        model1.SortColumn
 	selectedColIdx int
 	manualSort     bool
@@ -61,12 +61,12 @@ type Table struct {
 }
 
 // NewTable returns a new table view.
-func NewTable(gvr *client.GVR) *Table {
+func NewTable(gvr string) *Table {
 	return &Table{
 		SelectTable: &SelectTable{
 			Table: tview.NewTable(),
 			model: model.NewTable(gvr),
-			marks: sets.New[string](),
+			marks: make(map[string]struct{}),
 		},
 		ctx:     context.Background(),
 		gvr:     gvr,
@@ -312,7 +312,7 @@ func (t *Table) Init(ctx context.Context) {
 }
 
 // GVR returns a resource descriptor.
-func (t *Table) GVR() *client.GVR { return t.gvr }
+func (t *Table) GVR() string { return t.gvr }
 
 // ViewSettingsChanged notifies listener the view configuration changed.
 func (t *Table) ViewSettingsChanged(vs *config.ViewSetting) {
@@ -436,11 +436,11 @@ func (t *Table) GetNamespace() string {
 		return t.GetModel().GetNamespace()
 	}
 
-	return client.NamespaceAll
+	return cfgdata.NamespaceAll
 }
 
 func (t *Table) doUpdate(data *model1.TableData) *model1.TableData {
-	if client.IsAllNamespaces(data.GetNamespace()) {
+	if dns := data.GetNamespace(); dns == cfgdata.NamespaceAll || dns == cfgdata.BlankNamespace {
 		t.actions.Add(
 			KeyShiftP,
 			NewKeyAction("Sort Namespace", t.SortColCmd("NAMESPACE", true), false),
@@ -465,8 +465,7 @@ func (t *Table) doUpdate(data *model1.TableData) *model1.TableData {
 func (t *Table) shouldExcludeColumn(h model1.HeaderColumn) bool {
 	return (h.Hide || (!t.wide && h.Wide)) ||
 		(h.Name == "NAMESPACE" && !t.GetModel().ClusterWide()) ||
-		(h.MX && !t.hasMetrics) ||
-		(h.VS && vul.ImgScanner == nil)
+		(h.MX && !t.hasMetrics)
 }
 
 func (t *Table) UpdateUI(cdata, data *model1.TableData) {
@@ -605,7 +604,7 @@ func (t *Table) GetSelectedRow(path string) *model1.Row {
 // NameColIndex returns the index of the resource name column.
 func (t *Table) NameColIndex() int {
 	col := 0
-	if client.IsClusterScoped(t.GetModel().GetNamespace()) {
+	if t.GetModel().GetNamespace() == cfgdata.ClusterScope {
 		return col
 	}
 	if t.GetModel().ClusterWide() {
@@ -681,32 +680,24 @@ func (t *Table) styleTitle() string {
 	}
 
 	ns := t.GetModel().GetNamespace()
-	if client.IsClusterWide(ns) || ns == client.NotNamespaced {
-		ns = client.NamespaceAll
+	if ns == cfgdata.BlankNamespace || ns == cfgdata.NamespaceAll || ns == cfgdata.ClusterScope {
+		ns = cfgdata.NamespaceAll
 	}
 	path := t.Path
 	if path != "" {
-		cns, n := client.Namespaced(path)
-		if cns == client.ClusterScope {
-			ns = n
-		} else {
-			ns = path
-		}
+		ns = path
 	}
 	if t.Extras != "" {
 		ns = t.Extras
 	}
 
-	resource := t.gvr.R()
-	if t.fullGVR {
-		resource = t.gvr.String()
-	}
+	resource := t.gvr
 
 	var (
 		title  string
 		styles = t.styles.Frame()
 	)
-	if ns == client.ClusterScope {
+	if ns == cfgdata.ClusterScope {
 		title = SkinTitle(fmt.Sprintf(TitleFmt, resource, render.AsThousands(rc)), &styles)
 	} else {
 		title = SkinTitle(fmt.Sprintf(NSTitleFmt, resource, ns, render.AsThousands(rc)), &styles)
@@ -715,10 +706,10 @@ func (t *Table) styleTitle() string {
 	buff := t.cmdBuff.GetText()
 	if internal.IsLabelSelector(buff) {
 		if sel, err := ExtractLabelSelector(buff); err == nil {
-			buff = render.Truncate(sel.String(), maxTruncate)
+			buff = render.Truncate(sel, maxTruncate)
 		}
-	} else if l := t.GetModel().GetLabelSelector(); l != nil && !l.Empty() {
-		buff = render.Truncate(l.String(), maxTruncate)
+	} else if l, ok := t.GetModel().GetLabelSelector().(string); ok && l != "" {
+		buff = render.Truncate(l, maxTruncate)
 	} else if buff != "" {
 		buff = render.Truncate(buff, maxTruncate)
 	}
