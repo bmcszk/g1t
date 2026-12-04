@@ -178,3 +178,19 @@ func writeHotKeys(t *testing.T, path, shortcut string) {
 	body := "hotKeys:\n  jump:\n    shortCut: \"" + shortcut + "\"\n    description: Status\n    command: status\n"
 	require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
 }
+
+func TestHotKeys_AreBoundWhenTheViewOpens(t *testing.T) {
+	// given a session in a repository with no hotkeys.yaml of its own
+	sandboxHotKeys(t, "")
+	t.Chdir(buildCommitRepo(t, 1))
+	a := newViewApp(t)
+
+	// when the commits view opens and no data refresh has run yet
+	require.NoError(t, a.command.run(cmd.NewInterpreter(commitShortCmd), "", true, true))
+	v, ok := a.Content.Current().(*Commits)
+	require.True(t, ok)
+
+	// then the shipped jump is already bound: a pty session presses it before any load finishes
+	_, bound := v.Actions().Get(ui.Key2)
+	assert.True(t, bound)
+}
