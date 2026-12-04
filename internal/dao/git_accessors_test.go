@@ -30,7 +30,7 @@ func TestAccessorFor_ResolvesEveryGitAddress(t *testing.T) {
 
 func TestAccessorFor_FallsBackToGenericForUnregistered(t *testing.T) {
 	// when
-	acc, err := dao.AccessorFor(nil, resource.GVR("git/reflog"))
+	acc, err := dao.AccessorFor(nil, resource.GVR("git/unknown"))
 
 	// then
 	require.NoError(t, err)
@@ -52,5 +52,5 @@ func TestGitAccessors_RejectEmptyWorktree(t *testing.T) {
 }
 
 func gitAddresses() []string {
-	return []string{"git/branches", "git/remotes", "git/tags", "git/commits", "git/status", "git/stashes"}
+	return []string{"git/branches", "git/remotes", "git/tags", "git/commits", "git/status", "git/stashes", "git/reflog", "git/tree", "git/blob"}
 }

@@ -1,0 +1,18 @@
+[
+  {
+    "Name": "README.md",
+    "Path": "README.md",
+    "Mode": "100644",
+    "Kind": "blob",
+    "OID": "c19448707aee164364891e4ead58a88c0b7725a4",
+    "Size": 14
+  },
+  {
+    "Name": "both.txt",
+    "Path": "both.txt",
+    "Mode": "100644",
+    "Kind": "blob",
+    "OID": "5626abf0f72e58d7a153368ba57db4c673c0e171",
+    "Size": 4
+  }
+]

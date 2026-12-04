@@ -16,6 +16,9 @@ var accessors = Accessors{
 	gitCommitsGVR:  NewGitCommits(nil, defaultCommitLimit),
 	gitStatusGVR:   new(GitStatus),
 	gitStashesGVR:  new(GitStashes),
+	gitReflogGVR:   new(GitReflog),
+	gitTreeGVR:     new(GitTree),
+	gitBlobGVR:     new(GitBlob),
 }
 
 // Accessors represents a collection of dao accessors.

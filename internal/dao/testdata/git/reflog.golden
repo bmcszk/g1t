@@ -1,0 +1,44 @@
+[
+  {
+    "Ref": "HEAD@{0}",
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "reset: moving to HEAD"
+  },
+  {
+    "Ref": "HEAD@{1}",
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "checkout: moving from dev to main"
+  },
+  {
+    "Ref": "HEAD@{2}",
+    "OID": "413e3cbf1cd6cca699d2957c36c1fa6fb9215349",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "commit: dev work"
+  },
+  {
+    "Ref": "HEAD@{3}",
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "checkout: moving from main to dev"
+  },
+  {
+    "Ref": "HEAD@{4}",
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "commit: add both"
+  },
+  {
+    "Ref": "HEAD@{5}",
+    "OID": "9dcc9a33630dcec39d518af3540e20d654362ab6",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "commit: add readme"
+  },
+  {
+    "Ref": "HEAD@{6}",
+    "OID": "a404ff7e95a34d4bd6f64aa7de95f863b07101ce",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "commit (initial): root commit"
+  }
+]

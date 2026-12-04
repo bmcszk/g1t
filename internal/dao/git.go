@@ -18,6 +18,9 @@ const (
 	gitCommitsGVR  = resource.GVR("git/commits")
 	gitStatusGVR   = resource.GVR("git/status")
 	gitStashesGVR  = resource.GVR("git/stashes")
+	gitReflogGVR   = resource.GVR("git/reflog")
+	gitTreeGVR     = resource.GVR("git/tree")
+	gitBlobGVR     = resource.GVR("git/blob")
 )
 
 const headRef = "HEAD"
