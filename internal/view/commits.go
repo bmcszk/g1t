@@ -71,6 +71,7 @@ func (c *Commits) Start() {
 func (c *Commits) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeyZ:        ui.NewKeyAction("Stop Loading", c.stopLoadCmd, true),
+		ui.KeyT:        ui.NewKeyAction("View Tree", c.treeCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("View Commit", c.enterCmd, true),
 	})
 }
@@ -92,6 +93,16 @@ func (c *Commits) enter() {
 		return
 	}
 	c.GetTable().enterFn(c.App(), c.GetTable().GetModel(), commitCmd, sha)
+}
+
+func (c *Commits) treeCmd(*tcell.EventKey) *tcell.EventKey {
+	sha := c.GetTable().GetSelectedItem()
+	if sha == "" {
+		return nil
+	}
+	openTree(c.App(), sha, "")
+
+	return nil
 }
 
 // stopLoadCmd pauses or resumes loading, the way tig's z stops background loading.

@@ -12,7 +12,7 @@ import (
 	"github.com/bmcszk/g1t/internal/resource"
 )
 
-func TestCommand_RegistersTheRefViewsAndTheirShortNames(t *testing.T) {
+func TestCommand_RegistersTheSecondaryViewsAndTheirShortNames(t *testing.T) {
 	// given
 	dir := t.TempDir()
 	c := NewCommand(newViewApp(t))
@@ -26,6 +26,11 @@ func TestCommand_RegistersTheRefViewsAndTheirShortNames(t *testing.T) {
 		"branches": branchesCmd,
 		"remotes":  remotesCmd,
 		"tags":     tagsCmd,
+		"stashes":  stashesCmd,
+		"reflog":   reflogCmd,
+		"tree":     treeCmd,
+		"blob":     blobCmd,
+		"blame":    blameCmd,
 	} {
 		target, ok := c.alias.Resolve(short)
 		require.Truef(t, ok, "%q must resolve", short)

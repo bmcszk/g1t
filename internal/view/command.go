@@ -37,6 +37,16 @@ const (
 
 	diffShortCmd = "diff"
 
+	stashesShortCmd = "stashes"
+
+	reflogShortCmd = "reflog"
+
+	treeShortCmd = "tree"
+
+	blobShortCmd = "blob"
+
+	blameShortCmd = "blame"
+
 	aliasCmd resource.GVR = "aliases"
 )
 
@@ -83,6 +93,11 @@ func (c *Command) Init(path string) error {
 	c.alias.Define(string(remotesCmd), remotesShortCmd)
 	c.alias.Define(string(tagsCmd), tagsShortCmd)
 	c.alias.Define(string(diffCmd), diffShortCmd)
+	c.alias.Define(string(stashesCmd), stashesShortCmd)
+	c.alias.Define(string(reflogCmd), reflogShortCmd)
+	c.alias.Define(string(treeCmd), treeShortCmd)
+	c.alias.Define(string(blobCmd), blobShortCmd)
+	c.alias.Define(string(blameCmd), blameShortCmd)
 
 	return c.alias.LoadFile(path)
 }

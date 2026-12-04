@@ -33,6 +33,21 @@ func gitViewers(vv MetaViewers) {
 	vv[tagsCmd] = MetaViewer{
 		viewerFn: NewTags,
 	}
+	vv[stashesCmd] = MetaViewer{
+		viewerFn: NewStashes,
+	}
+	vv[reflogCmd] = MetaViewer{
+		viewerFn: NewReflog,
+	}
+	vv[treeCmd] = MetaViewer{
+		viewerFn: NewTree,
+	}
+	vv[blobCmd] = MetaViewer{
+		viewerFn: NewBlob,
+	}
+	vv[blameCmd] = MetaViewer{
+		viewerFn: NewBlame,
+	}
 }
 
 func miscViewers(vv MetaViewers) {
