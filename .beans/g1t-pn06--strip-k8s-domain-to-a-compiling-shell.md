@@ -1,11 +1,11 @@
 ---
 # g1t-pn06
 title: Strip k8s domain to a compiling shell
-status: draft
+status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T14:13:55Z
 parent: g1t-gosw
 blocked_by:
     - g1t-5l8m
