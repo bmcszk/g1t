@@ -1,0 +1,42 @@
+---
+# g1t-5l8m
+title: 'Repo bootstrap: remote wiring, attribution statement, gitignore agent carve-outs'
+status: draft
+type: task
+priority: normal
+created_at: 2026-12-04T12:06:25Z
+updated_at: 2026-12-04T12:06:26Z
+parent: g1t-gosw
+---
+
+Part of the **g1t rewrite** program (Repo bootstrap: remote wiring, attribution statement, gitignore agent carve-outs).
+
+Deep-research base (2026-12-04, four research reports): `.hermes/lane/g1t-plan/research/` — `k9s-architecture.md` (file:line map of this drop), `stack-git-tui.md` (git + TUI stack decision), `parity-full-report.txt` + `parity.json` (tig/grv/lazygit matrix and parity set), `d4s-evaluation.md` (fork-base ruling).
+
+## Research
+Local: baseline commit b936a63 (1102 files, k9s v0.50.9 drop, LICENSE Apache-2.0 + COPYING already present); .gitignore already carries `.hermes/` `.worktrees/` `.pi/` `.opencode/`; GitHub repo bmcszk/g1t does NOT exist yet (gh repo view 2026-12-04). Online: Apache-2.0 §4 attribution obligations (d4s-evaluation.md §1).
+
+## Scope
+- decide + record remote: create bmcszk/g1t on GitHub (owner call) or record local-only decision in this bean
+- add attribution statement: g1t is a derivative of derailed/k9s (Apache-2.0, Imhotep Software LLC) — README section + NOTICE-style file
+- verify .gitignore agent-dir carve-outs survive (already present; confirm)
+
+## Acceptance criteria
+- [ ] attribution statement committed (README section naming derailed/k9s + Apache-2.0)
+- [ ] origin remote set and pushed, or a dated owner-decision note recorded in this bean body
+- [ ] `git status --porcelain` clean after push
+
+## Skills for coder
+- `~/.agents/skills/git/SKILL.md` - house git/PR law for repo custody and branches
+- `~/.hermes/skills/github-notes/SKILL.md` - this install's GitHub auth + custody-commit mechanics
+- `~/.agents/skills/coding-rules/SKILL.md` - project-agnostic coding style caps; comments 1-2 lines what/why
+
+## Libraries
+- gh CLI
+
+## Triage
+brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies load-bearing claims against the live tree before promotion).
+
+Estimate: 2h human dev
+Measurement: git ls-remote origin prints HEAD; README attribution greppable
+Do not touch: LICENSE/COPYING text

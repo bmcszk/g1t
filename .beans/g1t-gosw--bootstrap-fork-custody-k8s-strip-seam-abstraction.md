@@ -1,0 +1,50 @@
+---
+# g1t-gosw
+title: 'Bootstrap: fork custody, k8s strip, seam abstraction, upstream TUI libs, CI'
+status: draft
+type: feature
+priority: normal
+created_at: 2026-12-04T12:06:25Z
+updated_at: 2026-12-04T12:06:26Z
+parent: g1t-j8ne
+---
+
+Part of the **g1t rewrite** program (Bootstrap).
+
+Deep-research base (2026-12-04, four research reports): `.hermes/lane/g1t-plan/research/` — `k9s-architecture.md` (file:line map of this drop), `stack-git-tui.md` (git + TUI stack decision), `parity-full-report.txt` + `parity.json` (tig/grv/lazygit matrix and parity set), `d4s-evaluation.md` (fork-base ruling).
+
+## Research
+Local: go.mod (module `github.com/derailed/k9s`, go 1.26.10, derailed/tcell v2.3.1-rc.4, derailed/tview v0.8.5, k8s.io v0.37.2, helm v3.22.1, anchore grype/syft, rakyll/hey); internal package LOC table (k9s-architecture.md §4: view 14,371 / dao 7,579 / render 6,748 / ui 4,690 / config 4,584 / model 4,139 / client 2,089 / model1 1,824 / xray 1,529 / tchart 700 / vul 694 / watch 547 / port 491). Online: stack-git-tui.md fork-convergence recommendation; d4s runs upstream rivo/tview v0.42.0 + tcell v2.13.7 with k9s ergonomics (precedent, d4s-evaluation.md §2).
+
+## Scope
+- custody: git init + baseline commit (DONE by parent 2026-12-04, commit b936a63); remote wiring + attribution remains
+- strip k8s domain (client/watch informers/vul/perf/port/health, k8s resource views+DAOs+renderers, helm+anchore+hey deps) while keeping dao type plumbing (Factory/Accessor) as the seam
+- abstract the keep-list k8s leaks (runtime.Object, metav1.Table, labels.Selector, client.Connection)
+- converge derailed/tcell + derailed/tview onto upstream rivo/tview + gdamore/tcell/v2
+- CI: GitHub Actions build/vet/lint/test; retire k9s Semaphore config; rebrand GoReleaser
+
+## Acceptance criteria
+- [ ] `go build ./...` and `go vet ./...` green with zero `k8s.io`, `helm.sh`, `anchore`, `rakyll/hey` imports (grep gate)
+- [ ] module renamed `github.com/bmcszk/g1t`; binary/help output says g1t
+- [ ] `g1t` boots in a git repo: tview app runs with header/crumbs/prompt chrome rendering (screenshot evidence)
+- [ ] CI workflow green on master (build + vet + lint + test)
+
+## Skills for coder
+- `~/.agents/skills/git/SKILL.md` - house git/PR law for repo custody and branches
+- `~/.hermes/skills/github-notes/SKILL.md` - this install's GitHub auth + custody-commit mechanics
+- `~/.agents/skills/coding-rules/SKILL.md` - project-agnostic coding style caps; comments 1-2 lines what/why
+- `~/.agents/skills/go-dev/SKILL.md` - Go implementation rules; read fully before editing
+- `~/.agents/skills/go-tests/SKILL.md` - Go test law; tests ship with the deliverable
+
+## Libraries
+- stdlib (removal wave)
+- github.com/rivo/tview + github.com/gdamore/tcell/v2 (upstream pins)
+- golangci-lint
+- goreleaser
+
+## Triage
+brainer pass owed (plan-level deep research done 2026-12-04; brainer verifies load-bearing claims against the live tree before promotion).
+
+Estimate: 48h human dev
+Measurement: AC grep gates + green build/vet/test + CI run URL recorded in PoW
+Do not touch: LICENSE/COPYING attribution; k9s upstream history references
