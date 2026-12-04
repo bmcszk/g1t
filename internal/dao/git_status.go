@@ -27,6 +27,17 @@ type StatusRow struct {
 	Code     string
 }
 
+// DirtyCount counts the changed paths behind the rows, counting a path once when it sits in more than one section.
+// The header of the status, commits, and branches views reads it from here, so a worktree reports one number.
+func DirtyCount(rows []StatusRow) int {
+	paths := make(map[string]struct{}, len(rows))
+	for _, row := range rows {
+		paths[row.Path] = struct{}{}
+	}
+
+	return len(paths)
+}
+
 // GitStatus reads the staged, unstaged, and untracked rows of one worktree.
 type GitStatus struct {
 	NonResource

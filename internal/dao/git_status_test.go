@@ -50,6 +50,29 @@ func TestGitStatusAccessor_ListsNothingOnCleanTree(t *testing.T) {
 	assert.Empty(t, rows)
 }
 
+func TestDirtyCount_CountsAPathOnceAcrossSections(t *testing.T) {
+	// given
+	rows := []dao.StatusRow{
+		{Path: "README.md", Section: dao.StatusSectionStaged, Code: "M"},
+		{Path: "README.md", Section: dao.StatusSectionUnstaged, Code: "M"},
+		{Path: "notes.txt", Section: dao.StatusSectionUntracked, Code: "?"},
+	}
+
+	// when
+	dirty := dao.DirtyCount(rows)
+
+	// then
+	assert.Equal(t, 2, dirty)
+}
+
+func TestDirtyCount_IsZeroOnACleanTree(t *testing.T) {
+	// when
+	dirty := dao.DirtyCount(nil)
+
+	// then
+	assert.Equal(t, 0, dirty)
+}
+
 func statusRows(t *testing.T, rows []any) []dao.StatusRow {
 	t.Helper()
 
