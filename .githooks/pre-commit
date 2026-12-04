@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+if ! go vet ./...; then
+	echo "pre-commit: go vet failed — fix the vet errors above" >&2
+	exit 1
+fi
+
+if ! golangci-lint run ./...; then
+	echo "pre-commit: golangci-lint failed — fix the findings above (make lint)" >&2
+	exit 1
+fi
