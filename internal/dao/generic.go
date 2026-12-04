@@ -17,7 +17,6 @@ const (
 )
 
 // Generic represents a generic resource.
-// TODO(t1_3): seam — the dynamic client plumbing is gone; rows arrive with the neutral repo handle.
 type Generic struct {
 	NonResource
 }

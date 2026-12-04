@@ -17,6 +17,7 @@ import (
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 )
 
@@ -47,27 +48,26 @@ type TableData struct {
 	header    Header
 	rowEvents *RowEvents
 	namespace string
-	// TODO(t1_3): seam — was *client.GVR.
-	gvr string
-	mx  sync.RWMutex
+	gvr       resource.GVR
+	mx        sync.RWMutex
 }
 
 // NewTableData returns a new table.
-func NewTableData(gvr string) *TableData {
+func NewTableData(gvr resource.GVR) *TableData {
 	return &TableData{
 		gvr:       gvr,
 		rowEvents: NewRowEvents(10),
 	}
 }
 
-func NewTableDataFull(gvr, ns string, h Header, re *RowEvents) *TableData {
+func NewTableDataFull(gvr resource.GVR, ns string, h Header, re *RowEvents) *TableData {
 	t := NewTableDataWithRows(gvr, h, re)
 	t.namespace = ns
 
 	return t
 }
 
-func NewTableDataWithRows(gvr string, h Header, re *RowEvents) *TableData {
+func NewTableDataWithRows(gvr resource.GVR, h Header, re *RowEvents) *TableData {
 	t := NewTableData(gvr)
 	t.header, t.rowEvents = h, re
 

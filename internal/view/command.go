@@ -14,17 +14,18 @@ import (
 
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const (
-	podCmd   = "v1/pods"
-	ctxCmd   = "ctx"
-	aliasCmd = "aliases"
+	podCmd = "v1/pods"
+	ctxCmd = "ctx"
+
+	aliasCmd resource.GVR = "aliases"
 )
 
-// TODO(t1_3): seam — the resource catalog arrives with the neutral resource type.
 var defaultView = podCmd
 
 var (
@@ -47,11 +48,11 @@ func NewCommand(app *App) *Command {
 }
 
 // AliasesFor gather all known aliases for a given resource.
-func (c *Command) AliasesFor(gvr string) []string {
+func (c *Command) AliasesFor(gvr resource.GVR) []string {
 	if c.alias == nil {
 		return nil
 	}
-	return c.alias.AliasesFor(gvr)
+	return c.alias.AliasesFor(string(gvr))
 }
 
 // Init initializes the command.
@@ -250,14 +251,15 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 	return true
 }
 
-func (c *Command) viewMetaFor(p *cmd.Interpreter) (string, *MetaViewer, *cmd.Interpreter, error) {
+func (c *Command) viewMetaFor(p *cmd.Interpreter) (resource.GVR, *MetaViewer, *cmd.Interpreter, error) {
 	if c.alias == nil {
 		return "", nil, nil, errors.New("no command registry available")
 	}
-	gvr, ok := c.alias.Resolve(p.Cmd())
+	target, ok := c.alias.Resolve(p.Cmd())
 	if !ok {
 		return "", nil, nil, fmt.Errorf("`%s` command not found", p.Cmd())
 	}
+	gvr := resource.GVR(target)
 
 	v := MetaViewer{
 		viewerFn: NewBrowser,
@@ -269,7 +271,7 @@ func (c *Command) viewMetaFor(p *cmd.Interpreter) (string, *MetaViewer, *cmd.Int
 	return gvr, &v, p, nil
 }
 
-func (*Command) componentFor(gvr, fqn string, v *MetaViewer) ResourceViewer {
+func (*Command) componentFor(gvr resource.GVR, fqn string, v *MetaViewer) ResourceViewer {
 	var view ResourceViewer
 	if v.viewerFn != nil {
 		view = v.viewerFn(gvr)
@@ -285,7 +287,7 @@ func (*Command) componentFor(gvr, fqn string, v *MetaViewer) ResourceViewer {
 	return view
 }
 
-func (c *Command) exec(p *cmd.Interpreter, gvr string, comp model.Component, clearStack, pushCmd bool) (err error) {
+func (c *Command) exec(p *cmd.Interpreter, gvr resource.GVR, comp model.Component, clearStack, pushCmd bool) (err error) {
 	defer func() {
 		if e := recover(); e != nil {
 			slog.Error("Failure detected during command exec", slogs.Error, e)

@@ -10,27 +10,27 @@ import (
 	"github.com/derailed/tview"
 
 	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const (
-	pulseCmd   = "pulse"
-	pulseTitle = "Pulses"
+	pulseCmd   resource.GVR = "pulse"
+	pulseTitle              = "Pulses"
 )
 
 // Pulse represents a command health view.
-// TODO(t1_3): seam — the metrics charts are gone with the k8s models; the neutral series feed rebuilds this grid.
 type Pulse struct {
 	*tview.Grid
 
 	app     *App
-	gvr     string
+	gvr     resource.GVR
 	actions *ui.KeyActions
 }
 
 // NewPulse returns a new pulse view.
-func NewPulse(gvr string) ResourceViewer {
+func NewPulse(gvr resource.GVR) ResourceViewer {
 	return &Pulse{
 		Grid:    tview.NewGrid(),
 		gvr:     gvr,
@@ -74,7 +74,7 @@ func (*Pulse) ExtraHints() map[string]string {
 func (*Pulse) Name() string { return pulseTitle }
 
 // GVR returns the resource descriptor.
-func (p *Pulse) GVR() string { return p.gvr }
+func (p *Pulse) GVR() resource.GVR { return p.gvr }
 
 // App returns the app handle.
 func (p *Pulse) App() *App { return p.app }

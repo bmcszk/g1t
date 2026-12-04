@@ -10,8 +10,6 @@ import (
 	"strings"
 )
 
-var _ Accessor = (*Resource)(nil)
-
 // Resource represents an informer based resource.
 type Resource struct {
 	Generic

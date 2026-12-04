@@ -7,20 +7,21 @@ import (
 	"context"
 	"fmt"
 	"sync"
+
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 // NonResource represents a non k8s resource.
 type NonResource struct {
 	Factory
 
-	// TODO(t1_3): seam — was *client.GVR.
-	gvr        string
+	gvr        resource.GVR
 	mx         sync.RWMutex
 	includeObj bool
 }
 
 // Init initializes the resource.
-func (n *NonResource) Init(f Factory, gvr string) {
+func (n *NonResource) Init(f Factory, gvr resource.GVR) {
 	n.mx.Lock()
 	n.Factory, n.gvr = f, gvr
 	n.mx.Unlock()
@@ -31,7 +32,7 @@ func (n *NonResource) SetIncludeObject(f bool) {
 	n.includeObj = f
 }
 
-func (n *NonResource) gvrStr() string {
+func (n *NonResource) gvrStr() resource.GVR {
 	n.mx.RLock()
 	defer n.mx.RUnlock()
 
@@ -45,8 +46,8 @@ func (n *NonResource) getFactory() Factory {
 	return n.Factory
 }
 
-// GVR returns a gvr.
-func (n *NonResource) GVR() string {
+// GVR returns the resource identity.
+func (n *NonResource) GVR() resource.GVR {
 	n.mx.RLock()
 	defer n.mx.RUnlock()
 

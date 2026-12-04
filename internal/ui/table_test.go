@@ -15,6 +15,7 @@ import (
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
@@ -22,7 +23,7 @@ func TestTableNew(t *testing.T) {
 	v := ui.NewTable("fred")
 	v.Init(makeContext())
 
-	assert.Equal(t, "fred", v.GVR())
+	assert.Equal(t, resource.GVR("fred"), v.GVR())
 }
 
 func TestTableUpdate(t *testing.T) {

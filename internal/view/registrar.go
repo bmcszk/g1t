@@ -3,6 +3,8 @@
 
 package view
 
+import "github.com/bmcszk/g1t/internal/resource"
+
 func loadCustomViewers() MetaViewers {
 	m := make(MetaViewers, 10)
 	miscViewers(m)
@@ -15,10 +17,10 @@ func miscViewers(vv MetaViewers) {
 		viewerFn: NewAlias,
 	}
 	vv[dirCmd] = MetaViewer{
-		viewerFn: NewDir,
+		viewerFn: func(gvr resource.GVR) ResourceViewer { return NewDir(string(gvr)) },
 	}
 	vv[helpCmdName] = MetaViewer{
-		viewerFn: func(string) ResourceViewer { return nil },
+		viewerFn: func(resource.GVR) ResourceViewer { return nil },
 	}
 	vv[screenDumpCmd] = MetaViewer{
 		viewerFn: NewScreenDump,

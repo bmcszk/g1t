@@ -11,11 +11,12 @@ import (
 
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
-const screenDumpCmd = "screendump"
+const screenDumpCmd resource.GVR = "screendump"
 
 // ScreenDump presents a directory listing viewer.
 type ScreenDump struct {
@@ -23,7 +24,7 @@ type ScreenDump struct {
 }
 
 // NewScreenDump returns a new viewer.
-func NewScreenDump(gvr string) ResourceViewer {
+func NewScreenDump(gvr resource.GVR) ResourceViewer {
 	s := ScreenDump{
 		ResourceViewer: NewBrowser(gvr),
 	}
@@ -47,7 +48,7 @@ func (s *ScreenDump) dirContext(ctx context.Context) context.Context {
 	return context.WithValue(ctx, internal.KeyDir, dir)
 }
 
-func (s *ScreenDump) edit(app *App, _ ui.Tabular, _, path string) {
+func (s *ScreenDump) edit(app *App, _ ui.Tabular, _ resource.GVR, path string) {
 	slog.Debug("ScreenDump selection", slogs.FQN, path)
 
 	s.Stop()

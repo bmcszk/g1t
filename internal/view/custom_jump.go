@@ -15,6 +15,7 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 )
 
@@ -32,13 +33,13 @@ func chainContext(existingCtxFn ContextFunc, fieldSelector string) ContextFunc {
 }
 
 // customJump handles custom jumps between resources based on user configuration.
-func customJump(app *App, _, sourcePath string, rule *config.JumpRule) error {
+func customJump(app *App, _ resource.GVR, sourcePath string, rule *config.JumpRule) error {
 	sourceObj, err := fetchResourceObject(app, sourcePath)
 	if err != nil {
 		return fmt.Errorf("failed to fetch source resource: %w", err)
 	}
 
-	targetGVR := rule.TargetGVR
+	targetGVR := resource.GVR(rule.TargetGVR)
 	targetNS, err := determineTargetNamespace(sourcePath, rule.TargetNamespace, sourceObj)
 	if err != nil {
 		return err
@@ -81,7 +82,6 @@ func customJump(app *App, _, sourcePath string, rule *config.JumpRule) error {
 }
 
 // fetchResourceObject retrieves the resource row fields for templating.
-// TODO(t1_3): seam — the typed resource object is gone; templating sees rendered fields only.
 func fetchResourceObject(app *App, path string) (map[string]any, error) {
 	return app.Repo().Get(context.Background(), path)
 }

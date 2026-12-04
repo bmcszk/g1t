@@ -13,6 +13,7 @@ import (
 	"github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 // TableListener represents a table model listener.
@@ -29,7 +30,7 @@ type TableListener interface {
 
 // Table represents a table model.
 type Table struct {
-	gvr         string
+	gvr         resource.GVR
 	data        *model1.TableData
 	listeners   []TableListener
 	refreshRate time.Duration
@@ -41,7 +42,7 @@ type Table struct {
 }
 
 // NewTable returns a new table model.
-func NewTable(gvr string) *Table {
+func NewTable(gvr resource.GVR) *Table {
 	return &Table{
 		gvr:         gvr,
 		data:        model1.NewTableData(gvr),

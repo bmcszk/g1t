@@ -21,6 +21,7 @@ import (
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
@@ -30,7 +31,7 @@ func isBailoutEvt(evt *tcell.EventKey) bool {
 
 func aliases(m dao.ResourceMeta, aa []string) []string {
 	ss := append([]string{}, aa...)
-	ss = append(ss, m.Kind, m.GVR)
+	ss = append(ss, m.Kind, string(m.GVR))
 
 	return ss
 }
@@ -78,8 +79,7 @@ func defaultEnv(path string, header model1.Header, row *model1.Row) Env {
 	return env
 }
 
-// TODO(t1_3): seam — describing a row needs the neutral repo handle.
-func describeResource(app *App, _ ui.Tabular, _, _ string) {
+func describeResource(app *App, _ ui.Tabular, _ resource.GVR, _ string) {
 	v := newLiveView(app, "Describe")
 	if err := app.inject(v, false); err != nil {
 		app.Flash().Err(err)

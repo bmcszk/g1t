@@ -45,7 +45,6 @@ type LiveView struct {
 
 // NewLiveView returns a live viewer.
 // newLiveView returns a viewer for a rendered document.
-// TODO(t1_3): seam — the document source died with the k8s models; the repo handle feeds it.
 func newLiveView(app *App, title string) *LiveView {
 	return newLiveViewWith(app, title, nil)
 }

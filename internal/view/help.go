@@ -15,14 +15,15 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const (
-	helpCmdName  = "help"
-	helpTitle    = "Help"
-	helpTitleFmt = " [aqua::b]%s "
+	helpCmdName  resource.GVR = "help"
+	helpTitle                 = "Help"
+	helpTitleFmt              = " [aqua::b]%s "
 )
 
 // HelpFunc processes menu hints.

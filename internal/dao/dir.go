@@ -12,9 +12,10 @@ import (
 
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
-var _ Accessor = (*Dir)(nil)
+const dirGVR = resource.GVR("dir")
 
 // Dir tracks directory entries.
 type Dir struct {
@@ -24,7 +25,7 @@ type Dir struct {
 // NewDir returns a new set of directory entries.
 func NewDir(f Factory) *Dir {
 	var a Dir
-	a.Init(f, "dir")
+	a.Init(f, dirGVR)
 
 	return &a
 }

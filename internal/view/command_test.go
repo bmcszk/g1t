@@ -8,6 +8,7 @@ import (
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
@@ -62,7 +63,7 @@ func Test_viewMetaFor(t *testing.T) {
 				return
 			}
 			require.NoError(t, err)
-			assert.Equal(t, u.gvr, gvr)
+			assert.Equal(t, resource.GVR(u.gvr), gvr)
 		})
 	}
 }

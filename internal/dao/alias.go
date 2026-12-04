@@ -12,9 +12,10 @@ import (
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
-var _ Accessor = (*Alias)(nil)
+const aliasGVR = resource.GVR("aliases")
 
 // Alias tracks standard and custom command aliases.
 type Alias struct {
@@ -28,7 +29,7 @@ func NewAlias(f Factory) *Alias {
 	a := Alias{
 		Aliases: config.NewAliases(),
 	}
-	a.Init(f, "aliases")
+	a.Init(f, aliasGVR)
 
 	return &a
 }
@@ -49,7 +50,7 @@ func (*Alias) List(ctx context.Context, _ string) ([]any, error) {
 	for target, aliases := range m {
 		sort.StringSlice(aliases).Sort()
 		oo = append(oo, render.AliasRes{
-			GVR:     target,
+			GVR:     resource.GVR(target),
 			Aliases: aliases,
 		})
 	}

@@ -10,6 +10,7 @@ import (
 
 	"github.com/bmcszk/g1t/internal"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
@@ -21,7 +22,7 @@ type Alias struct {
 }
 
 // NewAlias returns a new alias view.
-func NewAlias(gvr string) ResourceViewer {
+func NewAlias(gvr resource.GVR) ResourceViewer {
 	a := Alias{
 		ResourceViewer: NewBrowser(gvr),
 	}

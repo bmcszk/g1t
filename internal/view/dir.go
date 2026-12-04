@@ -12,17 +12,18 @@ import (
 	"github.com/derailed/tcell/v2"
 
 	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
 const (
-	dirCmd         = "dir"
-	kustomize      = "kustomization"
-	kustomizeNoExt = "Kustomization"
-	kustomizeYAML  = kustomize + extYAML
-	kustomizeYML   = kustomize + extYML
-	extYAML        = ".yaml"
-	extYML         = ".yml"
+	dirCmd         resource.GVR = "dir"
+	kustomize                   = "kustomization"
+	kustomizeNoExt              = "Kustomization"
+	kustomizeYAML               = kustomize + extYAML
+	kustomizeYML                = kustomize + extYML
+	extYAML                     = ".yaml"
+	extYML                      = ".yml"
 )
 
 // Dir represents a command directory view.

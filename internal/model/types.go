@@ -11,6 +11,7 @@ import (
 
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
@@ -27,8 +28,7 @@ type ViewerToggleOpts map[string]bool
 type ResourceViewer interface {
 	GetPath() string
 	Filter(string)
-	// TODO(t1_3): seam — resource identity, was *client.GVR.
-	GVR() string
+	GVR() resource.GVR
 	ClearFilter()
 	Peek() []string
 	SetOptions(context.Context, ViewerToggleOpts)
@@ -121,7 +121,7 @@ type Lister interface {
 	Cruder
 
 	// Init initializes a resource.
-	Init(ns, gvr string, f dao.Factory)
+	Init(ns string, gvr resource.GVR, f dao.Factory)
 }
 
 // Describer represents a resource describer.
@@ -130,7 +130,7 @@ type Describer interface {
 	ToYAML(ctx context.Context, path string) (string, error)
 
 	// Describe returns a resource description.
-	Describe(gvr, path string) (string, error)
+	Describe(gvr resource.GVR, path string) (string, error)
 }
 
 // TreeRenderer represents an xray node.

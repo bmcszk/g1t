@@ -12,25 +12,24 @@ import (
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const xrayTitle = "Xray"
 
-var _ ResourceViewer = (*Xray)(nil)
-
 // Xray represents an xray tree view.
 type Xray struct {
 	*ui.Tree
 
 	app   *App
-	gvr   string
+	gvr   resource.GVR
 	envFn EnvFunc
 }
 
 // NewXray returns a new view.
-func NewXray(gvr string) ResourceViewer {
+func NewXray(gvr resource.GVR) ResourceViewer {
 	return &Xray{
 		gvr:  gvr,
 		Tree: ui.NewTree(),
@@ -59,7 +58,6 @@ func (x *Xray) Init(ctx context.Context) error {
 	x.SetBorderFocusColor(x.app.Styles.Frame().Border.FocusColor.Color())
 	x.SetGraphicsColor(x.app.Styles.Xray().GraphicColor.Color())
 	x.SetTitle(fmt.Sprintf(" %s-%s ", xrayTitle, x.gvr))
-	// TODO(t1_3): seam — the resource tree is gone with internal/xray; the neutral node type feeds the tree.
 	x.SetRoot(tview.NewTreeNode("").SetExpanded(true))
 
 	return nil
@@ -89,7 +87,7 @@ func (x *Xray) bindKeys() {
 
 func (x *Xray) k9sEnv() Env {
 	return Env{
-		"RESOURCE_NAME": x.gvr,
+		"RESOURCE_NAME": string(x.gvr),
 	}
 }
 
@@ -103,7 +101,7 @@ func (x *Xray) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
 }
 
 func (x *Xray) viewCmd(evt *tcell.EventKey) *tcell.EventKey {
-	if x.app.inject(NewDetails(x.app, yamlAction, x.gvr, contentYAML, true).Update(""), false) != nil {
+	if x.app.inject(NewDetails(x.app, yamlAction, string(x.gvr), contentYAML, true).Update(""), false) != nil {
 		return evt
 	}
 
@@ -111,7 +109,7 @@ func (x *Xray) viewCmd(evt *tcell.EventKey) *tcell.EventKey {
 }
 
 func (x *Xray) describeCmd(_ *tcell.EventKey) *tcell.EventKey {
-	if err := x.app.inject(NewDetails(x.app, "Describe", x.gvr, contentYAML, true).Update(""), false); err != nil {
+	if err := x.app.inject(NewDetails(x.app, "Describe", string(x.gvr), contentYAML, true).Update(""), false); err != nil {
 		x.app.Flash().Err(err)
 	}
 
@@ -157,7 +155,7 @@ func (*Xray) Name() string { return xrayTitle }
 
 func (*Xray) GetTable() *Table { return nil }
 
-func (x *Xray) GVR() string { return x.gvr }
+func (x *Xray) GVR() resource.GVR { return x.gvr }
 
 func (x *Xray) App() *App { return x.app }
 

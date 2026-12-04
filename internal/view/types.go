@@ -7,6 +7,7 @@ import (
 	"context"
 
 	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
@@ -30,7 +31,7 @@ type (
 	BoostActionsFunc func(ui.KeyActions)
 
 	// EnterFunc represents an enter key action.
-	EnterFunc func(app *App, model ui.Tabular, gvr, path string)
+	EnterFunc func(app *App, model ui.Tabular, gvr resource.GVR, path string)
 
 	// ContextFunc enhances a given context.
 	ContextFunc func(context.Context) context.Context
@@ -81,7 +82,7 @@ type ResourceViewer interface {
 	SetEnvFn(EnvFunc)
 
 	// GVR returns a resource descriptor.
-	GVR() string
+	GVR() resource.GVR
 
 	// SetContextFn provision a custom context.
 	SetContextFn(ContextFunc)
@@ -125,7 +126,7 @@ type SubjectViewer interface {
 }
 
 // ViewerFunc returns a viewer matching a given resource id.
-type ViewerFunc func(string) ResourceViewer
+type ViewerFunc func(resource.GVR) ResourceViewer
 
 // MetaViewer represents a registered meta viewer.
 type MetaViewer struct {
@@ -134,4 +135,4 @@ type MetaViewer struct {
 }
 
 // MetaViewers represents a collection of meta viewers.
-type MetaViewers map[string]MetaViewer
+type MetaViewers map[resource.GVR]MetaViewer

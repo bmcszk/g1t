@@ -6,19 +6,20 @@ package dao
 import (
 	"context"
 	"time"
+
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 // Factory represents a resource factory.
 type Factory interface {
 	// Client retrieves the repo handle.
-	// TODO(t1_3): seam — was client.Connection.
 	Client() any
 
 	// Get fetch a given resource.
-	Get(gvr string, path string, wait bool, sel any) (any, error)
+	Get(gvr resource.GVR, path string, wait bool, sel any) (any, error)
 
 	// List fetch a collection of resources.
-	List(gvr string, ns string, wait bool, sel any) ([]any, error)
+	List(gvr resource.GVR, ns string, wait bool, sel any) ([]any, error)
 
 	// WaitForCacheSync synchronize the cache.
 	WaitForCacheSync()
@@ -42,11 +43,10 @@ type Accessor interface {
 	Getter
 
 	// Init the resource with a factory object.
-	// TODO(t1_3): seam — the second argument was *client.GVR.
-	Init(Factory, string)
+	Init(Factory, resource.GVR)
 
-	// GVR returns a gvr a string.
-	GVR() string
+	// GVR returns the resource identity.
+	GVR() resource.GVR
 
 	// SetIncludeObject toggles object inclusion.
 	SetIncludeObject(bool)
@@ -115,10 +115,9 @@ type Valuer interface {
 }
 
 // ResourceMeta represents model info about a resource.
-// TODO(t1_3): seam — was metav1.APIResource; only the fields the shell still reads survive.
 type ResourceMeta struct {
 	// GVR is the resource identifier.
-	GVR string
+	GVR resource.GVR
 
 	// Kind is the resource kind.
 	Kind string
@@ -128,12 +127,11 @@ type ResourceMeta struct {
 }
 
 // MetaAccess resolves resource metadata.
-// TODO(t1_3): seam — the discovery-backed resolver died with its client.
 var MetaAccess = metaAccessor{}
 
 type metaAccessor struct{}
 
 // MetaFor returns the metadata for a resource id.
-func (metaAccessor) MetaFor(gvr string) ResourceMeta {
-	return ResourceMeta{GVR: gvr, Kind: gvr, Namespaced: true}
+func (metaAccessor) MetaFor(gvr resource.GVR) ResourceMeta {
+	return ResourceMeta{GVR: gvr, Kind: string(gvr), Namespaced: true}
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/ui/dialog"
@@ -31,8 +32,7 @@ import (
 type Browser struct {
 	*Table
 
-	namespaces map[int]string
-	// TODO(t1_3): seam — was *metav1.APIResource.
+	namespaces    map[int]string
 	meta          dao.ResourceMeta
 	accessor      dao.Accessor
 	contextFn     ContextFunc
@@ -44,7 +44,7 @@ type Browser struct {
 }
 
 // NewBrowser returns a new browser.
-func NewBrowser(gvr string) ResourceViewer {
+func NewBrowser(gvr resource.GVR) ResourceViewer {
 	return &Browser{
 		Table: NewTable(gvr),
 	}
@@ -414,7 +414,7 @@ func (b *Browser) enterCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 
 	// Check for custom jump rules first
-	if rule, ok := b.App().CustomJumps().GetRule(b.GVR()); ok {
+	if rule, ok := b.App().CustomJumps().GetRule(string(b.GVR())); ok {
 		if err := customJump(b.app, b.GVR(), path, rule); err != nil {
 			b.app.Flash().Errf("Custom jump failed: %s", err)
 		}
@@ -485,8 +485,7 @@ func (b *Browser) describeCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-// TODO(t1_3): seam — editing a row needs the neutral repo handle.
-func editRes(*App, string, string) error {
+func editRes(*App, resource.GVR, string) error {
 	return fmt.Errorf("editing is not available yet")
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
 	"github.com/bmcszk/g1t/internal/view/cmd"
@@ -33,7 +34,7 @@ type Table struct {
 }
 
 // NewTable returns a new viewer.
-func NewTable(gvr string) *Table {
+func NewTable(gvr resource.GVR) *Table {
 	t := Table{
 		Table: ui.NewTable(gvr),
 	}
@@ -125,7 +126,7 @@ func (t *Table) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 }
 
 // Name returns the table name.
-func (t *Table) Name() string { return t.GVR() }
+func (t *Table) Name() string { return string(t.GVR()) }
 
 // AddBindKeysFn adds additional key bindings.
 func (t *Table) AddBindKeysFn(f BindKeysFunc) {
@@ -148,7 +149,7 @@ func (t *Table) defaultEnv() Env {
 	if env["FILTER"] == "" {
 		env["NAMESPACE"], env["FILTER"] = dao.Namespaced(path)
 	}
-	env["RESOURCE_NAME"] = t.GVR()
+	env["RESOURCE_NAME"] = string(t.GVR())
 
 	return env
 }
@@ -163,9 +164,9 @@ func (t *Table) Start() {
 	t.Stop()
 	t.CmdBuff().AddListener(t)
 	t.Styles().AddListener(t.Table)
-	cmds := []string{t.Table.GVR()}
+	cmds := []string{string(t.Table.GVR())}
 	if t.command != nil {
-		if t.command.GetLine() != t.Table.GVR() {
+		if t.command.GetLine() != string(t.Table.GVR()) {
 			cmds = append(cmds, t.command.GetLine())
 		}
 		for _, a := range t.command.Aliases() {
@@ -209,7 +210,7 @@ func (t *Table) BufferActive(state bool, k model.BufferKind) {
 }
 
 func (t *Table) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	if path, err := saveTable(t.app.Config.K9s.ContextScreenDumpDir(), t.GVR(), t.Path, t.GetFilteredData()); err != nil {
+	if path, err := saveTable(t.app.Config.K9s.ContextScreenDumpDir(), string(t.GVR()), t.Path, t.GetFilteredData()); err != nil {
 		t.app.Flash().Err(err)
 	} else {
 		t.app.Flash().Infof("File saved successfully: %q", render.Truncate(filepath.Base(path), 50))

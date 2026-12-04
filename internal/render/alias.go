@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 var defaultAliasHeader = model1.Header{
@@ -36,8 +37,7 @@ func (Alias) Render(o any, _ string, r *model1.Row) error {
 	}
 	slices.Sort(a.Aliases)
 
-	// TODO(t1_3): seam — alias targets carry no resource identity until the neutral resource type lands.
-	r.ID = fmt.Sprint(a.GVR)
+	r.ID = string(a.GVR)
 	r.Fields = append(r.Fields, strings.Join(a.Aliases, " "))
 
 	return nil
@@ -48,7 +48,6 @@ func (Alias) Render(o any, _ string, r *model1.Row) error {
 
 // AliasRes represents an alias resource.
 type AliasRes struct {
-	// TODO(t1_3): seam — was *client.GVR.
-	GVR     any
+	GVR     resource.GVR
 	Aliases []string
 }

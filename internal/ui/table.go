@@ -18,6 +18,7 @@ import (
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
 )
 
@@ -37,8 +38,7 @@ type (
 // Table represents tabular data.
 type Table struct {
 	*SelectTable
-	// TODO(t1_3): seam — was *client.GVR.
-	gvr            string
+	gvr            resource.GVR
 	sortCol        model1.SortColumn
 	selectedColIdx int
 	manualSort     bool
@@ -61,7 +61,7 @@ type Table struct {
 }
 
 // NewTable returns a new table view.
-func NewTable(gvr string) *Table {
+func NewTable(gvr resource.GVR) *Table {
 	return &Table{
 		SelectTable: &SelectTable{
 			Table: tview.NewTable(),
@@ -312,7 +312,7 @@ func (t *Table) Init(ctx context.Context) {
 }
 
 // GVR returns a resource descriptor.
-func (t *Table) GVR() string { return t.gvr }
+func (t *Table) GVR() resource.GVR { return t.gvr }
 
 // ViewSettingsChanged notifies listener the view configuration changed.
 func (t *Table) ViewSettingsChanged(vs *config.ViewSetting) {
@@ -691,16 +691,14 @@ func (t *Table) styleTitle() string {
 		ns = t.Extras
 	}
 
-	resource := t.gvr
-
 	var (
 		title  string
 		styles = t.styles.Frame()
 	)
 	if ns == cfgdata.ClusterScope {
-		title = SkinTitle(fmt.Sprintf(TitleFmt, resource, render.AsThousands(rc)), &styles)
+		title = SkinTitle(fmt.Sprintf(TitleFmt, t.gvr, render.AsThousands(rc)), &styles)
 	} else {
-		title = SkinTitle(fmt.Sprintf(NSTitleFmt, resource, ns, render.AsThousands(rc)), &styles)
+		title = SkinTitle(fmt.Sprintf(NSTitleFmt, t.gvr, ns, render.AsThousands(rc)), &styles)
 	}
 
 	buff := t.cmdBuff.GetText()
