@@ -6,12 +6,10 @@ package view
 import (
 	"context"
 	"fmt"
-	"os"
 
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/bmcszk/g1t/internal/dao"
-	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
@@ -133,7 +131,7 @@ func (c *Commits) draw() {
 }
 
 func (c *Commits) readPage() ([]dao.CommitRow, error) {
-	path, err := c.worktree()
+	path, err := worktreeOf(&c.path, c.loadPath)
 	if err != nil {
 		return nil, err
 	}
@@ -152,24 +150,6 @@ func (c *Commits) readPage() ([]dao.CommitRow, error) {
 	}
 
 	return rows, nil
-}
-
-// worktree resolves the repo root once, so a view started in a subdirectory still reads the whole history.
-func (c *Commits) worktree() (string, error) {
-	if c.path != c.loadPath {
-		return c.path, nil
-	}
-	wd, err := os.Getwd()
-	if err != nil {
-		return "", fmt.Errorf("commits worktree: %w", err)
-	}
-	repo, err := git.OpenWorktree(context.Background(), wd)
-	if err != nil {
-		return "", fmt.Errorf("commits worktree: %w", err)
-	}
-	c.path = repo.Path
-
-	return c.path, nil
 }
 
 func (c *Commits) tableData(events *model1.RowEvents) *model1.TableData {

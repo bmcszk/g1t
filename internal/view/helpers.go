@@ -19,6 +19,7 @@ import (
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/resource"
@@ -93,6 +94,25 @@ func extractApp(ctx context.Context) (*App, error) {
 	}
 
 	return app, nil
+}
+
+// worktreeOf resolves the repository root once per view, so a session started in a subdirectory still reads the whole
+// repo. A path that already left the configured namespace is the cached answer.
+func worktreeOf(path *string, loadPath string) (string, error) {
+	if *path != loadPath {
+		return *path, nil
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return "", fmt.Errorf("worktree: %w", err)
+	}
+	repo, err := git.OpenWorktree(context.Background(), wd)
+	if err != nil {
+		return "", fmt.Errorf("worktree: %w", err)
+	}
+	*path = repo.Path
+
+	return repo.Path, nil
 }
 
 // AsKey maps a string representation of a key to a tcell key.

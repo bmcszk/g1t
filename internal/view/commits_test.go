@@ -110,7 +110,7 @@ func TestCommits_EnterHandsTheSelectedSHAToTheDiffSeam(t *testing.T) {
 	// given
 	dir := buildCommitRepo(t, 3)
 	t.Chdir(dir)
-	a := newCommitsApp(t)
+	a := newViewApp(t)
 	v := launchCommitsIn(t, a)
 	var got []string
 	v.GetTable().SetEnterFn(func(_ *App, _ ui.Tabular, _ resource.GVR, path string) {
@@ -129,7 +129,7 @@ func TestCommits_BackRestoresTheSelection(t *testing.T) {
 	// given
 	dir := buildCommitRepo(t, 5)
 	t.Chdir(dir)
-	a := newCommitsApp(t)
+	a := newViewApp(t)
 	v := launchCommitsIn(t, a)
 	v.GetTable().Select(3, 0)
 	sha := v.GetTable().GetSelectedItem()
@@ -162,7 +162,7 @@ func TestCommits_ColorerHighlightsTheHeadRow(t *testing.T) {
 // ----------------------------------------------------------------------------
 // Helpers...
 
-func newCommitsApp(t *testing.T) *App {
+func newViewApp(t *testing.T) *App {
 	t.Helper()
 	dir := t.TempDir()
 	config.AppConfigDir, config.AppContextsDir = dir, dir
@@ -175,7 +175,7 @@ func newCommitsApp(t *testing.T) *App {
 func launchCommits(t *testing.T) *Commits {
 	t.Helper()
 
-	return launchCommitsIn(t, newCommitsApp(t))
+	return launchCommitsIn(t, newViewApp(t))
 }
 
 func launchCommitsIn(t *testing.T, a *App) *Commits {
@@ -364,7 +364,7 @@ func TestCommits_EnterWithoutADiffSeamReportsItInsteadOfPanicking(t *testing.T) 
 	t.Chdir(dir)
 	v, ok := NewCommits(commitCmd).(*Commits)
 	require.True(t, ok)
-	require.NoError(t, newCommitsApp(t).inject(v, true))
+	require.NoError(t, newViewApp(t).inject(v, true))
 	require.Nil(t, v.GetTable().enterFn)
 
 	// when
