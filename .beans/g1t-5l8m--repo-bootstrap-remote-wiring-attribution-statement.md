@@ -1,11 +1,11 @@
 ---
 # g1t-5l8m
 title: 'Repo bootstrap: remote wiring, attribution statement, gitignore agent carve-outs'
-status: draft
+status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:57:39Z
+updated_at: 2026-12-04T14:03:08Z
 parent: g1t-gosw
 ---
 

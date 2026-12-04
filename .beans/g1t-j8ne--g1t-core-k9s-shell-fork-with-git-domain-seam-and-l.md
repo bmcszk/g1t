@@ -1,13 +1,13 @@
 ---
 # g1t-j8ne
 title: g1t core — k9s shell fork with git domain seam and lazygit-class ops
-status: draft
+status: in-progress
 type: epic
 priority: normal
 tags:
     - goal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T14:03:08Z
 parent: g1t-f2sk
 ---
 

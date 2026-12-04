@@ -5,7 +5,7 @@ status: draft
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T14:03:08Z
 parent: g1t-j8ne
 ---
 
@@ -57,3 +57,6 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Estimate: children 2+16+16+12+6+8 = **60h human dev** (t1_4 lifted 8→12h per batch-02's fork-symbol audit surface).
 - Do-not-touch reworded: attribution references (LICENSE, COPYING, change_logs) are frozen; CI plumbing (Semaphore/Travis/workflows) is t1_5's to retire.
 - Module rename (github.com/derailed/k9s → github.com/bmcszk/g1t) is t1_2's (pulled in: sed + go build), unblocking the g1t --version AC and downstream rebrand ordering.
+
+## Write-back amendment (fix-verification pass, 2026-12-05)
+- goreleaser reconciliation: strike `goreleaser` from Libraries; Scope bullet 5 reads "retire GoReleaser for v1 (phase-2 decision, owner 2026-12-05 — see t1_5/sd08 ruling); CI task = rebrand + extend the existing test.yml/lint.yml only".

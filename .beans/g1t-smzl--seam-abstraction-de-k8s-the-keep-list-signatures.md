@@ -5,7 +5,7 @@ status: draft
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T14:03:08Z
 parent: g1t-gosw
 blocked_by:
     - g1t-pn06
@@ -54,3 +54,6 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Handoff rule from t1_2 applies here: this task ADDS the neutral types (any row, matcher interface, Repo handle) after t1_2's delete pass.
 - Seam doc location pinned: `docs/seam.md` (greenfield), listing Factory, Accessor, Renderer, the new row type, the new matcher, the new Repo handle.
 - AC 3 testable rewrite: keep-list test files that compiled before the seam change still compile and pass; count parity recorded in PoW.
+
+## Write-back amendment (fix-verification pass, 2026-12-05)
+- GVR-move coverage completed: the `client.GVR` → `internal/resource` move covers `internal/config/**` importers too (alias.go, jumps.go, views.go, data/*.go — mechanical, same rewrite); t1_6 (88di) then removes the remaining `client.` USES there (Connection/KubeSettings/genericclioptions) under its own gate. Also noted: gvr.go drags three k8s.io imports with the move — the delete-only pass (t1_2) stubs those first so the zero-k8s gate can hold.
