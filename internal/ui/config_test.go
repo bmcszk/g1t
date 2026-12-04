@@ -20,26 +20,22 @@ import (
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
-func TestSkinnedContext(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, t.TempDir()))
-	require.NoError(t, config.InitLocs())
-	defer require.NoError(t, os.RemoveAll(config.K9sEnvConfigDir))
-
-	sf := filepath.Join("..", "config", "testdata", "skins", "black-and-wtf.yaml")
-	raw, err := os.ReadFile(sf)
-	require.NoError(t, err)
-	tf := filepath.Join(config.AppSkinsDir, "black-and-wtf.yaml")
-	require.NoError(t, os.WriteFile(tf, raw, data.DefaultFileMod))
+func TestSkinnedConfig(t *testing.T) {
+	// given a config dir holding the black-and-wtf skin and a config file selecting it
+	initConfigDir(t)
+	installSkin(t, "black-and-wtf")
+	writeConfigFile(t, "k9s:\n  ui:\n    skin: black-and-wtf\n    logo: CUSTOM\n")
 
 	var cfg ui.Configurator
 	cfg.Config = config.NewConfig()
+	require.NoError(t, cfg.Config.Load(config.AppConfigFile, false))
 
-	_, err = cfg.Config.K9s.ActivateContext("ct-1-1")
-	require.NoError(t, err)
-	cfg.Config.K9s.UI = config.UI{Skin: "black-and-wtf", Logo: "CUSTOM"}
+	// when the configurator refreshes its styles
 	cfg.Styles = config.NewStyles()
 	s := newMockSynchronizer(cfg.Styles)
 	cfg.RefreshStyles(s)
+
+	// then the skin colors and its logo art are in effect
 	assert.True(t, cfg.HasSkin())
 	assert.Equal(t, tcell.ColorGhostWhite.TrueColor(), model1.StdColor)
 	assert.Equal(t, tcell.ColorWhiteSmoke.TrueColor(), model1.ErrColor)
@@ -54,7 +50,79 @@ func TestSkinnedContext(t *testing.T) {
 	assert.Equal(t, tcell.ColorWhite.TrueColor(), fg)
 }
 
+func TestRefreshStylesLogo(t *testing.T) {
+	// given a config file with a global logo
+	initConfigDir(t)
+	writeConfigFile(t, "k9s:\n  ui:\n    logo: GLOBAL\n")
+	cfg, s := newLoadedConfigurator(t)
+
+	// when the configurator refreshes its styles
+	cfg.RefreshStyles(s)
+
+	// then the configured logo art is drawn
+	assert.Contains(t, s.Logo().Logo().GetText(false), "GLOBAL")
+}
+
+func TestRefreshStylesPicksUpReloadedLogo(t *testing.T) {
+	// given a configurator that has drawn the first logo
+	initConfigDir(t)
+	writeConfigFile(t, "k9s:\n  ui:\n    logo: GLOBAL\n")
+	cfg, s := newLoadedConfigurator(t)
+	cfg.RefreshStyles(s)
+
+	// when the config file changes and is reloaded
+	writeConfigFile(t, "k9s:\n  ui:\n    logo: RENAMED\n")
+	require.NoError(t, cfg.Config.Load(config.AppConfigFile, false))
+	cfg.RefreshStyles(s)
+
+	// then the reloaded art is drawn, and a second refresh changes nothing
+	assert.Contains(t, s.Logo().Logo().GetText(false), "RENAMED")
+	assert.NotContains(t, s.Logo().Logo().GetText(false), "GLOBAL")
+	cfg.RefreshStyles(s)
+	assert.Contains(t, s.Logo().Logo().GetText(false), "RENAMED")
+}
+
+func TestRefreshStylesBlankLogoFallsBackToStockArt(t *testing.T) {
+	// given a config whose logo is only whitespace
+	initConfigDir(t)
+	writeConfigFile(t, "k9s:\n  ui:\n    logo: \" \\n\\t\"\n")
+	cfg, s := newLoadedConfigurator(t)
+
+	// when the configurator refreshes its styles
+	cfg.RefreshStyles(s)
+
+	// then the stock banner is drawn instead
+	stock := ui.NewLogo(cfg.Styles).Logo().GetText(false)
+	assert.Equal(t, stock, s.Logo().Logo().GetText(false))
+}
+
 // Helpers...
+
+func initConfigDir(t *testing.T) {
+	t.Helper()
+	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, t.TempDir()))
+	require.NoError(t, config.InitLocs())
+}
+
+func installSkin(t *testing.T, name string) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "config", "testdata", "skins", name+".yaml"))
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(config.AppSkinsDir, name+".yaml"), raw, data.DefaultFileMod))
+}
+
+func writeConfigFile(t *testing.T, content string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(config.AppConfigFile, []byte(content), data.DefaultFileMod))
+}
+
+func newLoadedConfigurator(t *testing.T) (*ui.Configurator, synchronizer) {
+	t.Helper()
+	cfg := &ui.Configurator{Config: config.NewConfig(), Styles: config.NewStyles()}
+	require.NoError(t, cfg.Config.Load(config.AppConfigFile, false))
+
+	return cfg, newMockSynchronizer(cfg.Styles)
+}
 
 type synchronizer struct{ logo *ui.Logo }
 
@@ -68,21 +136,3 @@ func (synchronizer) Flash() *model.Flash {
 func (s synchronizer) Logo() *ui.Logo       { return s.logo }
 func (synchronizer) QueueUpdateDraw(func()) {}
 func (synchronizer) QueueUpdate(func())     {}
-
-func TestRefreshStylesLogo(t *testing.T) {
-	cfg := ui.Configurator{Config: config.NewConfig(), Styles: config.NewStyles()}
-	s := newMockSynchronizer(cfg.Styles)
-	cfg.Config.K9s.UI.Logo = "GLOBAL"
-	cfg.RefreshStyles(s)
-	assert.Contains(t, s.Logo().Logo().GetText(false), "GLOBAL")
-	ct, err := cfg.Config.K9s.ActivateContext("ct-1-1")
-	require.NoError(t, err)
-	ct.Logo = "CONTEXT"
-	cfg.RefreshStyles(s)
-	assert.Contains(t, s.Logo().Logo().GetText(false), "CONTEXT")
-	cfg.RefreshStyles(s)
-	assert.Contains(t, s.Logo().Logo().GetText(false), "CONTEXT")
-	ct.Logo = " \n\t"
-	cfg.RefreshStyles(s)
-	assert.Contains(t, s.Logo().Logo().GetText(false), "GLOBAL")
-}
