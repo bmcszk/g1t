@@ -32,6 +32,12 @@ func TestFlagsNew(t *testing.T) {
 			ll: args{nsKey: "ns1"},
 		},
 
+		"instance-case": {
+			i:  NewInterpreter("tree"),
+			aa: []string{"HEAD~1"},
+			ll: args{nsKey: "HEAD~1"},
+		},
+
 		"filter": {
 			i:  NewInterpreter("po"),
 			aa: []string{"/fred"},

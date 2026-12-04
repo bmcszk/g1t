@@ -79,7 +79,8 @@ func newArgs(p *Interpreter, aa []string) args {
 				}
 
 			default:
-				arguments[nsKey] = strings.ToLower(a)
+				// The instance slot keeps its case: revisions and paths are case-sensitive.
+				arguments[nsKey] = a
 			}
 		}
 	}

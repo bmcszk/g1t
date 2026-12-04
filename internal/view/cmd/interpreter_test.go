@@ -74,7 +74,7 @@ func TestNsCmd(t *testing.T) {
 		"caps-with-ns": {
 			cmd: "DEPLOY Fred",
 			ok:  true,
-			ns:  "fred",
+			ns:  "Fred",
 		},
 
 		"no-ns": {
