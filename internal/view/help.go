@@ -269,6 +269,14 @@ func (*Help) showGeneral() model.MenuHints {
 			Description: "Toggle Crumbs",
 		},
 		{
+			Mnemonic:    "z",
+			Description: "Undo",
+		},
+		{
+			Mnemonic:    "Shift-z",
+			Description: "Redo",
+		},
+		{
 			Mnemonic:    ":q",
 			Description: "Quit",
 		},

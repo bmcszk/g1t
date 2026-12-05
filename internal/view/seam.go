@@ -79,9 +79,23 @@ func (w *writeSeam) writeOps() (*gitops.Ops, error) {
 	if err != nil {
 		return nil, err
 	}
+	history, err := w.app.UndoHistory()
+	if err != nil {
+		return nil, err
+	}
 	w.ops = gitops.New(git.Repo{Path: path}, w.deps)
+	w.ops.SetHistory(history)
 
 	return w.ops, nil
+}
+
+// reloadRows re-reads the view's rows after an app-level operation moved the repository, on the event loop like any
+// other reload.
+func (w *writeSeam) reloadRows() {
+	if w.reload == nil {
+		return
+	}
+	w.onLoop(w.reload)
 }
 
 // reportOpState sends the user where a stopped operation can be finished: the status view, which owns the menu.

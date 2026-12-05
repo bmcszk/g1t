@@ -5,6 +5,8 @@ package view
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log/slog"
 	"maps"
 	"os"
@@ -23,6 +25,7 @@ import (
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/git"
+	"github.com/bmcszk/g1t/internal/gitops"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
@@ -53,6 +56,16 @@ type App struct {
 	catalog       *git.Catalog
 	catalogMx     sync.Mutex
 	cherryClip    []string
+	history       *gitops.History
+	historyMx     sync.Mutex
+}
+
+// historyStep is one undo or redo call on the session's history.
+type historyStep func(*gitops.History, context.Context) (gitops.Step, error)
+
+// reloader re-reads a view's rows; an app-level operation moves the repository under whichever view is on top.
+type reloader interface {
+	reloadRows()
 }
 
 // NewApp returns a K9s app instance.
@@ -79,6 +92,24 @@ func (a *App) CherryClip() []string {
 // SetCherryClip replaces the cherry-pick clipboard.
 func (a *App) SetCherryClip(shas []string) {
 	a.cherryClip = shas
+}
+
+// UndoHistory returns the session's undo history, opening it on first use. It lives on the app, not on a view, so z can
+// take back what any view recorded.
+func (a *App) UndoHistory() (*gitops.History, error) {
+	a.historyMx.Lock()
+	defer a.historyMx.Unlock()
+
+	if a.history != nil {
+		return a.history, nil
+	}
+	root := a.RepoPath()
+	if root == "" {
+		return nil, fmt.Errorf("undo history: no repository open")
+	}
+	a.history = gitops.NewHistory(git.Repo{Path: root})
+
+	return a.history, nil
 }
 
 // ReloadStyles reloads skin file.
@@ -308,6 +339,9 @@ func (a *App) switchRepo(path string) error {
 	a.catalogMx.Lock()
 	a.catalog = nil
 	a.catalogMx.Unlock()
+	a.historyMx.Lock()
+	a.history = nil
+	a.historyMx.Unlock()
 
 	return nil
 }
@@ -349,9 +383,71 @@ func (a *App) bindKeys() {
 		ui.KeyRightBracket: ui.NewSharedKeyAction("Go Forward", a.nextCommand, false),
 		ui.KeyDash:         ui.NewSharedKeyAction("Last View", a.lastCommand, false),
 		ui.KeyCtrlA:        ui.NewSharedKeyAction("Aliases", a.aliasCmd, false),
+		ui.KeyZ:            ui.NewSharedKeyAction("Undo", a.undoCmd, true),
+		ui.KeyShiftZ:       ui.NewSharedKeyAction("Redo", a.redoCmd, true),
 		tcell.KeyEnter:     ui.NewKeyAction("Goto", a.gotoCmd, false),
 		ui.KeyCtrlC:        ui.NewKeyAction("Quit", a.quitCmd, false),
 	}))
+}
+
+func (a *App) undoCmd(evt *tcell.EventKey) *tcell.EventKey {
+	return a.rewind(evt, "undid", "cannot undo", (*gitops.History).Undo)
+}
+
+func (a *App) redoCmd(evt *tcell.EventKey) *tcell.EventKey {
+	return a.rewind(evt, "redid", "cannot redo", (*gitops.History).Redo)
+}
+
+// rewind takes one step through the session's own operations, off the event loop as every write does, and reports what
+// it did. A text input keeps the keystroke only while it holds the focus: the status view parks the last commit subject
+// in the buffer without focusing it, and z after a commit has to reach the history.
+func (a *App) rewind(evt *tcell.EventKey, done, failed string, step historyStep) *tcell.EventKey {
+	if a.Prompt().InCmdMode() && a.Prompt().HasFocus() {
+		return evt
+	}
+	work := func() {
+		result, err := a.applyStep(step)
+		onEventLoop(a, func() {
+			a.flashStep(done, failed, result, err)
+			a.reloadTop()
+		})
+	}
+	if a.IsRunning() {
+		go work()
+
+		return nil
+	}
+	work()
+
+	return nil
+}
+
+func (a *App) applyStep(step historyStep) (gitops.Step, error) {
+	history, err := a.UndoHistory()
+	if err != nil {
+		return gitops.Step{}, err
+	}
+
+	return step(history, context.Background())
+}
+
+// flashStep names the operation the step moved or the reason the repository stayed where it was.
+func (a *App) flashStep(done, failed string, step gitops.Step, err error) {
+	switch {
+	case errors.Is(err, gitops.ErrHeadMoved):
+		a.Flash().Warnf("%s: the state has moved since", failed)
+	case err != nil:
+		a.Flash().Warn(err.Error())
+	default:
+		a.Flash().Infof("%s %s, HEAD now %q", done, step.Kind, step.Subject)
+	}
+}
+
+// reloadTop re-reads the rows of the view on top, which a history step leaves stale.
+func (a *App) reloadTop() {
+	if top, ok := a.Content.Top().(reloader); ok {
+		top.reloadRows()
+	}
 }
 
 // ActiveView returns the currently active view.

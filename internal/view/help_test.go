@@ -30,8 +30,9 @@ func TestHelp(t *testing.T) {
 	v := view.NewHelp(app)
 
 	require.NoError(t, v.Init(ctx))
-	// 14 rows: 13 reviewed GENERAL entries plus the table keys routed under the view column.
-	assert.Equal(t, 15, v.GetRowCount())
+	// 15 rows: 13 reviewed GENERAL entries, the Undo and Redo pair this wave binds app-wide, and the table keys
+	// routed under the view column.
+	assert.Equal(t, 16, v.GetRowCount())
 	assert.Equal(t, 8, v.GetColumnCount())
 	// The first menu row names the screen dump view's first hint.
 	assert.NotEmpty(t, strings.TrimSpace(v.GetCell(1, 1).Text))
@@ -209,6 +210,8 @@ func TestHelp_ListsTheGlobalKeysEveryGitViewKeeps(t *testing.T) {
 		"<ctrl-u>":  "Clear Filter",
 		"<ctrl-e>":  "Toggle Header",
 		"<ctrl-g>":  "Toggle Crumbs",
+		"<z>":       "Undo",
+		"<shift-z>": "Redo",
 		"<:q>":      "Quit",
 	}, general)
 }

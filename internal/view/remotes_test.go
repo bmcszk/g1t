@@ -78,14 +78,14 @@ func TestRemotes_PushSendsTheCurrentBranch(t *testing.T) {
 	pressKey(t, v.Actions(), ui.KeyP)
 
 	// then
-	assert.Equal(t, headOf(t, dir), remoteHeadOf(t, dir, "main"))
+	assert.Equal(t, headOf(t, dir), remoteHeadOfMain(t, dir))
 }
 
 func TestRemotes_PushDeclinedLeavesTheRemote(t *testing.T) {
 	// given
 	dir, _ := buildRefsRepo(t)
 	t.Chdir(dir)
-	published := remoteHeadOf(t, dir, "main")
+	published := remoteHeadOfMain(t, dir)
 	writeFile(t, dir, "README.md", "second\n")
 	runGit(t, dir, "commit", "-q", "-am", "second")
 	v := launchRemotes(t)
@@ -97,7 +97,7 @@ func TestRemotes_PushDeclinedLeavesTheRemote(t *testing.T) {
 	pressKey(t, v.Actions(), ui.KeyP)
 
 	// then
-	assert.Equal(t, published, remoteHeadOf(t, dir, "main"))
+	assert.Equal(t, published, remoteHeadOfMain(t, dir))
 	assert.Equal(t, []string{"Push branch"}, answers.titles)
 }
 
@@ -171,9 +171,10 @@ func remoteCells(t *testing.T, v *Remotes, name string) []string {
 	return nil
 }
 
-func remoteHeadOf(t *testing.T, dir, branch string) string {
+// remoteHeadOfMain reads the bare origin's main, the only branch the fixture publishes.
+func remoteHeadOfMain(t *testing.T, dir string) string {
 	t.Helper()
-	fields := strings.Fields(runGit(t, dir, "ls-remote", "origin", branch))
+	fields := strings.Fields(runGit(t, dir, "ls-remote", "origin", "main"))
 	if len(fields) == 0 {
 		return ""
 	}

@@ -20,5 +20,6 @@ func TestAppNew(t *testing.T) {
 	a := view.NewApp(config.NewConfig())
 	_ = a.Init("blee", 10)
 
-	assert.Equal(t, 14, a.GetActions().Len())
+	// 12 bindings up to t4_3 plus the app-level Undo and Redo this wave adds.
+	assert.Equal(t, 16, a.GetActions().Len())
 }
