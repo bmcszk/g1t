@@ -229,3 +229,48 @@ func fileHeaders(lines []gitpipe.DiffLine) []string {
 
 	return headers
 }
+
+// repo is a throwaway worktree whose bytes a test writes directly, for the payloads the pinned fixture cannot carry:
+// CRLF content, a binary blob, and files that end without a newline.
+type repo struct {
+	t   *testing.T
+	dir string
+}
+
+func newRepo(t *testing.T) *repo {
+	t.Helper()
+	r := &repo{t: t, dir: t.TempDir()}
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"config", "user.name", "G1t Test"},
+		{"config", "user.email", "test@example.com"},
+		{"config", "commit.gpgsign", "false"},
+	} {
+		r.git(args...)
+	}
+
+	return r
+}
+
+func (r *repo) git(args ...string) string {
+	r.t.Helper()
+
+	cmd := exec.CommandContext(context.Background(), "git", args...)
+	cmd.Dir = r.dir
+	out, err := cmd.Output()
+	require.NoError(r.t, err, "git %v: %s", args, out)
+
+	return string(out)
+}
+
+func (r *repo) write(name, content string) {
+	r.t.Helper()
+	require.NoError(r.t, os.WriteFile(filepath.Join(r.dir, name), []byte(content), 0o600))
+}
+
+func (r *repo) commitAll() {
+	r.t.Helper()
+	r.git("add", "-A")
+	r.git("commit", "-q", "--allow-empty", "-m", "base commit")
+}

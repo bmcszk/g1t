@@ -19,6 +19,21 @@ func streamLines(ctx context.Context, cmd *git.Command, consume func(string) err
 		return err
 	}
 
+	return drainLines(stream, consume)
+}
+
+// streamRawLines is streamLines with each line handed over exactly as git wrote it, carriage returns included: patch
+// bytes carry the line terminator's CR as content, so a stripped patch would not apply to a CRLF file.
+func streamRawLines(ctx context.Context, cmd *git.Command, consume func(string) error) error {
+	stream, err := cmd.StreamRaw(ctx)
+	if err != nil {
+		return err
+	}
+
+	return drainLines(stream, consume)
+}
+
+func drainLines(stream *git.Stream, consume func(string) error) error {
 	var stderr []string
 	drained := make(chan struct{})
 	go func() {

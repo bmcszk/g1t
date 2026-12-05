@@ -286,3 +286,19 @@ func TestDiffLine_RawRestoresWordDiffLine(t *testing.T) {
 	// then
 	assert.Equal(t, "[-line02-]{+LINE02+}", raw)
 }
+
+func TestDiffRoundTrip_ReassemblesCRLFPatchBytes(t *testing.T) {
+	// given a worktree whose file uses CRLF endings, which git carries through the patch as content
+	r := newRepo(t)
+	r.write("f.txt", "a\r\nb\r\nc\r\n")
+	r.commitAll()
+	r.write("f.txt", "a\r\nB\r\nc\r\n")
+	reference := r.git("diff", "--no-color")
+
+	// when
+	lines, err := gitpipe.DiffWorktree(context.Background(), git.Repo{Path: r.dir}, gitpipe.DiffOpts{})
+	require.NoError(t, err)
+
+	// then the carriage returns survive the round trip
+	assert.Equal(t, reference, reassembled(lines))
+}

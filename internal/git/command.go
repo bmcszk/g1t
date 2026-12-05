@@ -42,10 +42,19 @@ func (r Repo) Version(ctx context.Context) (Version, error) {
 
 // Command is one assembled git invocation.
 type Command struct {
-	path string
-	args []string
-	env  []string
-	err  error
+	path  string
+	args  []string
+	env   []string
+	stdin []byte
+	err   error
+}
+
+// Stdin feeds bytes to the command's standard input, which is how a patch reaches `git apply` on its standard input
+// instead of a file named on the command line.
+func (c *Command) Stdin(data []byte) *Command {
+	c.stdin = data
+
+	return c
 }
 
 // Append adds arguments verbatim: no shell is involved, and empty or NUL-bearing arguments are rejected as unusable.

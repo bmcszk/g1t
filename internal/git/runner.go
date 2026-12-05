@@ -18,6 +18,18 @@ import (
 
 const maxStreamLine = 1 << 20
 
+// scanCarriageLines splits on the line feed only; ScanLines would also eat the carriage return, which is content here.
+func scanCarriageLines(data []byte, atEOF bool) (advance int, token []byte, err error) {
+	if i := bytes.IndexByte(data, '\n'); i >= 0 {
+		return i + 1, data[:i], nil
+	}
+	if atEOF && len(data) > 0 {
+		return len(data), data, nil
+	}
+
+	return 0, nil, nil
+}
+
 // ExitError is a git invocation that exited with a non-zero status. Stderr is filled when the runner owns standard
 // error (Output, Run); a Stream delivers it line by line instead.
 type ExitError struct {
@@ -70,6 +82,7 @@ type Stream struct {
 
 	command *Command
 	ctx     context.Context
+	split   bufio.SplitFunc
 	lines   chan string
 	errors  chan string
 	stop    chan struct{}
@@ -82,6 +95,16 @@ type Stream struct {
 
 // Stream runs the command and starts delivering its output.
 func (c *Command) Stream(ctx context.Context) (*Stream, error) {
+	return c.stream(ctx, bufio.ScanLines)
+}
+
+// StreamRaw runs the command and starts delivering its output with the carriage return kept before the line feed, which
+// a patch reader needs: git treats a CR as content, so dropping it would corrupt a CRLF patch.
+func (c *Command) StreamRaw(ctx context.Context) (*Stream, error) {
+	return c.stream(ctx, scanCarriageLines)
+}
+
+func (c *Command) stream(ctx context.Context, split bufio.SplitFunc) (*Stream, error) {
 	runCtx, cancel := context.WithCancel(ctx)
 	cmd, err := c.prepare(runCtx)
 	if err != nil {
@@ -93,6 +116,7 @@ func (c *Command) Stream(ctx context.Context) (*Stream, error) {
 	stream := &Stream{
 		command: c,
 		ctx:     runCtx,
+		split:   split,
 		lines:   make(chan string),
 		errors:  make(chan string),
 		stop:    make(chan struct{}),
@@ -175,6 +199,7 @@ func (s *Stream) pump(reader io.Reader, out chan<- string) {
 
 	scanner := bufio.NewScanner(reader)
 	scanner.Buffer(make([]byte, 0, bufio.MaxScanTokenSize), maxStreamLine)
+	scanner.Split(s.split)
 	for scanner.Scan() {
 		select {
 		case out <- scanner.Text():
@@ -231,6 +256,9 @@ func (c *Command) prepare(ctx context.Context) (*exec.Cmd, error) {
 	cmd := exec.CommandContext(ctx, "git", c.args...)
 	cmd.Dir = c.path
 	cmd.Env = c.Environ()
+	if c.stdin != nil {
+		cmd.Stdin = bytes.NewReader(c.stdin)
+	}
 	prepareProcess(cmd)
 
 	return cmd, nil

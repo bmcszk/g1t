@@ -47,6 +47,7 @@ type DiffLine struct {
 	NewNo     int
 	Text      string
 	NoNewline bool
+	CRLF      bool
 	Tokens    []WordToken
 }
 
@@ -95,6 +96,9 @@ func (l DiffLine) Raw() string {
 // Emit returns the exact bytes this line contributed to git's output.
 func (l DiffLine) Emit() string {
 	emitted := l.Raw() + "\n"
+	if l.CRLF {
+		emitted = l.Raw() + "\r\n"
+	}
 	if l.NoNewline {
 		emitted += noNewline + "\n"
 	}
@@ -159,7 +163,7 @@ func (o DiffOpts) args() []string {
 
 func parseDiff(ctx context.Context, cmd *git.Command, opts DiffOpts) ([]DiffLine, error) {
 	parser := diffParser{wordDiff: opts.WordDiff}
-	if err := streamLines(ctx, cmd, parser.parse); err != nil {
+	if err := streamRawLines(ctx, cmd, parser.parse); err != nil {
 		return nil, fmt.Errorf("gitpipe: diff: %w", err)
 	}
 
@@ -175,7 +179,25 @@ type diffParser struct {
 	inHunk   bool
 }
 
-func (p *diffParser) parse(line string) error {
+// parse takes one patch line as git wrote it: a trailing carriage return is the line terminator of a CRLF patch, so it
+// is recorded on the line rather than shown, and Emit puts it back.
+func (p *diffParser) parse(raw string) error {
+	line, crlf := strings.CutSuffix(raw, "\r")
+	before := len(p.lines)
+	if err := p.parseLine(line); err != nil {
+		return err
+	}
+	if crlf && len(p.lines) > before {
+		last := &p.lines[len(p.lines)-1]
+		if last.Kind != DiffFileHdr && last.Kind != DiffHunkHdr {
+			last.CRLF = true
+		}
+	}
+
+	return nil
+}
+
+func (p *diffParser) parseLine(line string) error {
 	switch {
 	case line == noNewline:
 		return p.markNoNewline()
