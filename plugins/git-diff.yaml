@@ -1,0 +1,15 @@
+plugins:
+  # The worktree patch of the selected path, which the built-in diff view also draws.
+  git-diff-file:
+    shortCut: Shift-D
+    confirm: false
+    description: "Diff File"
+    scopes:
+      - git/status
+    command: git
+    background: false
+    args:
+      - --no-pager
+      - diff
+      - --
+      - $GIT_FILE

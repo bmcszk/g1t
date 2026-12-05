@@ -64,6 +64,7 @@ func TestValidatePluginDir(t *testing.T) {
 	plugDir := "../../../plugins"
 	ee, err := os.ReadDir(plugDir)
 	require.NoError(t, err)
+	walked := 0
 	for _, e := range ee {
 		if e.IsDir() {
 			continue
@@ -79,7 +80,9 @@ func TestValidatePluginDir(t *testing.T) {
 
 		p := json.NewValidator()
 		require.NoError(t, p.Validate(json.PluginsSchema, bb), e.Name())
+		walked++
 	}
+	require.Positive(t, walked, "the sample plugin dir holds no yaml")
 }
 
 func TestValidateSkinDir(t *testing.T) {

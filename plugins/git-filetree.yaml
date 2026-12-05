@@ -1,0 +1,13 @@
+plugins:
+  # List every tracked file of the repository the session holds, from the worktree root.
+  git-files:
+    shortCut: Shift-F
+    confirm: false
+    description: "Tracked Files"
+    scopes:
+      - all
+    command: sh
+    background: false
+    args:
+      - -c
+      - "cd $GIT_WORKTREE && git ls-files | less"

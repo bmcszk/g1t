@@ -60,6 +60,7 @@ func (t *Tree) Init(ctx context.Context) error {
 	t.path = t.loadPath
 	t.rev = treeRev(t.rev)
 	t.GetTable().SetModel(t.model)
+	t.GetTable().SetEnvFn(t.treeEnv)
 	t.GetTable().SetSortCol(colOrdinal, true)
 	t.GetTable().SetEnterFn(t.enter)
 

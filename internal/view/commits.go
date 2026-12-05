@@ -66,6 +66,7 @@ func (c *Commits) Init(ctx context.Context) error {
 	c.loadPath = c.App().RepoPath()
 	c.path = c.loadPath
 	c.GetTable().SetModel(c.model)
+	c.GetTable().SetEnvFn(c.commitsEnv)
 	c.GetTable().SetSortCol(colOrdinal, true)
 	c.app = c.App()
 	c.worktree = func() (string, error) { return worktreeOf(c.App(), &c.path, c.loadPath) }

@@ -64,6 +64,7 @@ func (s *Status) Init(ctx context.Context) error {
 	s.reload = s.load
 	s.deps = s.dialogs()
 	s.GetTable().SetModel(s.model)
+	s.GetTable().SetEnvFn(s.statusEnv)
 	s.GetTable().SetSortCol(colOrdinal, true)
 
 	return nil

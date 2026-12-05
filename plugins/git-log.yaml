@@ -1,0 +1,15 @@
+plugins:
+  # The commit's own patch, read with git's pager-free plumbing.
+  git-show:
+    shortCut: Shift-S
+    confirm: false
+    description: "Show Commit"
+    scopes:
+      - git/commits
+    command: git
+    background: false
+    args:
+      - --no-pager
+      - show
+      - --stat
+      - $GIT_SHA
