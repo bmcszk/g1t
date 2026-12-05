@@ -1,11 +1,11 @@
 ---
 # g1t-zfyf
 title: README, docs rebrand, install path
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:57:39Z
+updated_at: 2026-12-05T14:15:27Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-pn06
@@ -55,3 +55,12 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 
 ## Decision resolved (owner, 2026-12-05)
 - Install section for v1: `go install github.com/bmcszk/g1t@latest` + build-from-source (`make build`) ONLY. Release-channel table removed (goreleaser dropped to phase 2 — see sd08 ruling); no release-binaries section. Dockerfile/snap sections removed with the same ruling.
+
+## Summary of Changes
+One commit 6b41cdf on feat/readme-docs: README rewritten from scratch (198 lines ≤ 250) — what g1t is, the hand-written keybinding table from the actual views, config quickstart (g1t.yml + per-repo g1t.yml + skins + the root-rename note from t5_4's lane log), install (go install + make build + make hooks), the Attribution section preserved, an honest placeholder for the screenshot set (named anchor, no faked images). Retired: k9s-only assets, FUNDING.yml, change_logs/, every k9scli.io link, CNAME, Dockerfile, snap/. Prose pass: unslop + ponytail applied (PoW-noted).
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): grep gate 0 (with the recorded exact exclusion command in the lane log); wc -l = 198; go build green after the deletions.
+- Push verified: git ls-remote origin feat/readme-docs == local HEAD (6b41cdf).
+- Honest findings (worker, for the parent): NOTICE lives only on the unmerged feat/repo-bootstrap branch — parent recreated it on this chain (custody commit, byte-identical to cfac825's); dead Makefile docker targets (imgx/pushx) + kubectl-stable-version survive (one git rm + Makefile trim at the phase-2 call); assets/logo*.png kept; data.DefaultView "po" fallback leaves a bare non-repo start viewless (README claims nothing about it — record for the follow-up).
+Residual: the screenshot set lands as the f5 reserve task; the owner review is the remaining gate.
