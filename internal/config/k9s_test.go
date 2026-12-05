@@ -197,3 +197,47 @@ func TestK9sLogo(t *testing.T) {
 	k.UI.Logo = ""
 	assert.Empty(t, k.Logo())
 }
+
+func TestK9sNoIconsDefaultsOff(t *testing.T) {
+	// when
+	k := config.NewK9s()
+
+	// then
+	assert.True(t, k.IsNoIcons())
+}
+
+func TestK9sNoIconsConfigTurnsIconsOn(t *testing.T) {
+	// given
+	k := config.NewK9s()
+	k.UI.NoIcons = false
+
+	// then
+	assert.False(t, k.IsNoIcons())
+}
+
+func TestK9sNoIconsFlagForcesIconsOff(t *testing.T) {
+	// given
+	k := config.NewK9s()
+	k.UI.NoIcons = false
+	flags := config.NewFlags()
+	*flags.NoIcons = true
+
+	// when
+	k.Override(flags)
+
+	// then
+	assert.True(t, k.IsNoIcons())
+}
+
+func TestK9sNoIconsFlagLeavesTheConfigAlone(t *testing.T) {
+	// given
+	k := config.NewK9s()
+	k.UI.NoIcons = false
+	flags := config.NewFlags()
+
+	// when
+	k.Override(flags)
+
+	// then
+	assert.False(t, k.IsNoIcons())
+}

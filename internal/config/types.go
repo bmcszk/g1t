@@ -34,7 +34,7 @@ type UI struct {
 	// Reactive toggles reactive ui changes.
 	Reactive bool `json:"reactive" yaml:"reactive"`
 
-	// NoIcons toggles icons display.
+	// NoIcons toggles nerd-font icons; true draws the ASCII fallbacks instead.
 	NoIcons bool `json:"noIcons" yaml:"noIcons"`
 
 	// Invert inverts all skin colors using Oklch lightness inversion.
@@ -55,6 +55,7 @@ type UI struct {
 	UseFullGVRTitle bool `json:"useFullGVRTitle" yaml:"useFullGVRTitle"`
 
 	manualHeadless   *bool
+	manualNoIcons    *bool
 	manualLogoless   *bool
 	manualCrumbsless *bool
 	manualSplashless *bool

@@ -357,3 +357,31 @@ func TestConfigReset(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, string(ee), string(bb))
 }
+
+func TestConfigLoadKeepsIconsOffWhenTheDocumentOmitsNoIcons(t *testing.T) {
+	// given a config document that never names ui.noIcons
+	path := filepath.Join(t.TempDir(), "k9s.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("k9s:\n  ui:\n    headless: true\n"), data.DefaultFileMod))
+	c := mountTestContexts(t)
+
+	// when
+	err := c.Load(path, false)
+
+	// then
+	require.NoError(t, err)
+	assert.True(t, c.K9s.IsNoIcons())
+}
+
+func TestConfigLoadHonoursAnExplicitNoIconsFalse(t *testing.T) {
+	// given a config document that opts into nerd-font icons
+	path := filepath.Join(t.TempDir(), "k9s.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("k9s:\n  ui:\n    noIcons: false\n"), data.DefaultFileMod))
+	c := mountTestContexts(t)
+
+	// when
+	err := c.Load(path, false)
+
+	// then
+	require.NoError(t, err)
+	assert.False(t, c.K9s.IsNoIcons())
+}

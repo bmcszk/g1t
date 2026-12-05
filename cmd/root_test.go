@@ -33,3 +33,20 @@ func TestRootVersionString(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "g1t version v1.2.3\n", out.String())
 }
+
+func TestRootRegistersTheNoIconsFlag(t *testing.T) {
+	// given
+	oldNoIcons := *k9sFlags.NoIcons
+	t.Cleanup(func() {
+		require.NoError(t, rootCmd.Flags().Set("no-icons", "false"))
+		*k9sFlags.NoIcons = oldNoIcons
+	})
+
+	// when
+	err := rootCmd.Flags().Set("no-icons", "true")
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, k9sFlags.NoIcons)
+	assert.True(t, *k9sFlags.NoIcons)
+}

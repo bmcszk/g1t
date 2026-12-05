@@ -183,6 +183,12 @@ func initK9sFlags() {
 		"Turn g1t header off",
 	)
 	rootCmd.Flags().BoolVar(
+		k9sFlags.NoIcons,
+		"no-icons",
+		false,
+		"Turn nerd-font icons off and draw the ASCII fallbacks",
+	)
+	rootCmd.Flags().BoolVar(
 		k9sFlags.Logoless,
 		"logoless",
 		false,

@@ -15,7 +15,7 @@ k9s:
     crumbsless: false
     splashless: false
     reactive: false
-    noIcons: false
+    noIcons: true
     invert: false
     defaultsToFullScreen: false
     useFullGVRTitle: false

@@ -63,6 +63,8 @@ type K9s struct {
 // NewK9s create a new K9s configuration.
 func NewK9s() *K9s {
 	return &K9s{
+		// g1t v1 draws ASCII glyphs by default: a terminal without a nerd font must never see tofu.
+		UI:                 UI{NoIcons: true},
 		RefreshRate:        defaultRefreshRate,
 		GPUVendors:         make(gpuVendors),
 		MaxConnRetry:       defaultMaxConnRetry,
@@ -282,6 +284,7 @@ func (k *K9s) Override(k9sFlags *Flags) {
 	}
 
 	k.UI.manualHeadless = k9sFlags.Headless
+	k.UI.manualNoIcons = k9sFlags.NoIcons
 	k.UI.manualLogoless = k9sFlags.Logoless
 	k.UI.manualCrumbsless = k9sFlags.Crumbsless
 	k.UI.manualSplashless = k9sFlags.Splashless
@@ -307,6 +310,15 @@ func (k *K9s) IsHeadless() bool {
 	}
 
 	return k.UI.Headless
+}
+
+// IsNoIcons returns true when the ui must draw ASCII glyphs instead of nerd-font icons.
+func (k *K9s) IsNoIcons() bool {
+	if IsBoolSet(k.UI.manualNoIcons) {
+		return true
+	}
+
+	return k.UI.NoIcons
 }
 
 // IsLogoless returns logoless setting.

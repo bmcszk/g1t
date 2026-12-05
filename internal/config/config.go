@@ -189,8 +189,26 @@ func (c *Config) Load(path string, force bool) error {
 		errs = errors.Join(errs, fmt.Errorf("main config.yaml load failed: %w", err))
 	}
 	c.Merge(&cfg)
+	c.K9s.UI.NoIcons = noIconsSetting(bb)
 
 	return errs
+}
+
+// noIconsSetting keeps icons off unless the document names ui.noIcons itself, which a transplanted k9s config
+// may not, so a missing key must not switch nerd-font glyphs on behind a terminal that cannot draw them.
+func noIconsSetting(bb []byte) bool {
+	var doc struct {
+		K9s struct {
+			UI struct {
+				NoIcons *bool `yaml:"noIcons"`
+			} `yaml:"ui"`
+		} `yaml:"k9s"`
+	}
+	if err := yaml.Unmarshal(bb, &doc); err != nil || doc.K9s.UI.NoIcons == nil {
+		return true
+	}
+
+	return *doc.K9s.UI.NoIcons
 }
 
 // Save configuration to disk.
