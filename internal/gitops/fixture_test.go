@@ -226,6 +226,12 @@ func (r repo) tree() string {
 	return strings.TrimSpace(r.git("rev-parse", "HEAD^{tree}"))
 }
 
+func (r repo) indexTree() string {
+	r.t.Helper()
+
+	return strings.TrimSpace(r.git("write-tree"))
+}
+
 func (r repo) subject() string {
 	r.t.Helper()
 

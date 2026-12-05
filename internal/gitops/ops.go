@@ -126,12 +126,29 @@ type Ops struct {
 
 	mx       sync.Mutex
 	readOnly bool
-	journal  []OpRecord
+	history  *History
 }
 
 // New returns the write layer of one worktree.
 func New(repo git.Repo, deps Deps) *Ops {
-	return &Ops{repo: repo, deps: deps, versions: new(git.VersionCache)}
+	return &Ops{repo: repo, deps: deps, versions: new(git.VersionCache), history: NewHistory(repo)}
+}
+
+// SetHistory records the operations into history instead of the one this layer opened, which is how every view of a
+// session shares one undo.
+func (o *Ops) SetHistory(history *History) {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+
+	o.history = history
+}
+
+// History returns the undo state behind the journal.
+func (o *Ops) History() *History {
+	o.mx.Lock()
+	defer o.mx.Unlock()
+
+	return o.history
 }
 
 // SetReadOnly opens or closes the write gate, mirroring the app's config flag.
@@ -144,15 +161,7 @@ func (o *Ops) SetReadOnly(readOnly bool) {
 
 // Journal returns the recorded operations, newest first.
 func (o *Ops) Journal() []OpRecord {
-	o.mx.Lock()
-	defer o.mx.Unlock()
-
-	records := make([]OpRecord, len(o.journal))
-	for i, record := range o.journal {
-		records[len(o.journal)-1-i] = record
-	}
-
-	return records
+	return o.History().Records()
 }
 
 // opPlan is one git invocation a write op is about to run.
@@ -179,7 +188,18 @@ func (o *Ops) apply(ctx context.Context, plan *opPlan) (OpRecord, error) {
 	}
 	record := OpRecord{Kind: plan.kind, Before: before, After: after, Undoable: plan.undo, Inverse: inverseOf(plan, before, after)}
 
-	return o.record(&record), nil
+	return o.record(&journalEntry{record: record, forward: o.forwardOf(plan, before)}), nil
+}
+
+// forwardOf is the closure that re-runs the recorded invocation, which is what a redo replays.
+func (o *Ops) forwardOf(plan *opPlan, before Snapshot) Inverse {
+	if !plan.undo {
+		return nil
+	}
+
+	return o.at(plan.kind, before, func(ctx context.Context) error {
+		return o.repo.Command(plan.args...).Stdin(plan.stdin).Run(ctx)
+	})
 }
 
 func inverseOf(plan *opPlan, before, after Snapshot) Inverse {
@@ -191,16 +211,10 @@ func inverseOf(plan *opPlan, before, after Snapshot) Inverse {
 	return plan.inverse(&record)
 }
 
-func (o *Ops) record(record *OpRecord) OpRecord {
-	o.mx.Lock()
-	defer o.mx.Unlock()
+func (o *Ops) record(entry *journalEntry) OpRecord {
+	o.History().Record(entry)
 
-	o.journal = append(o.journal, *record)
-	if len(o.journal) > journalLimit {
-		o.journal = o.journal[len(o.journal)-journalLimit:]
-	}
-
-	return *record
+	return entry.record
 }
 
 // snapshot reads the commit and tree the worktree stands at; an unborn branch yields empty fields.
@@ -236,13 +250,18 @@ func (o *Ops) revParse(ctx context.Context, rev string) (string, error) {
 
 // guarded refuses the inverse once HEAD or the tree moved past the recorded op.
 func (o *Ops) guarded(record *OpRecord, run func(context.Context) error) Inverse {
+	return o.at(record.Kind, record.After, run)
+}
+
+// at refuses the step while HEAD or the tree stands anywhere but want.
+func (o *Ops) at(kind OpKind, want Snapshot, run func(context.Context) error) Inverse {
 	return func(ctx context.Context) error {
 		now, err := o.snapshot(ctx)
 		if err != nil {
 			return err
 		}
-		if now != record.After {
-			return fmt.Errorf("%s: %w", record.Kind, ErrHeadMoved)
+		if now != want {
+			return fmt.Errorf("%s: %w", kind, ErrHeadMoved)
 		}
 
 		return run(ctx)
