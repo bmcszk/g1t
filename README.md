@@ -177,14 +177,44 @@ migration.
 
 <a id="screenshots"></a>
 
-The screenshot set is reproducible and lands after the owner review: commits,
-status and hunk staging, diff, pulse, xray, and a skin gallery, captured from the
-view set above. Until then this section stays empty; the anchor `#screenshots`
-is what the docs and the pull request link to.
+`go run ./hack/shots` renders the set below from a pinned fixture repository
+under a tcell simulation screen (`hack/shots`), so two runs write identical
+bytes. Every image lands in
+[testdata/screenshots](testdata/screenshots).
 
-<!-- TODO(screenshots): replace this section with the captured image set
-     (relative assets/ paths here, absolute raw.githubusercontent.com URLs in the
-     pull request body). -->
+### Commits
+
+![the commits view in the default skin](testdata/screenshots/commits-default.png)
+
+### Status
+
+![the status view in the default skin](testdata/screenshots/status-default.png)
+
+### Diff
+
+![a commit's patch in the default skin](testdata/screenshots/diff-default.png)
+
+### Skin gallery
+
+| skin | commits | status | diff |
+|------|---------|--------|------|
+| default | ![commits, default](testdata/screenshots/commits-default.png) | ![status, default](testdata/screenshots/status-default.png) | ![diff, default](testdata/screenshots/diff-default.png) |
+| dracula | ![commits, dracula](testdata/screenshots/commits-dracula.png) | ![status, dracula](testdata/screenshots/status-dracula.png) | ![diff, dracula](testdata/screenshots/diff-dracula.png) |
+| gruvbox-dark | ![commits, gruvbox-dark](testdata/screenshots/commits-gruvbox-dark.png) | ![status, gruvbox-dark](testdata/screenshots/status-gruvbox-dark.png) | ![diff, gruvbox-dark](testdata/screenshots/diff-gruvbox-dark.png) |
+| nord | ![commits, nord](testdata/screenshots/commits-nord.png) | ![status, nord](testdata/screenshots/status-nord.png) | ![diff, nord](testdata/screenshots/diff-nord.png) |
+| tokyonight | ![commits, tokyonight](testdata/screenshots/commits-tokyonight.png) | ![status, tokyonight](testdata/screenshots/status-tokyonight.png) | ![diff, tokyonight](testdata/screenshots/diff-tokyonight.png) |
+
+### Icons, lanes, pulse, xray
+
+| icons on | icons off |
+|----------|-----------|
+| ![the status view with nerd-font icons](testdata/screenshots/icons-on.png) | ![the status view with ASCII glyphs](testdata/screenshots/icons-off.png) |
+
+![the commit graph lanes](testdata/screenshots/graph-lanes.png)
+
+![the pulse dashboard](testdata/screenshots/pulse.png)
+
+![the xray tree on one path](testdata/screenshots/xray.png)
 
 ## Attribution
 
