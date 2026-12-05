@@ -3,7 +3,10 @@
 
 package model1
 
-import "time"
+import (
+	"strings"
+	"time"
+)
 
 // Row represents a collection of columns.
 type Row struct {
@@ -15,6 +18,21 @@ type Row struct {
 // NewRow returns a new row with initialized fields.
 func NewRow(size int) Row {
 	return Row{Fields: make([]string, size)}
+}
+
+// RowValues names each cell by its lowercased header and the row identity as id, so a custom column expression can
+// read a row by column name.
+func RowValues(h Header, r *Row) map[string]any {
+	vv := make(map[string]any, len(h)+1)
+	vv["id"] = r.ID
+	for i, c := range h {
+		if i >= len(r.Fields) {
+			break
+		}
+		vv[strings.ToLower(c.Name)] = r.Fields[i]
+	}
+
+	return vv
 }
 
 // Labelize returns a new row based on labels.

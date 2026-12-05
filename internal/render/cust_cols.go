@@ -4,7 +4,15 @@
 package render
 
 import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+
+	"github.com/itchyny/gojq"
+
 	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 // ColsSpecs represents a collection of column specification ie NAME:spec|flags.
@@ -26,6 +34,7 @@ func (cc ColsSpecs) parseSpecs() (ColumnSpecs, error) {
 		specs = append(specs, ColumnSpec{
 			Header: def.toHeaderCol(),
 			Spec:   def.spec,
+			JQ:     def.jq,
 		})
 	}
 
@@ -61,6 +70,7 @@ func (r RenderedCol) has(n string) bool {
 type ColumnSpec struct {
 	Header model1.HeaderColumn
 	Spec   string
+	JQ     bool
 }
 
 // ColumnSpecs tracks a collection of column specs.
@@ -86,4 +96,65 @@ func (cc ColumnSpecs) Header(rh model1.Header) model1.Header {
 	}
 
 	return hh
+}
+
+// values resolves the custom columns of one row against its cell map, in spec order.
+func (cc ColumnSpecs) values(o map[string]any) []string {
+	vv := make([]string, 0, len(cc))
+	for _, c := range cc {
+		vv = append(vv, c.value(o))
+	}
+
+	return vv
+}
+
+// value resolves one custom column: a bare name copies that cell, a two-pipe spec runs jq over the row map.
+func (c ColumnSpec) value(o map[string]any) string {
+	if c.Spec == "" {
+		v, ok := o[strings.ToLower(c.Header.Name)]
+		if !ok {
+			return NAValue
+		}
+
+		return fmt.Sprintf("%v", v)
+	}
+	if !c.JQ {
+		slog.Warn("Custom column needs the two-pipe jq spec; left empty", slogs.Name, c.Header.Name)
+
+		return NAValue
+	}
+	v, ok := jqValue(c.Spec, o)
+	if !ok {
+		return NAValue
+	}
+
+	return v
+}
+
+// jqValue runs one jq expression over the row map; the flag reports whether it produced a value.
+func jqValue(spec string, o map[string]any) (string, bool) {
+	q, err := gojq.Parse(spec)
+	if err != nil {
+		slog.Warn("Unable to parse jq expression", slogs.Name, spec, slogs.Error, err)
+
+		return "", false
+	}
+	vv := make([]string, 0, 4)
+	iter := q.Run(o)
+	for v, ok := iter.Next(); ok; v, ok = iter.Next() {
+		if err, isErr := v.(error); isErr {
+			if errors.Is(err, new(gojq.HaltError)) {
+				break
+			}
+			slog.Error("jq expression evaluation failed", slogs.Error, err)
+
+			continue
+		}
+		vv = append(vv, fmt.Sprintf("%v", v))
+	}
+	if len(vv) == 0 {
+		return "", false
+	}
+
+	return strings.Join(vv, ","), true
 }

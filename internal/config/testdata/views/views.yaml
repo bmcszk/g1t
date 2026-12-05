@@ -18,6 +18,19 @@ views:
       - NAME
       - IP
 
+  git/commits:
+    # A custom column that computes needs the two-pipe jq marker: the expression may use a pipe itself, so one more
+    # pipe closes it. The row map carries each cell under its lowercased header name plus `id`, the row identity.
+    columns:
+      - COMMIT
+      - SUBJECT
+      - UP:.subject|ascii_upcase||
+
+  git/status:
+    columns:
+      - STATUS
+      - PATH
+
   bozo:
     columns:
       - DUH

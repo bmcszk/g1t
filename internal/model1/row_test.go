@@ -533,3 +533,22 @@ func TestLess(t *testing.T) {
 		})
 	}
 }
+
+func TestRowValues_NamesEachCellByItsLowercasedHeader(t *testing.T) {
+	// given
+	h := model1.Header{
+		{Name: "COMMIT"},
+		{Name: "SUBJECT"},
+	}
+	r := model1.Row{ID: "4f2a1c9", Fields: []string{"4f2a1c9", "commit two"}}
+
+	// when
+	vv := model1.RowValues(h, &r)
+
+	// then
+	assert.Equal(t, map[string]any{
+		"id":      "4f2a1c9",
+		"commit":  "4f2a1c9",
+		"subject": "commit two",
+	}, vv)
+}

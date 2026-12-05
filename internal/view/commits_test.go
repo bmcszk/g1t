@@ -6,6 +6,7 @@ package view
 import (
 	"fmt"
 	"os/exec"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -407,4 +408,27 @@ func TestCommits_KeepsTheLaneColorAcrossARefresh(t *testing.T) {
 		fg, _, _ := c.Style.Decompose()
 		assert.Equal(t, before[v.GetTable().GetCell(row, 1).Text], fg, "cell %d changed color", row)
 	}
+}
+
+func TestCommits_CustomJQColumnComputesOnEachRow(t *testing.T) {
+	// given the sample views config is the session's views.yaml
+	sample, err := filepath.Abs("../../internal/config/testdata/views/views.yaml")
+	require.NoError(t, err)
+	config.AppViewsFile = sample
+	t.Cleanup(func() { config.AppViewsFile = "" })
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	a := newViewApp(t)
+	require.NoError(t, a.RefreshCustomViews())
+	v := launchCommitsIn(t, a)
+
+	// when
+	v.Start()
+
+	// then
+	assert.Contains(t, v.GetTable().GetCell(0, 0).Text, "COMMIT")
+	assert.Contains(t, v.GetTable().GetCell(0, 1).Text, "SUBJECT")
+	assert.Contains(t, v.GetTable().GetCell(0, 2).Text, "UP")
+	assert.Equal(t, "commit two", strings.TrimSpace(v.GetTable().GetCell(1, 1).Text))
+	assert.Equal(t, "COMMIT TWO", strings.TrimSpace(v.GetTable().GetCell(1, 2).Text))
 }

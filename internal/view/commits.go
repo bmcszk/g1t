@@ -332,12 +332,12 @@ func (c *Commits) load() {
 	}
 	page := commitPage(rows)
 	lanes := c.App().Styles.Views().Graph.Lanes
-	events, err := commitEvents(page, lanes)
+	events, err := commitEvents(page, lanes, c.GetTable().GetViewSetting())
 	if err != nil {
 		c.App().Flash().Err(err)
 		return
 	}
-	c.GetTable().SetColorerFn(commitRenderer(page, lanes).ColorerFunc())
+	c.GetTable().SetColorerFn(commitRenderer(page, lanes, c.GetTable().GetViewSetting()).ColorerFunc())
 	c.model.Update(c.tableData(events))
 	c.draw()
 }
@@ -371,7 +371,7 @@ func (c *Commits) readPage() ([]dao.CommitRow, error) {
 }
 
 func (c *Commits) tableData(events *model1.RowEvents) *model1.TableData {
-	header := commitHeader()
+	header := commitHeader(c.GetTable().GetViewSetting())
 	data := model1.NewTableDataWithRows(commitCmd, header, events)
 	data.SetHeader(c.path, header)
 
@@ -380,14 +380,19 @@ func (c *Commits) tableData(events *model1.RowEvents) *model1.TableData {
 
 // commitHeader appends a hidden log-order column: the table sorts rows, and sorting a visible column would
 // reorder the page away from `git log` and break the graph lanes drawn from it.
-func commitHeader() model1.Header {
-	return append(render.NewCommit(nil).Header(""), model1.HeaderColumn{Name: colOrdinal, Attrs: model1.Attrs{Hide: true}})
+func commitHeader(vs *config.ViewSetting) model1.Header {
+	r := render.NewCommit(nil)
+	r.SetViewSetting(vs)
+
+	return append(r.Header(""), model1.HeaderColumn{Name: colOrdinal, Attrs: model1.Attrs{Hide: true}})
 }
 
-// commitRenderer builds the page renderer with the skin's lane palette behind the graph column.
-func commitRenderer(page []render.CommitRes, lanes config.Colors) *render.Commit {
+// commitRenderer builds the page renderer with the skin's lane palette behind the graph column and the view's custom
+// columns in front of it.
+func commitRenderer(page []render.CommitRes, lanes config.Colors, vs *config.ViewSetting) *render.Commit {
 	c := render.NewCommit(page)
 	c.SetLanePalette(laneHexes(lanes))
+	c.SetViewSetting(vs)
 
 	return c
 }
@@ -418,13 +423,13 @@ func commitPage(rows []dao.CommitRow) []render.CommitRes {
 	return page
 }
 
-func commitEvents(page []render.CommitRes, lanes config.Colors) (*model1.RowEvents, error) {
+func commitEvents(page []render.CommitRes, lanes config.Colors, vs *config.ViewSetting) (*model1.RowEvents, error) {
 	oo := make([]resource.Object, 0, len(page))
 	for _, res := range page {
 		oo = append(oo, res)
 	}
 	rendered := make(model1.Rows, len(oo))
-	if err := model1.Hydrate("", oo, rendered, commitRenderer(page, lanes)); err != nil {
+	if err := model1.Hydrate("", oo, rendered, commitRenderer(page, lanes, vs)); err != nil {
 		return nil, fmt.Errorf("render commits: %w", err)
 	}
 	ee := make([]model1.RowEvent, 0, len(rendered))

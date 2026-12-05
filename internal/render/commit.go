@@ -67,9 +67,9 @@ func (c *Commit) SetLanePalette(lanes []string) {
 	c.lanes = lanes
 }
 
-// Header returns a header row.
-func (Commit) Header(string) model1.Header {
-	return defaultCommitHeader
+// Header returns a header row, with the view's custom columns in front of the log columns.
+func (c *Commit) Header(_ string) model1.Header {
+	return c.doHeader(defaultCommitHeader)
 }
 
 // Render renders one commit to screen.
@@ -88,6 +88,7 @@ func (c *Commit) Render(o resource.Object, _ string, r *model1.Row) error {
 		res.Author,
 		res.Date.Format(commitDateFormat),
 	)
+	c.applyCustomColumns(defaultCommitHeader, r)
 
 	return nil
 }
