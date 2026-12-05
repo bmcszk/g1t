@@ -1,11 +1,11 @@
 ---
 # g1t-crjq
 title: 'Program E2E: the whole loop on one fixture clone'
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-05T14:54:42Z
-updated_at: 2026-12-05T14:54:42Z
+updated_at: 2026-12-05T16:15:12Z
 parent: g1t-j8ne
 ---
 
@@ -35,3 +35,11 @@ brainer pass owed — inherited from the goal epic triage (batch-09 + fix-verifi
 Estimate: 4h human dev
 Measurement: ×3 green; the golden matches
 Do not touch: production behavior — test file(s) only
+
+## Summary of Changes
+One commit 1249242 on feat-program-e2e: internal/view/e2e_program_test.go — the goal epic's program E2E: ONE recorded key-script on ONE fixture clone (+ a real second clone as the remote) driving the real app: browse commits → stage a hunk → commit → amend → interactive rebase (reorder via the sequence-editor --todo/--out seam stubs) → stash → push/pull → commit undo via the reflog view. Git-plumbing assertions per step + a committed golden; each step's comment names its owning feature.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): the program loop ×3 consecutive green; repo-wide 24 ok lines; build/vet green; push verified (ls-remote == local HEAD 2f894f0 after the ledger commit).
+- Honest findings: (1) the loop's z after push/pull is a REFUSAL by design (the newest journal entry is fetch, undo:false — t4_4's AC 3 family; the loop's real undo is the commit taken back via the reflog view); (2) a PRE-EXISTING FLAKE found: TestStatus_ShiftZReplaysTheCommitItTookBack fails ~1 in 8 (unpinned committer date; deterministic repro with a 1.1s gap, 40-iteration probe) — filed as a bugs-epic draft by the parent.
+Residual: none for this bean; the goal epic's mechanical ACs are all met.
