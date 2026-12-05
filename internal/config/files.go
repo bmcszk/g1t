@@ -112,10 +112,14 @@ func InitLogLoc() error {
 // InitLocs initializes k9s artifacts locations.
 func InitLocs() error {
 	if isEnvSet(K9sEnvConfigDir) {
-		return initK9sEnvLocs()
+		if err := initK9sEnvLocs(); err != nil {
+			return err
+		}
+	} else if err := initXDGLocs(); err != nil {
+		return err
 	}
 
-	return initXDGLocs()
+	return InitLogLoc()
 }
 
 func initK9sEnvLocs() error {

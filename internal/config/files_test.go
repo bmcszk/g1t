@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func TestInitLogLoc(t *testing.T) {
@@ -58,6 +59,71 @@ func TestInitLogLoc(t *testing.T) {
 			require.NoError(t, os.RemoveAll(config.AppLogFile))
 		})
 	}
+}
+
+func TestInitLocs_SetsACreatableLogFileUnderTheXDGStateHome(t *testing.T) {
+	// given
+	isolateLocations(t)
+
+	// when
+	require.NoError(t, config.InitLocs())
+
+	// then
+	assert.Equal(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "g1t", "k9s.log"), config.AppLogFile)
+	require.NoError(t, openLogFile(config.AppLogFile))
+}
+
+func TestInitLocs_SetsACreatableLogFileUnderTheLogsEnvDir(t *testing.T) {
+	// given
+	isolateLocations(t)
+	logsDir := t.TempDir()
+	t.Setenv(config.K9sEnvLogsDir, logsDir)
+
+	// when
+	require.NoError(t, config.InitLocs())
+
+	// then
+	assert.Equal(t, filepath.Join(logsDir, "k9s.log"), config.AppLogFile)
+	require.NoError(t, openLogFile(config.AppLogFile))
+}
+
+func TestInitLocs_FallsBackToATmpLogFileUnderTheConfigEnvDir(t *testing.T) {
+	// given
+	isolateLocations(t)
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv(config.K9sEnvConfigDir, t.TempDir())
+	tmpDir, err := config.UserTmpDir()
+	require.NoError(t, err)
+
+	// when
+	require.NoError(t, config.InitLocs())
+
+	// then
+	assert.Equal(t, filepath.Join(tmpDir, "k9s.log"), config.AppLogFile)
+	require.NoError(t, openLogFile(config.AppLogFile))
+}
+
+// isolateLocations points every XDG root and both loc env vars at fresh temp dirs, so a test reads no real HOME.
+func isolateLocations(t *testing.T) {
+	t.Helper()
+	t.Cleanup(xdg.Reload)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv(config.K9sEnvConfigDir, "")
+	t.Setenv(config.K9sEnvLogsDir, "")
+	xdg.Reload()
+}
+
+func openLogFile(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, data.DefaultFileMod)
+	if err != nil {
+		return err
+	}
+
+	return f.Close()
 }
 
 func TestSkinFileFromName(t *testing.T) {

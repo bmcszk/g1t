@@ -32,6 +32,7 @@ const (
 var (
 	version, commit, date, skipLatestRevCheck = "dev", "dev", "n/a", ""
 	k9sFlags                                  *config.Flags
+	initLocsErr                               error
 
 	rootCmd = &cobra.Command{
 		Use:     appName,
@@ -55,6 +56,7 @@ func init() {
 
 	rootCmd.SetVersionTemplate("g1t version {{.Version}}\n")
 	rootCmd.AddCommand(versionCmd(), infoCmd(), sequenceEditorCmd())
+	initLocsErr = config.InitLocs()
 	initK9sFlags()
 }
 
@@ -66,8 +68,8 @@ func Execute() {
 }
 
 func run(*cobra.Command, []string) error {
-	if err := config.InitLocs(); err != nil {
-		return err
+	if initLocsErr != nil {
+		return initLocsErr
 	}
 	logFile, err := os.OpenFile(
 		*k9sFlags.LogFile,
