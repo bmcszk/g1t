@@ -19,7 +19,7 @@ func (o *Ops) CreateBranch(ctx context.Context, name, startPoint string) (OpReco
 		args = append(args, startPoint)
 	}
 
-	return o.apply(ctx, opPlan{
+	return o.apply(ctx, &opPlan{
 		kind: OpBranchCreate,
 		args: args,
 		undo: true,
@@ -44,7 +44,7 @@ func (o *Ops) Checkout(ctx context.Context, name string) (OpRecord, error) {
 		return OpRecord{}, fmt.Errorf("%s: %w", OpCheckout, ErrAlreadyOnBranch)
 	}
 
-	return o.apply(ctx, opPlan{
+	return o.apply(ctx, &opPlan{
 		kind: OpCheckout,
 		args: []string{"checkout", name},
 		undo: true,
@@ -81,7 +81,7 @@ func (o *Ops) DeleteBranch(ctx context.Context, name string, force bool) (OpReco
 		flag = "-D"
 	}
 
-	return o.apply(ctx, opPlan{kind: OpBranchDelete, args: []string{branchCmd, flag, name}})
+	return o.apply(ctx, &opPlan{kind: OpBranchDelete, args: []string{branchCmd, flag, name}})
 }
 
 // RenameBranch renames a branch without touching the worktree.
@@ -90,7 +90,7 @@ func (o *Ops) RenameBranch(ctx context.Context, oldName, newName string) (OpReco
 		return OpRecord{}, err
 	}
 
-	return o.apply(ctx, opPlan{
+	return o.apply(ctx, &opPlan{
 		kind: OpBranchRename,
 		args: []string{branchCmd, messageFlag, oldName, newName},
 		undo: true,
@@ -111,7 +111,7 @@ func (o *Ops) SetUpstream(ctx context.Context, branch, upstream string) (OpRecor
 		return OpRecord{}, fmt.Errorf("%s: %w", OpBranchUpstream, ErrNoBranch)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpBranchUpstream, args: []string{branchCmd, "--set-upstream-to=" + upstream, branch}})
+	return o.apply(ctx, &opPlan{kind: OpBranchUpstream, args: []string{branchCmd, "--set-upstream-to=" + upstream, branch}})
 }
 
 // DeleteRemoteBranch deletes the branch on a shared remote; the caller has to type remote/branch back to approve it.
@@ -127,7 +127,7 @@ func (o *Ops) DeleteRemoteBranch(ctx context.Context, remote, branch string) (Op
 		return OpRecord{}, fmt.Errorf("%s: %w", OpRemoteBranchDelete, ErrDeclined)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpRemoteBranchDelete, args: []string{pushCmd, "--delete", remote, branch}})
+	return o.apply(ctx, &opPlan{kind: OpRemoteBranchDelete, args: []string{pushCmd, "--delete", remote, branch}})
 }
 
 func (o *Ops) refuseHead(ctx context.Context, name string) error {

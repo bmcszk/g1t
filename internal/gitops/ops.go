@@ -69,6 +69,7 @@ var (
 	ErrNoTag           = errors.New("no tag named")
 	ErrNoRevision      = errors.New("no revision named")
 	ErrStashMoved      = errors.New("the stash entry is no longer the newest one")
+	ErrNoPatch         = errors.New("no patch given")
 )
 
 // Confirmer asks the user to approve one operation; a false answer leaves the repository untouched.
@@ -146,16 +147,17 @@ func (o *Ops) Journal() []OpRecord {
 type opPlan struct {
 	kind    OpKind
 	args    []string
+	stdin   []byte
 	undo    bool
 	inverse func(record *OpRecord) Inverse
 }
 
-func (o *Ops) apply(ctx context.Context, plan opPlan) (OpRecord, error) {
+func (o *Ops) apply(ctx context.Context, plan *opPlan) (OpRecord, error) {
 	before, err := o.snapshot(ctx)
 	if err != nil {
 		return OpRecord{}, err
 	}
-	runErr := o.repo.Command(plan.args...).Run(ctx)
+	runErr := o.repo.Command(plan.args...).Stdin(plan.stdin).Run(ctx)
 	if runErr != nil {
 		return OpRecord{}, runErr
 	}
@@ -168,7 +170,7 @@ func (o *Ops) apply(ctx context.Context, plan opPlan) (OpRecord, error) {
 	return o.record(&record), nil
 }
 
-func inverseOf(plan opPlan, before, after Snapshot) Inverse {
+func inverseOf(plan *opPlan, before, after Snapshot) Inverse {
 	if !plan.undo || plan.inverse == nil {
 		return nil
 	}

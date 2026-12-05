@@ -24,7 +24,7 @@ func (o *Ops) ResetHard(ctx context.Context, rev string) (OpRecord, error) {
 		return OpRecord{}, fmt.Errorf("%s: %w", OpResetHard, ErrDeclined)
 	}
 
-	return o.apply(ctx, opPlan{
+	return o.apply(ctx, &opPlan{
 		kind: OpResetHard,
 		args: []string{"reset", "--hard", rev},
 		undo: true,

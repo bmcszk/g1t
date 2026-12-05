@@ -21,7 +21,7 @@ func (o *Ops) StashPush(ctx context.Context, message string) (OpRecord, error) {
 		return OpRecord{}, fmt.Errorf("%s: %w", OpStashPush, err)
 	}
 
-	return o.apply(ctx, opPlan{
+	return o.apply(ctx, &opPlan{
 		kind: OpStashPush,
 		args: pushArgs(message),
 		undo: true,
@@ -39,7 +39,7 @@ func (o *Ops) StashPop(ctx context.Context, ref string) (OpRecord, error) {
 		return OpRecord{}, err
 	}
 
-	return o.apply(ctx, opPlan{kind: OpStashPop, args: entryArgs("pop", ref)})
+	return o.apply(ctx, &opPlan{kind: OpStashPop, args: entryArgs("pop", ref)})
 }
 
 // StashApply applies the entry and keeps it in the stash list.
@@ -48,7 +48,7 @@ func (o *Ops) StashApply(ctx context.Context, ref string) (OpRecord, error) {
 		return OpRecord{}, err
 	}
 
-	return o.apply(ctx, opPlan{kind: OpStashApply, args: entryArgs("apply", ref)})
+	return o.apply(ctx, &opPlan{kind: OpStashApply, args: entryArgs("apply", ref)})
 }
 
 // StashBranch creates name at the stash base and applies the entry there, dropping it once the branch took it.
@@ -64,7 +64,7 @@ func (o *Ops) StashBranch(ctx context.Context, name, ref string) (OpRecord, erro
 		args = append(args, ref)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpStashBranch, args: args})
+	return o.apply(ctx, &opPlan{kind: OpStashBranch, args: args})
 }
 
 // StashDrop removes the entry for good.
@@ -76,7 +76,7 @@ func (o *Ops) StashDrop(ctx context.Context, ref string) (OpRecord, error) {
 		return OpRecord{}, fmt.Errorf("%s: %w", OpStashDrop, ErrDeclined)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpStashDrop, args: entryArgs("drop", ref)})
+	return o.apply(ctx, &opPlan{kind: OpStashDrop, args: entryArgs("drop", ref)})
 }
 
 // popNewestStash undoes a push only while our entry is still the newest one.

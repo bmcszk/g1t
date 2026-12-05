@@ -18,7 +18,7 @@ func (o *Ops) Stage(ctx context.Context, paths ...string) (OpRecord, error) {
 		return OpRecord{}, err
 	}
 
-	return o.apply(ctx, opPlan{
+	return o.apply(ctx, &opPlan{
 		kind: OpStage,
 		args: append([]string{"add", endOfOptions}, named...),
 		undo: true,
@@ -41,7 +41,7 @@ func (o *Ops) Unstage(ctx context.Context, paths ...string) (OpRecord, error) {
 		return OpRecord{}, fmt.Errorf("%s: %w", OpUnstage, err)
 	}
 
-	return o.apply(ctx, opPlan{
+	return o.apply(ctx, &opPlan{
 		kind: OpUnstage,
 		args: args,
 		undo: true,
@@ -66,7 +66,7 @@ func (o *Ops) DiscardUnstaged(ctx context.Context, paths ...string) (OpRecord, e
 		return OpRecord{}, fmt.Errorf("%s: %w", OpDiscardUnstaged, err)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpDiscardUnstaged, args: append([]string{"restore", endOfOptions}, named...)})
+	return o.apply(ctx, &opPlan{kind: OpDiscardUnstaged, args: append([]string{"restore", endOfOptions}, named...)})
 }
 
 // DiscardUntracked deletes the untracked paths; the caller has to type the path list back to approve it.
@@ -80,7 +80,7 @@ func (o *Ops) DiscardUntracked(ctx context.Context, paths ...string) (OpRecord, 
 		return OpRecord{}, fmt.Errorf("%s: %w", OpDiscardUntracked, ErrDeclined)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpDiscardUntracked, args: append([]string{"clean", "-f", endOfOptions}, named...)})
+	return o.apply(ctx, &opPlan{kind: OpDiscardUntracked, args: append([]string{"clean", "-f", endOfOptions}, named...)})
 }
 
 func (o *Ops) restoreIndex(ctx context.Context, paths []string) error {
@@ -99,7 +99,7 @@ func (o *Ops) unstageArgs(ctx context.Context, paths []string) ([]string, error)
 		return nil, err
 	}
 	if head == "" {
-		return append([]string{"rm", "-r", "--cached", "--force", endOfOptions}, paths...), nil
+		return append([]string{"rm", "-r", cachedFlag, "--force", endOfOptions}, paths...), nil
 	}
 	if err := o.requireRestore(ctx); err != nil {
 		return nil, err

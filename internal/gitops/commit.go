@@ -26,7 +26,7 @@ func (o *Ops) Commit(ctx context.Context, message string) (OpRecord, error) {
 		return OpRecord{}, fmt.Errorf("%s: %w", OpCommit, err)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpCommit, args: []string{"commit", messageFlag, text}, undo: true, inverse: o.rewrite})
+	return o.apply(ctx, &opPlan{kind: OpCommit, args: []string{"commit", messageFlag, text}, undo: true, inverse: o.rewrite})
 }
 
 // Amend replaces the newest commit, keeping its tree unless something is staged; an empty message opens the editor
@@ -44,7 +44,7 @@ func (o *Ops) Amend(ctx context.Context, message string) (OpRecord, error) {
 		return OpRecord{}, fmt.Errorf("%s: %w", OpAmend, err)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpAmend, args: []string{"commit", "--amend", messageFlag, text}, undo: true, inverse: o.rewrite})
+	return o.apply(ctx, &opPlan{kind: OpAmend, args: []string{"commit", "--amend", messageFlag, text}, undo: true, inverse: o.rewrite})
 }
 
 func (o *Ops) lastMessage(ctx context.Context) (string, error) {

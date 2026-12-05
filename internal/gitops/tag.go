@@ -22,7 +22,7 @@ func (o *Ops) CreateTag(ctx context.Context, name, message string) (OpRecord, er
 		args = append(args, messageFlag, message)
 	}
 
-	return o.apply(ctx, opPlan{
+	return o.apply(ctx, &opPlan{
 		kind: OpTagCreate,
 		args: args,
 		undo: true,
@@ -46,7 +46,7 @@ func (o *Ops) DeleteTag(ctx context.Context, name string) (OpRecord, error) {
 		return OpRecord{}, fmt.Errorf("%s: %w", OpTagDelete, ErrDeclined)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpTagDelete, args: []string{"tag", "-d", name}})
+	return o.apply(ctx, &opPlan{kind: OpTagDelete, args: []string{"tag", "-d", name}})
 }
 
 // PushTag publishes name to the remote after a confirm.
@@ -64,5 +64,5 @@ func (o *Ops) PushTag(ctx context.Context, remote, name string) (OpRecord, error
 		return OpRecord{}, fmt.Errorf("%s: %w", OpTagPush, ErrDeclined)
 	}
 
-	return o.apply(ctx, opPlan{kind: OpTagPush, args: []string{pushCmd, remote, "refs/tags/" + name}})
+	return o.apply(ctx, &opPlan{kind: OpTagPush, args: []string{pushCmd, remote, "refs/tags/" + name}})
 }
