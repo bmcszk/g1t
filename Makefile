@@ -40,9 +40,6 @@ build:                   ## Builds the CLI
 	-ldflags "-w -s -X ${PACKAGE}/cmd.version=${VERSION} -X ${PACKAGE}/cmd.commit=${GIT_REV} -X ${PACKAGE}/cmd.date=${DATE}" \
 	-a -tags=${GO_TAGS} -o ${OUTPUT_BIN} main.go
 
-kubectl-stable-version:  ## Get kubectl latest stable version
-	@curl -s https://storage.googleapis.com/kubernetes-release/release/stable.txt
-
 imgx:                    ## Build Docker Image, tagged with both VERSION and latest
 	@docker buildx build --platform ${BUILD_PLATFORMS} --rm -t ${IMAGE} -t ${IMAGE_LATEST} --load .
 
