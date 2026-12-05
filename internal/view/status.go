@@ -35,6 +35,7 @@ type Status struct {
 	path     string
 	loadPath string
 	rows     map[string]dao.StatusRow
+	state    gitops.OpState
 }
 
 // NewStatus returns a new status view.
@@ -83,6 +84,7 @@ func (s *Status) bindKeys(aa *ui.KeyActions) {
 		ui.KeyC:        ui.NewKeyAction("Commit", s.commitCmd, true),
 		ui.KeyShiftA:   ui.NewKeyAction("Amend", s.amendCmd, true),
 		ui.KeyS:        ui.NewKeyAction("Stash", s.stashCmd, true),
+		ui.KeyM:        ui.NewKeyAction("Merge/Rebase Menu", s.opMenuCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("View Diff", s.diffCmd, true),
 	})
 }
@@ -152,6 +154,31 @@ func (s *Status) diffCmd(*tcell.EventKey) *tcell.EventKey {
 	openDiff(s.App(), "", row.Path, row.Section == dao.StatusSectionStaged)
 
 	return nil
+}
+
+// opMenuCmd offers the steps the operation in progress accepts, and runs the one the user picks.
+func (s *Status) opMenuCmd(*tcell.EventKey) *tcell.EventKey {
+	kind := s.state.Kind
+	if kind == gitops.StateIdle {
+		s.App().Flash().Warn("No merge, rebase, or cherry-pick in progress")
+
+		return nil
+	}
+	s.chooseThen(string(kind)+" in progress", gitops.Labels(kind), func(index int, picked bool) {
+		s.runStep(gitops.Steps(kind)[index], picked)
+	})
+
+	return nil
+}
+
+// runStep runs the picked menu command through the write seam, which reloads the view once git returned.
+func (s *Status) runStep(step gitops.OpStep, picked bool) {
+	if !picked {
+		return
+	}
+	s.write(func(ctx context.Context, ops *gitops.Ops) error {
+		return ops.RunStep(ctx, step)
+	})
 }
 
 func (s *Status) stashCmd(*tcell.EventKey) *tcell.EventKey {
@@ -242,7 +269,8 @@ func (s *Status) load() {
 		return
 	}
 	s.keepRows(events, rows)
-	s.GetTable().Extras = dirtyHeader(s.path, dao.DirtyCount(rows))
+	s.loadState()
+	s.GetTable().Extras = s.header(dao.DirtyCount(rows))
 	s.model.Update(s.tableData(events))
 	s.draw()
 }
@@ -302,6 +330,32 @@ func (s *Status) tableData(events *model1.RowEvents) *model1.TableData {
 // the staged, unstaged, untracked grouping the loader hands over.
 func statusHeader() model1.Header {
 	return append(render.Status{}.Header(""), model1.HeaderColumn{Name: colOrdinal, Attrs: model1.Attrs{Hide: true}})
+}
+
+// loadState reads the operation the worktree stands in, which the header banner and the menu both answer from.
+func (s *Status) loadState() {
+	path, err := s.worktree()
+	if err != nil {
+		return
+	}
+	state, open, err := gitops.New(git.Repo{Path: path}, s.deps).InProgress(context.Background())
+	if err != nil || !open {
+		s.state = gitops.OpState{}
+
+		return
+	}
+	s.state = state
+}
+
+// header names the operation in progress with the steps that finish it, then the worktree and its change count. The
+// banner leads because the title is cut at the right edge, and the operation is the part the user must not miss.
+func (s *Status) header(dirty int) string {
+	if s.state.Kind == gitops.StateIdle {
+		return dirtyHeader(s.path, dirty)
+	}
+
+	return fmt.Sprintf("%s %s %s: %s", statusDirtyMarker, strings.ToUpper(string(s.state.Kind)),
+		strings.Join(gitops.Labels(s.state.Kind), " / "), dirtyHeader(s.path, dirty))
 }
 
 // dirtyHeader marks the worktree path with the number of changed paths while the tree is dirty.

@@ -35,6 +35,7 @@ func (w *writeSeam) dialogs() gitops.Deps {
 		Confirm: w.confirm,
 		Ack:     w.acknowledge,
 		Editor:  w.edit,
+		Suspend: w.handOver,
 	}
 }
 
@@ -127,6 +128,27 @@ func (w *writeSeam) choose(title string, options []string) (int, bool) {
 	return index, index >= 0
 }
 
+// chooseThen reports the picked option to a callback instead of returning it: the dialog answers on a later keystroke,
+// so a caller on the event loop must leave the loop free to deliver it. Without a terminal there is nothing to pick.
+func (w *writeSeam) chooseThen(title string, options []string, done func(index int, picked bool)) {
+	if w.pick != nil {
+		done(w.pick(title, options))
+
+		return
+	}
+	if !w.app.IsRunning() {
+		done(-1, false)
+
+		return
+	}
+	w.onLoop(func() {
+		d := w.app.Styles.Dialog()
+		dialog.ShowSelection(&d, w.app.Content.Pages, title, options, func(index int) {
+			done(index, index >= 0)
+		})
+	})
+}
+
 // ask gates one action through the injected confirmer, so a test can decline without a terminal.
 func (w *writeSeam) ask(title, body string) bool {
 	if w.deps.Confirm != nil {
@@ -173,6 +195,20 @@ func reply(answer chan<- bool, value bool) func() {
 		default:
 		}
 	}
+}
+
+// handOver stands aside while a git child owns the terminal, which is how the sequence editor runs; before the app
+// runs, as in a test, the program runs inline.
+func (w *writeSeam) handOver(run func() error) error {
+	if !w.app.IsRunning() {
+		return run()
+	}
+	var runErr error
+	w.app.Halt()
+	defer w.app.Resume()
+	w.app.Suspend(func() { runErr = run() })
+
+	return runErr
 }
 
 // edit hands the terminal to the editor git resolved and comes back once the user closed it.
