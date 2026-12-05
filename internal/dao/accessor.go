@@ -19,6 +19,7 @@ var accessors = Accessors{
 	gitReflogGVR:   new(GitReflog),
 	gitTreeGVR:     new(GitTree),
 	gitBlobGVR:     new(GitBlob),
+	gitSummaryGVR:  NewGitSummary(nil, DefaultSummarySince),
 }
 
 // Accessors represents a collection of dao accessors.
