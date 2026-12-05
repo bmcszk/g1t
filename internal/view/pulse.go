@@ -210,8 +210,17 @@ func (p *Pulse) StylesChanged(s *config.Styles) {
 	}
 }
 
-// PulseChanged draws one reading on its chart.
+// PulseChanged draws one reading on its chart; the watcher ticks off the event loop, so the repaint is queued there.
 func (p *Pulse) PulseChanged(point model.HealthPoint) {
+	onEventLoop(p.app, func() { p.drawPoint(point) })
+}
+
+// PulseFailed reports a repo-health read failure.
+func (p *Pulse) PulseFailed(err error) {
+	onEventLoop(p.app, func() { p.app.Flash().Err(err) })
+}
+
+func (p *Pulse) drawPoint(point model.HealthPoint) {
 	chart, ok := p.charts[point.Label]
 	if !ok {
 		return
@@ -222,11 +231,6 @@ func (p *Pulse) PulseChanged(point model.HealthPoint) {
 	}
 	chart.SetMax(float64(max(point.Value, 1)))
 	chart.AddMetric(time.Now(), float64(point.Value))
-}
-
-// PulseFailed reports a repo-health read failure.
-func (p *Pulse) PulseFailed(err error) {
-	p.app.Flash().Err(err)
 }
 
 func (p *Pulse) bindKeys() {
