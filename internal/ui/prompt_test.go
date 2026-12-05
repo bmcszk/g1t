@@ -6,11 +6,12 @@ package ui_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func TestCmdNew(t *testing.T) {
@@ -24,26 +25,26 @@ func TestCmdNew(t *testing.T) {
 			mode:   ':',
 			noIcon: true,
 			kind:   model.CommandBuffer,
-			e:      " > [::b]blee\n",
+			e:      ">> [::b]blee",
 		},
 
 		"cmd-ic": {
 			mode: ':',
 			kind: model.CommandBuffer,
-			e:    "🐶> [::b]blee\n",
+			e:    "\uea85> [::b]blee",
 		},
 
 		"search": {
 			mode:   '/',
 			kind:   model.FilterBuffer,
 			noIcon: true,
-			e:      " / [::b]blee\n",
+			e:      "// [::b]blee",
 		},
 
 		"search-ic": {
 			mode: '/',
 			kind: model.FilterBuffer,
-			e:    "🐩/ [::b]blee\n",
+			e:    "\uea6d/ [::b]blee",
 		},
 	}
 
@@ -71,7 +72,7 @@ func TestCmdUpdate(t *testing.T) {
 	m.SetText("blee", "", true)
 	m.Add('!')
 
-	assert.Equal(t, "\x00\x00 [::b]blee!\n", v.GetText(false))
+	assert.Equal(t, "\x00 [::b]blee!", v.GetText(false))
 	assert.False(t, v.InCmdMode())
 }
 

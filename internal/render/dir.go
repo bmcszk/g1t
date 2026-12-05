@@ -8,11 +8,11 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/tcell/v2"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/apimachinery/pkg/runtime/schema"
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 // Dir renders a directory entry to screen.
@@ -46,7 +46,7 @@ func (Dir) Header(string) model1.Header {
 
 // Render renders a K8s resource to screen.
 // BOZO!! Pass in a row with pre-alloc fields??
-func (Dir) Render(o any, _ string, r *model1.Row) error {
+func (Dir) Render(o resource.Object, _ string, r *model1.Row) error {
 	d, ok := o.(DirRes)
 	if !ok {
 		return fmt.Errorf("expected DirRes, but got %T", o)
@@ -69,14 +69,4 @@ func (Dir) Render(o any, _ string, r *model1.Row) error {
 type DirRes struct {
 	Entry os.DirEntry
 	Path  string
-}
-
-// GetObjectKind returns a schema object.
-func (DirRes) GetObjectKind() schema.ObjectKind {
-	return nil
-}
-
-// DeepCopyObject returns a container copy.
-func (d DirRes) DeepCopyObject() runtime.Object {
-	return d
 }

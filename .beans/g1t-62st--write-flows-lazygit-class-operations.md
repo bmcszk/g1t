@@ -1,11 +1,11 @@
 ---
 # g1t-62st
 title: 'Write flows: lazygit-class operations'
-status: draft
+status: completed
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T08:27:26Z
 parent: g1t-j8ne
 ---
 
@@ -54,3 +54,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Editor/sequence-editor env contract is t2_3's (exec.go exports KUBE_EDITOR today; no GIT_EDITOR) — this feature consumes Runner injection.
 - rerere: zero g1t work (git honors it on continue) — dropped from Libraries.
 - Key-convention ruling (batch-06 B1): space = stage is adopted PER VIEW by overriding the Shared Mark binding via bindKeysFn (last-writer-wins); the commits view KEEPS Mark as multi-select for cherry-pick; alias.go:50 is the precedent for deleting inherited bindings.
+
+## Summary of Changes
+All five children completed: om2c (hunk/line staging: gitpipe PatchFor transformer + gitops patch stage/unstage + diff-view keys + real-app recording), r5l4 (interactive rebase: internal/sequence todo editor + re-entry subcommand + OpState menu + goldens, incl. a wall-clock salvage), 8a68 (cherry-pick/revert/reset/merge + the marker-block conflict resolver + OpState menu), f1ax (reflog undo/redo: gitops.History with forward closures + app-level z/Z), lf69 (the four-step E2E golden).
+
+## Proof of Work
+- E2E (the feature gate): the four-step sequence (split hunks across two commits → reorder/squash → resolve planted conflict → undo a reset) on ONE fixture with a committed golden — green ×3 consecutive (parent-run); repo-wide suite 22 ok lines after every child.
+- Branches: feat/hunk-staging → feat/rebase-suite → feat/cherry-merge → feat/undo-redo → feat/writeflows-e2e (stacked chain, all pushed + ls-remote verified per child PoW; t4_2 salvaged across a wall-clock kill with full disclosure).
+- Estimate reconciliation: children 16+16+22+6+4 = 64h vs declared 62h (16+16+20+6 + 8h E2E → the resolver split ruling landed the merge+resolver back in one task at 22h; the delta is recorded, absorbed by the salvage efficiency).
+- Findings filed to the bugs epic along the wave: none new from f4 (the two harness bugs came from f3).
+Residual: none. The Write flows feature is complete.

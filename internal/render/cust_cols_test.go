@@ -4,312 +4,116 @@
 package render
 
 import (
-	"errors"
-	"fmt"
 	"testing"
-	"time"
 
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/tview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/client-go/util/jsonpath"
+
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
-func TestParseSpecs(t *testing.T) {
-	uu := map[string]struct {
-		cols ColsSpecs
-		err  error
-		e    ColumnSpecs
-	}{
-		"empty": {
-			e: ColumnSpecs{},
-		},
+func TestColumnSpecsValues_JQExpressionComputesOnACommitRow(t *testing.T) {
+	// given
+	specs := parseSpecs(t, "UP:.subject|ascii_upcase||")
+	row := model1.RowValues(commitRowHeader(), &model1.Row{
+		ID:     "4f2a1c9",
+		Fields: []string{"*", "4f2a1c9", "commit two", "HEAD -> main", "G1t Test", "2026-01-02 00:00"},
+	})
 
-		"plain": {
-			cols: ColsSpecs{
-				"a",
-				"b",
-				"c",
-			},
-			e: ColumnSpecs{
-				{
-					Header: model1.HeaderColumn{
-						Name: "a",
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "b",
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "c",
-					},
-				},
-			},
-		},
+	// when
+	vals := specs.values(row)
 
-		"with-spec-plain": {
-			cols: ColsSpecs{
-				"a",
-				"b:.metadata.name",
-				"c",
-			},
-			e: ColumnSpecs{
-				{
-					Header: model1.HeaderColumn{
-						Name: "a",
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "b",
-					},
-					Spec: "{.metadata.name}",
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "c",
-					},
-				},
-			},
-		},
+	// then
+	require.Equal(t, []string{"COMMIT TWO"}, vals)
+}
 
-		"with-spec-fq": {
-			cols: ColsSpecs{
-				"a",
-				"b:.metadata.name|NW",
-				"c",
-			},
-			e: ColumnSpecs{
-				{
-					Header: model1.HeaderColumn{
-						Name: "a",
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "b",
-						Attrs: model1.Attrs{
-							Wide:     true,
-							Capacity: true,
-							Align:    tview.AlignRight,
-						},
-					},
-					Spec: "{.metadata.name}",
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "c",
-					},
-				},
-			},
-		},
+func TestColumnSpecsValues_JQExpressionReadsTheRowIdentity(t *testing.T) {
+	// given
+	specs := parseSpecs(t, "SHA:.id[0:7]||")
+	row := model1.RowValues(commitRowHeader(), &model1.Row{
+		ID:     "4f2a1c9beef",
+		Fields: []string{"*", "4f2a1c9", "commit two", "HEAD -> main", "G1t Test", "2026-01-02 00:00"},
+	})
 
-		"spec-type-no-wide": {
-			cols: ColsSpecs{
-				"a",
-				"b:.metadata.name|T",
-				"c",
-			},
-			e: ColumnSpecs{
-				{
-					Header: model1.HeaderColumn{
-						Name: "a",
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "b",
-						Attrs: model1.Attrs{
-							Time: true,
-						},
-					},
-					Spec: "{.metadata.name}",
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "c",
-					},
-				},
-			},
-		},
+	// when
+	vals := specs.values(row)
 
-		"plain-wide": {
-			cols: ColsSpecs{
-				"a",
-				"b|W",
-				"c",
-			},
-			e: ColumnSpecs{
-				{
-					Header: model1.HeaderColumn{
-						Name: "a",
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name:  "b",
-						Attrs: model1.Attrs{Wide: true},
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "c",
-					},
-				},
-			},
-		},
+	// then
+	assert.Equal(t, []string{"4f2a1c9"}, vals)
+}
 
-		"no-spec-kind-wide": {
-			cols: ColsSpecs{
-				"a",
-				"b|NW",
-				"c",
-			},
-			e: ColumnSpecs{
-				{
-					Header: model1.HeaderColumn{
-						Name: "a",
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "b",
-						Attrs: model1.Attrs{
-							Align:    tview.AlignRight,
-							Capacity: true,
-							Wide:     true,
-						},
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "c",
-					},
-				},
-			},
-		},
+func TestColumnSpecsValues_PlainNameCopiesThatColumn(t *testing.T) {
+	// given
+	specs := parseSpecs(t, "AUTHOR")
+	row := model1.RowValues(commitRowHeader(), &model1.Row{
+		ID:     "4f2a1c9",
+		Fields: []string{"*", "4f2a1c9", "commit two", "HEAD -> main", "G1t Test", "2026-01-02 00:00"},
+	})
 
-		"toast-spec": {
-			cols: ColsSpecs{
-				"a",
-				"b:{{crap.bozo}}|NW",
-				"c",
-			},
-			err: errors.New(`unexpected path string, expected a 'name1.name2' or '.name1.name2' or '{name1.name2}' or '{.name1.name2}'`),
-		},
+	// when
+	vals := specs.values(row)
 
-		"no-spec": {
-			cols: ColsSpecs{
-				"a",
-				"b|NW",
-				"c",
-			},
-			e: ColumnSpecs{
-				{
-					Header: model1.HeaderColumn{
-						Name: "a",
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name:  "b",
-						Attrs: model1.Attrs{Align: tview.AlignRight, Capacity: true, Wide: true},
-					},
-				},
-				{
-					Header: model1.HeaderColumn{
-						Name: "c",
-					},
-				},
-			},
-		},
-	}
+	// then
+	assert.Equal(t, []string{"G1t Test"}, vals)
+}
 
-	for k, u := range uu {
-		t.Run(k, func(t *testing.T) {
-			cols, err := u.cols.parseSpecs()
-			assert.Equal(t, u.err, err)
-			assert.Equal(t, u.e, cols)
-		})
+func TestColumnSpecsValues_PlainNameMissingFromTheRowIsNA(t *testing.T) {
+	// given
+	specs := parseSpecs(t, "BRANCH")
+	row := model1.RowValues(commitRowHeader(), &model1.Row{
+		Fields: []string{"*", "4f2a1c9", "commit two", "HEAD -> main", "G1t Test", "2026-01-02 00:00"},
+	})
+
+	// when
+	vals := specs.values(row)
+
+	// then
+	assert.Equal(t, []string{NAValue}, vals)
+}
+
+func TestColumnSpecsValues_UnmarkedSpecHasNoValue(t *testing.T) {
+	// given a spec without the two-pipe jq marker, which v1 does not evaluate as a path
+	specs := parseSpecs(t, "DUH:.subject")
+	row := model1.RowValues(commitRowHeader(), &model1.Row{
+		Fields: []string{"*", "4f2a1c9", "commit two", "HEAD -> main", "G1t Test", "2026-01-02 00:00"},
+	})
+
+	// when
+	vals := specs.values(row)
+
+	// then
+	assert.Equal(t, []string{NAValue}, vals)
+}
+
+func TestColumnSpecsValues_BadJQExpressionIsNA(t *testing.T) {
+	// given
+	specs := parseSpecs(t, "DUH:.subject|((||")
+	row := model1.RowValues(commitRowHeader(), &model1.Row{
+		Fields: []string{"*", "4f2a1c9", "commit two", "HEAD -> main", "G1t Test", "2026-01-02 00:00"},
+	})
+
+	// when
+	vals := specs.values(row)
+
+	// then
+	assert.Equal(t, []string{NAValue}, vals)
+}
+
+func commitRowHeader() model1.Header {
+	return model1.Header{
+		{Name: "GRAPH"},
+		{Name: "COMMIT"},
+		{Name: "SUBJECT"},
+		{Name: "REFS"},
+		{Name: "AUTHOR"},
+		{Name: "DATE"},
 	}
 }
 
-func TestHydrateNilObject(t *testing.T) {
-	cc := ColumnSpecs{
-		{
-			Header: model1.HeaderColumn{Name: "test"},
-			Spec:   "{.metadata.name}",
-		},
-	}
-
-	parser := jsonpath.New(fmt.Sprintf("column%d", 0)).AllowMissingKeys(true)
-	err := parser.Parse("{.metadata.name}")
+func parseSpecs(t *testing.T, cols ...string) ColumnSpecs {
+	t.Helper()
+	specs, err := NewColsSpecs(cols...).parseSpecs()
 	require.NoError(t, err)
 
-	parsers := []*jsonpath.JSONPath{parser}
-	rh := model1.Header{
-		{Name: "test"},
-	}
-	row := &model1.Row{
-		Fields: model1.Fields{"value1"},
-	}
-
-	// Test with nil object - should not panic
-	cols, err := hydrate(nil, cc, parsers, rh, row)
-	require.NoError(t, err)
-	assert.Len(t, cols, 1)
-	assert.Equal(t, NAValue, cols[0].Value)
-}
-
-func TestHydrateArrayIndexOutOfBounds(t *testing.T) {
-	// Simulate a custom column like "LAST SEEN:.status.conditions[4].lastHeartbeatTime"
-	// on an object whose conditions array has fewer than 5 elements.
-	spec := "{.status.conditions[4].lastHeartbeatTime}"
-	cc := ColumnSpecs{
-		{
-			Header: model1.HeaderColumn{Name: "LAST SEEN"},
-			Spec:   spec,
-		},
-	}
-
-	parser := jsonpath.New(fmt.Sprintf("column%d", 0)).AllowMissingKeys(true)
-	require.NoError(t, parser.Parse(spec))
-
-	parsers := []*jsonpath.JSONPath{parser}
-	rh := model1.Header{{Name: "LAST SEEN"}}
-	row := &model1.Row{Fields: model1.Fields{""}}
-
-	obj := &unstructured.Unstructured{Object: map[string]any{
-		"status": map[string]any{
-			"conditions": []any{
-				map[string]any{"lastHeartbeatTime": "2026-04-22T12:00:00Z"},
-			},
-		},
-	}}
-
-	cols, err := hydrate(obj, cc, parsers, rh, row)
-	require.ErrorIs(t, err, model1.ErrCustomColumn)
-	assert.Len(t, cols, 1)
-	assert.Equal(t, MissingValue, cols[0].Value)
-}
-
-func TestHydrateCustomAgeClearsRowAge(t *testing.T) {
-	spec := "{.status.startTime}"
-	cc := ColumnSpecs{{Header: model1.HeaderColumn{Name: "AGE", Attrs: model1.Attrs{Time: true}}, Spec: spec}}
-	parser := jsonpath.New("column0").AllowMissingKeys(true)
-	require.NoError(t, parser.Parse(spec))
-
-	row := &model1.Row{Fields: model1.Fields{"10m"}, Age: time.Now().Add(-10 * time.Minute)}
-	obj := &unstructured.Unstructured{Object: map[string]any{
-		"status": map[string]any{"startTime": "2026-04-22T12:00:00Z"},
-	}}
-
-	_, err := hydrate(obj, cc, []*jsonpath.JSONPath{parser}, model1.Header{{Name: "AGE"}}, row)
-	require.NoError(t, err)
-	assert.True(t, row.Age.IsZero())
+	return specs
 }

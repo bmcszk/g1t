@@ -1,4 +1,4 @@
-k9s:
+g1t:
   liveViewAutoRefresh: true
   gpuVendors:
     bozo: bozo/gpu.com
@@ -22,12 +22,6 @@ k9s:
     useFullGVRTitle: true
   skipLatestRevCheck: false
   disablePodCounting: false
-  shellPod:
-    image: busybox:1.37.0
-    namespace: default
-    limits:
-      cpu: 100m
-      memory: 100Mi
   imageScans:
     enable: false
     exclusions:

@@ -1,0 +1,464 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+package view
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/gdamore/tcell/v2"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/gitops"
+	"github.com/bmcszk/g1t/internal/icons"
+	"github.com/bmcszk/g1t/internal/ui"
+)
+
+const statusMessage = "record the status view"
+
+func TestStatus_ShowsTheThreeSections(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "staged\n")
+	runGit(t, dir, "add", "README.md")
+	writeFile(t, dir, "README.md", "staged and edited\n")
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+
+	// when
+	rows := v.GetTable().GetRowCount() - 1
+
+	// then
+	require.Equal(t, 3, rows)
+	assert.Equal(t, []string{"staged", "M", "README.md"}, changeRow(t, v, 1))
+	assert.Equal(t, []string{"unstaged", "M", "README.md"}, changeRow(t, v, 2))
+	assert.Equal(t, []string{"untracked", "?", "notes.txt"}, changeRow(t, v, 3))
+}
+
+func TestStatus_HeaderCarriesTheDirtyCount(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+
+	// when
+	v := launchStatus(t)
+
+	// then
+	assert.Contains(t, v.GetTable().GetTitle(), icons.Glyph(icons.Dirty, true)+"2")
+}
+
+func TestStatus_HeaderIsPlainOnACleanTree(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	t.Chdir(dir)
+
+	// when
+	v := launchStatus(t)
+
+	// then
+	assert.Contains(t, v.GetTable().GetTitle(), "git/status")
+	assert.NotContains(t, v.GetTable().GetTitle(), icons.Glyph(icons.Dirty, true)+"2")
+}
+
+func TestStatus_SpaceStagesTheSelectedPath(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	selectChange(t, v, "unstaged", "README.md")
+
+	// when
+	press(t, v, ui.KeySpace)
+
+	// then
+	assert.Equal(t, "M  README.md", porcelain(t, dir))
+}
+
+func TestStatus_SpaceOnAStagedRowUnstagesIt(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	runGit(t, dir, "add", "README.md")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	selectChange(t, v, "staged", "README.md")
+
+	// when
+	press(t, v, ui.KeySpace)
+
+	// then
+	assert.Equal(t, " M README.md", porcelain(t, dir))
+}
+
+func TestStatus_UIsTheStageToggleAlias(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	selectChange(t, v, "unstaged", "README.md")
+
+	// when
+	press(t, v, ui.KeyU)
+
+	// then
+	assert.Equal(t, "M  README.md", porcelain(t, dir))
+}
+
+func TestStatus_SpaceStagesAnUntrackedPath(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	selectChange(t, v, "untracked", "notes.txt")
+
+	// when
+	press(t, v, ui.KeySpace)
+
+	// then
+	assert.Equal(t, "A  notes.txt", porcelain(t, dir))
+}
+
+func TestStatus_StageAllStagesEveryChange(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+
+	// when
+	press(t, v, ui.KeyA)
+
+	// then
+	assert.Equal(t, []string{"M  README.md", "A  notes.txt"}, statusLines(t, dir))
+}
+
+func TestStatus_DiscardDeclinedLeavesTheChange(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	answers := &fakeAnswers{confirm: false}
+	v.deps = answers.deps()
+	selectChange(t, v, "unstaged", "README.md")
+
+	// when
+	press(t, v, ui.KeyD)
+
+	// then
+	assert.Equal(t, " M README.md", porcelain(t, dir))
+	assert.Equal(t, 1, answers.asked)
+	assert.Equal(t, "Discard changes", answers.titles[0])
+}
+
+func TestStatus_DiscardRestoresTheWorktreeCopy(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	v.deps = (&fakeAnswers{confirm: true}).deps()
+	selectChange(t, v, "unstaged", "README.md")
+
+	// when
+	press(t, v, ui.KeyD)
+
+	// then
+	assert.Empty(t, porcelain(t, dir))
+	assert.Equal(t, "base\n", readFile(t, dir, "README.md"))
+}
+
+func TestStatus_DiscardOnAStagedRowEmptiesTheIndex(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	runGit(t, dir, "add", "README.md")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	v.deps = (&fakeAnswers{confirm: true}).deps()
+	selectChange(t, v, "staged", "README.md")
+
+	// when
+	press(t, v, ui.KeyD)
+
+	// then
+	assert.Equal(t, " M README.md", porcelain(t, dir))
+	assert.Equal(t, "changed\n", readFile(t, dir, "README.md"))
+}
+
+func TestStatus_DiscardUntrackedNeedsTheAckPhrase(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	answers := &fakeAnswers{ack: false}
+	v.deps = answers.deps()
+	selectChange(t, v, "untracked", "notes.txt")
+
+	// when
+	press(t, v, ui.KeyD)
+
+	// then
+	assert.Equal(t, "?? notes.txt", porcelain(t, dir))
+	assert.Equal(t, []string{"notes.txt"}, answers.phrases)
+}
+
+func TestStatus_DiscardUntrackedDeletesThePathWhenAcked(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	v.deps = (&fakeAnswers{ack: true}).deps()
+	selectChange(t, v, "untracked", "notes.txt")
+
+	// when
+	press(t, v, ui.KeyD)
+
+	// then
+	assert.Empty(t, porcelain(t, dir))
+	assert.NoFileExists(t, filepath.Join(dir, "notes.txt"))
+}
+
+func TestStatus_CommitRunsThroughTheEditorSeam(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	runGit(t, dir, "add", "README.md")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	v.deps = (&fakeAnswers{message: statusMessage}).deps()
+
+	// when
+	press(t, v, ui.KeyC)
+
+	// then
+	assert.Equal(t, statusMessage, subject(t, dir))
+	assert.Empty(t, porcelain(t, dir))
+	assert.Equal(t, statusMessage, v.App().CmdBuff().GetText())
+	assert.True(t, v.App().CmdBuff().IsActive(), "the preview must show in the prompt")
+}
+
+func TestStatus_AmendReplacesTheNewestCommit(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	t.Chdir(dir)
+	v := launchStatus(t)
+	v.deps = (&fakeAnswers{message: "reword the base"}).deps()
+
+	// when
+	press(t, v, ui.KeyShiftA)
+
+	// then
+	assert.Equal(t, "reword the base", subject(t, dir))
+	assert.Equal(t, 1, commitCount(t, dir))
+}
+
+func TestStatus_StashPushSavesTheChanges(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+
+	// when
+	press(t, v, ui.KeyS)
+
+	// then
+	assert.Empty(t, porcelain(t, dir))
+	assert.Equal(t, 1, stashCount(t, dir))
+}
+
+func TestStatus_EditCycleRunsThroughTheBoundKeys(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	answers := &fakeAnswers{message: statusMessage}
+	v.deps = answers.deps()
+	selectChange(t, v, "untracked", "notes.txt")
+
+	// when
+	press(t, v, ui.KeySpace)
+	press(t, v, ui.KeyC)
+	answers.message = "record the status view again"
+	press(t, v, ui.KeyShiftA)
+
+	// then
+	assert.Equal(t, "record the status view again", subject(t, dir))
+	assert.Equal(t, 2, commitCount(t, dir))
+	assert.Empty(t, porcelain(t, dir))
+}
+
+// ----------------------------------------------------------------------------
+// Helpers...
+
+// fakeAnswers stands in for the tview dialogs the write layer asks; it is the ops-layer seam the view injects.
+type fakeAnswers struct {
+	confirm  bool
+	ack      bool
+	message  string
+	asked    int
+	titles   []string
+	phrases  []string
+	editPath string
+}
+
+func (a *fakeAnswers) deps() gitops.Deps {
+	return gitops.Deps{
+		Confirm: func(title, _ string) bool {
+			a.asked++
+			a.titles = append(a.titles, title)
+
+			return a.confirm
+		},
+		Ack: func(_, _, phrase string) bool {
+			a.phrases = append(a.phrases, phrase)
+
+			return a.ack
+		},
+		Editor: func(path string) error {
+			a.editPath = path
+
+			return os.WriteFile(path, []byte(a.message+"\n"), 0o600)
+		},
+	}
+}
+
+func launchStatus(t *testing.T) *Status {
+	t.Helper()
+	v, ok := NewStatus(statusCmd).(*Status)
+	require.True(t, ok)
+	require.NoError(t, newViewApp(t).inject(v, true))
+
+	return v
+}
+
+func press(t *testing.T, v *Status, key tcell.Key) {
+	t.Helper()
+	action, ok := v.GetTable().Actions().Get(key)
+	require.Truef(t, ok, "no binding for key %v", key)
+	r := rune(0)
+	if key >= ui.KeyA && key <= ui.KeyZ {
+		r = rune(key)
+	}
+	action.Action(tcell.NewEventKey(tcell.KeyRune, r, tcell.ModNone))
+}
+
+func selectChange(t *testing.T, v *Status, section, path string) {
+	t.Helper()
+	for row := 1; row < v.GetTable().GetRowCount(); row++ {
+		if strings.TrimSpace(v.GetTable().GetCell(row, 0).Text) != section {
+			continue
+		}
+		if strings.TrimSpace(v.GetTable().GetCell(row, 2).Text) != path {
+			continue
+		}
+		v.GetTable().Select(row, 0)
+
+		return
+	}
+	require.FailNowf(t, "status row not found", "section %q path %q", section, path)
+}
+
+func changeRow(t *testing.T, v *Status, row int) []string {
+	t.Helper()
+	cells := make([]string, 0, 3)
+	for col := range 3 {
+		cells = append(cells, strings.TrimSpace(v.GetTable().GetCell(row, col).Text))
+	}
+
+	return cells
+}
+
+// buildStatusRepo lays out a repo with one base commit so a change reads the same every run.
+func buildStatusRepo(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"config", "user.name", "G1t Test"},
+		{"config", "user.email", "test@example.com"},
+		{"config", "commit.gpgsign", "false"},
+	} {
+		runGit(t, dir, args...)
+	}
+	writeFile(t, dir, "README.md", "base\n")
+	runGit(t, dir, "add", "README.md")
+	runGit(t, dir, "commit", "-q", "-m", "base")
+
+	return dir
+}
+
+func writeFile(t *testing.T, dir, name, content string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600))
+}
+
+func readFile(t *testing.T, dir, name string) string {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join(dir, name))
+	require.NoError(t, err)
+
+	return string(raw)
+}
+
+func porcelain(t *testing.T, dir string) string {
+	t.Helper()
+
+	return strings.TrimRight(runGit(t, dir, "status", "--porcelain"), "\n")
+}
+
+func statusLines(t *testing.T, dir string) []string {
+	t.Helper()
+	status := porcelain(t, dir)
+	if status == "" {
+		return nil
+	}
+
+	return strings.Split(status, "\n")
+}
+
+func subject(t *testing.T, dir string) string {
+	t.Helper()
+
+	return strings.TrimSpace(runGit(t, dir, "log", "-1", "--format=%s"))
+}
+
+func stashCount(t *testing.T, dir string) int {
+	t.Helper()
+
+	return len(strings.Fields(runGit(t, dir, "stash", "list", "--format=%gd")))
+}
+
+func TestStatus_HeaderDrawsTheNerdDirtyCount(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+	v, ok := NewStatus(statusCmd).(*Status)
+	require.True(t, ok)
+	a := newViewApp(t)
+	a.Config.K9s.UI.NoIcons = false
+
+	// when
+	require.NoError(t, a.inject(v, true))
+
+	// then
+	assert.Contains(t, v.GetTable().GetTitle(), "\uea712")
+}

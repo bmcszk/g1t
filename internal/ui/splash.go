@@ -7,8 +7,9 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 // LogoSmall K9s small log.
@@ -67,5 +68,5 @@ func (*Splash) layoutLogo(t *tview.TextView, styles *config.Styles) {
 }
 
 func (*Splash) layoutRev(t *tview.TextView, rev string, styles *config.Styles) {
-	_, _ = fmt.Fprintf(t, "[%s::b]Revision [red::b]%s", styles.Body().FgColor, rev)
+	_, _ = fmt.Fprintf(t, "[%s::b]Revision [%s::b]%s", styles.Body().FgColor, styles.Body().LogoColor, rev)
 }

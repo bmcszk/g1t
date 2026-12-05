@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "origin",
+    "FetchURL": "../origin.git",
+    "PushURL": "../origin.git",
+    "Branches": [
+      "main",
+      "release"
+    ]
+  }
+]

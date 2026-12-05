@@ -3,145 +3,67 @@
 
 package view
 
-import (
-	"github.com/derailed/k9s/internal/client"
-)
+import "github.com/bmcszk/g1t/internal/resource"
 
 func loadCustomViewers() MetaViewers {
-	m := make(MetaViewers, 30)
-	coreViewers(m)
+	m := make(MetaViewers, 20)
+	gitViewers(m)
 	miscViewers(m)
-	appsViewers(m)
-	rbacViewers(m)
-	batchViewers(m)
-	crdViewers(m)
-	helmViewers(m)
 
 	return m
 }
 
-func helmViewers(vv MetaViewers) {
-	vv[client.HmGVR] = MetaViewer{
-		viewerFn: NewHelmChart,
+func gitViewers(vv MetaViewers) {
+	vv[commitCmd] = MetaViewer{
+		viewerFn: NewCommits,
+		enterFn:  enterCommitDiff,
 	}
-}
-
-func coreViewers(vv MetaViewers) {
-	vv[client.NsGVR] = MetaViewer{
-		viewerFn: NewNamespace,
+	vv[diffCmd] = MetaViewer{
+		viewerFn: NewDiff,
 	}
-	vv[client.EvGVR] = MetaViewer{
-		viewerFn: NewEvent,
+	vv[statusCmd] = MetaViewer{
+		viewerFn: NewStatus,
 	}
-	vv[client.PodGVR] = MetaViewer{
-		viewerFn: NewPod,
+	vv[branchesCmd] = MetaViewer{
+		viewerFn: NewBranches,
 	}
-	vv[client.SvcGVR] = MetaViewer{
-		viewerFn: NewService,
+	vv[remotesCmd] = MetaViewer{
+		viewerFn: NewRemotes,
 	}
-	vv[client.NodeGVR] = MetaViewer{
-		viewerFn: NewNode,
+	vv[tagsCmd] = MetaViewer{
+		viewerFn: NewTags,
 	}
-	vv[client.SecGVR] = MetaViewer{
-		viewerFn: NewSecret,
+	vv[stashesCmd] = MetaViewer{
+		viewerFn: NewStashes,
 	}
-	vv[client.PcGVR] = MetaViewer{
-		viewerFn: NewPriorityClass,
+	vv[reflogCmd] = MetaViewer{
+		viewerFn: NewReflog,
 	}
-	vv[client.CmGVR] = MetaViewer{
-		viewerFn: NewConfigMap,
+	vv[treeCmd] = MetaViewer{
+		viewerFn: NewTree,
 	}
-	vv[client.SaGVR] = MetaViewer{
-		viewerFn: NewServiceAccount,
+	vv[blobCmd] = MetaViewer{
+		viewerFn: NewBlob,
 	}
-	vv[client.PvcGVR] = MetaViewer{
-		viewerFn: NewPersistentVolumeClaim,
+	vv[blameCmd] = MetaViewer{
+		viewerFn: NewBlame,
 	}
 }
 
 func miscViewers(vv MetaViewers) {
-	vv[client.WkGVR] = MetaViewer{
-		viewerFn: NewWorkload,
-	}
-	vv[client.CtGVR] = MetaViewer{
-		viewerFn: NewContext,
-	}
-	vv[client.CoGVR] = MetaViewer{
-		viewerFn: NewContainer,
-	}
-	vv[client.ScnGVR] = MetaViewer{
-		viewerFn: NewImageScan,
-	}
-	vv[client.PfGVR] = MetaViewer{
-		viewerFn: NewPortForward,
-	}
-	vv[client.SdGVR] = MetaViewer{
-		viewerFn: NewScreenDump,
-	}
-	vv[client.BeGVR] = MetaViewer{
-		viewerFn: NewBenchmark,
-	}
-	vv[client.AliGVR] = MetaViewer{
+	vv[aliasCmd] = MetaViewer{
 		viewerFn: NewAlias,
 	}
-	vv[client.RefGVR] = MetaViewer{
-		viewerFn: NewReference,
+	vv[dirCmd] = MetaViewer{
+		viewerFn: func(gvr resource.GVR) ResourceViewer { return NewDir(string(gvr)) },
 	}
-	vv[client.PuGVR] = MetaViewer{
+	vv[helpCmdName] = MetaViewer{
+		viewerFn: func(resource.GVR) ResourceViewer { return nil },
+	}
+	vv[screenDumpCmd] = MetaViewer{
+		viewerFn: NewScreenDump,
+	}
+	vv[pulseCmd] = MetaViewer{
 		viewerFn: NewPulse,
-	}
-}
-
-func appsViewers(vv MetaViewers) {
-	vv[client.DpGVR] = MetaViewer{
-		viewerFn: NewDeploy,
-	}
-	vv[client.RsGVR] = MetaViewer{
-		viewerFn: NewReplicaSet,
-	}
-	vv[client.StsGVR] = MetaViewer{
-		viewerFn: NewStatefulSet,
-	}
-	vv[client.DsGVR] = MetaViewer{
-		viewerFn: NewDaemonSet,
-	}
-}
-
-func rbacViewers(vv MetaViewers) {
-	vv[client.RbacGVR] = MetaViewer{
-		enterFn: showRules,
-	}
-	vv[client.UsrGVR] = MetaViewer{
-		viewerFn: NewUser,
-	}
-	vv[client.GrpGVR] = MetaViewer{
-		viewerFn: NewGroup,
-	}
-	vv[client.CrGVR] = MetaViewer{
-		enterFn: showRules,
-	}
-	vv[client.CrbGVR] = MetaViewer{
-		enterFn: showRules,
-	}
-	vv[client.RoGVR] = MetaViewer{
-		enterFn: showRules,
-	}
-	vv[client.RobGVR] = MetaViewer{
-		enterFn: showRules,
-	}
-}
-
-func batchViewers(vv MetaViewers) {
-	vv[client.CjGVR] = MetaViewer{
-		viewerFn: NewCronJob,
-	}
-	vv[client.JobGVR] = MetaViewer{
-		viewerFn: NewJob,
-	}
-}
-
-func crdViewers(vv MetaViewers) {
-	vv[client.CrdGVR] = MetaViewer{
-		viewerFn: NewCRD,
 	}
 }

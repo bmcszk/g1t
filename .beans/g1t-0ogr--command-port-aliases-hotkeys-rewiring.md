@@ -1,11 +1,11 @@
 ---
 # g1t-0ogr
 title: Command port + aliases + hotkeys rewiring
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T23:33:49Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-z7jn
@@ -54,3 +54,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Hotkey defaults are NEW (templates/hotkeys.yaml ships zero live hotkeys): 1-5 → commits|status|branches|stashes|reflog as a shipped embedded default; hot-reload AC rewritten to test what exists (hotkeys re-read per refreshActions; aliases hot-reload via Command.Reset called by the config watcher).
 - Context remap v1 (four code sites): defaultCmd → git/commits when a repo is open; @context/ns args are no-ops for git addresses; dirCmd is the repo switcher until a repo picker exists; claim "default view = git/commits" here.
 - Estimate 8h → **12h human dev**.
+
+## Summary of Changes
+Five commits on feat/command-port (stacked on the secondary-views tip): (1) the static git command table reaching every git view (aliases + short forms; SHA-jump via the run change; Command.Init succeeds with the git path — the registry walk was already gone from the strip, pinned by a test); (2) shipped embedded hotkey defaults (1-5 → commits|status|branches|stashes|reflog) with live reload of BOTH config files; (3) hotkeys also bound on view init, not only refresh (a real bind-time gap found by the pin test); (4) per-repo git catalog (refs + abbreviated commits + tracked paths) feeding instance completion; the 11 git views read App.RepoPath(); dirCmd switches the session repo (context remap sites completed); (5) hotkey binding pinned by a test.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 20 ok lines; golangci 0 issues.
+- RED dated per ruling: alias resolution (:branches, :st, :git/commits), Init-succeeds, SHA-jump, hotkey defaults + reload, suggestions.
+- Push verified: git ls-remote origin feat/command-port == local HEAD (794d95a).
+- Known limits (lane log): Catalog.Instances offers HEAD:<path> + revisions (not every <rev>:<path> pair); the catalog refreshes on repo switch, not yet on the fsnotify watcher (follow-up).
+Residual: none for this bean.

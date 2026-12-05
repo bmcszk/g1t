@@ -7,7 +7,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 )
 
@@ -98,7 +98,7 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "BLEE",
 				idx:  -1,
-				spec: "{.spec.addresses[?(@.type == 'CiliumInternalIP')].ip}",
+				spec: ".spec.addresses[?(@.type == 'CiliumInternalIP')].ip",
 				colAttrs: colAttrs{
 					align: tview.AlignLeft,
 				},
@@ -110,7 +110,7 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "BLEE",
 				idx:  -1,
-				spec: "{.spec.addresses[?(@.type == 'CiliumInternalIP')].ip}",
+				spec: ".spec.addresses[?(@.type == 'CiliumInternalIP')].ip",
 				colAttrs: colAttrs{
 					align: tview.AlignRight,
 					wide:  true,
@@ -123,7 +123,7 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "BLEE",
 				idx:  -1,
-				spec: "{.spec.addresses[?(@.type == 'CiliumInternalIP')].ip}",
+				spec: ".spec.addresses[?(@.type == 'CiliumInternalIP')].ip",
 				colAttrs: colAttrs{
 					align: tview.AlignRight,
 					wide:  true,
@@ -136,7 +136,7 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "fred",
 				idx:  -1,
-				spec: "{.metadata.name}",
+				spec: ".metadata.name",
 				colAttrs: colAttrs{
 					align:    tview.AlignRight,
 					capacity: true,
@@ -150,7 +150,7 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "fred",
 				idx:  -1,
-				spec: "{.metadata.name}",
+				spec: ".metadata.name",
 				colAttrs: colAttrs{
 					align: tview.AlignRight,
 					wide:  true,
@@ -163,7 +163,7 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "fred",
 				idx:  -1,
-				spec: "{.metadata.name}",
+				spec: ".metadata.name",
 				colAttrs: colAttrs{
 					align: tview.AlignLeft,
 					time:  true,
@@ -176,7 +176,7 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "fred",
 				idx:  -1,
-				spec: "{.metadata.name}",
+				spec: ".metadata.name",
 				colAttrs: colAttrs{
 					align: tview.AlignLeft,
 				},
@@ -188,7 +188,7 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "fred",
 				idx:  -1,
-				spec: "{.metadata.name}",
+				spec: ".metadata.name",
 				colAttrs: colAttrs{
 					align: tview.AlignLeft,
 					wide:  true,
@@ -201,7 +201,8 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "fred",
 				idx:  -1,
-				spec: "{.||.metadata.name}",
+				spec: "||.metadata.name",
+				jq:   true,
 				colAttrs: colAttrs{
 					align: tview.AlignLeft,
 					wide:  true,
@@ -218,7 +219,7 @@ func TestCustCol_parse(t *testing.T) {
 			s: `fred:.metadata.name.k8s:fred\.blee|TW`,
 			e: colDef{
 				name: "fred",
-				spec: `{.metadata.name.k8s:fred\.blee}`,
+				spec: `.metadata.name.k8s:fred\.blee`,
 				idx:  -1,
 				colAttrs: colAttrs{
 					align: tview.AlignLeft,
@@ -233,9 +234,36 @@ func TestCustCol_parse(t *testing.T) {
 			e: colDef{
 				name: "HOST",
 				idx:  -1,
-				spec: "{.metadata.labels.HOST}",
+				spec: ".metadata.labels.HOST",
 				colAttrs: colAttrs{
 					align: tview.AlignLeft,
+				},
+			},
+		},
+
+		"jq": {
+			s: "UP:.subject|ascii_upcase||",
+			e: colDef{
+				name: "UP",
+				idx:  -1,
+				spec: ".subject|ascii_upcase",
+				jq:   true,
+				colAttrs: colAttrs{
+					align: tview.AlignLeft,
+				},
+			},
+		},
+
+		"jq-with-flags": {
+			s: "UP:.subject|ascii_upcase||WR",
+			e: colDef{
+				name: "UP",
+				idx:  -1,
+				spec: ".subject|ascii_upcase",
+				jq:   true,
+				colAttrs: colAttrs{
+					align: tview.AlignRight,
+					wide:  true,
 				},
 			},
 		},

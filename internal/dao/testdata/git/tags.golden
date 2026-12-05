@@ -1,0 +1,16 @@
+[
+  {
+    "Ref": "refs/tags/v1.0.0",
+    "Name": "v1.0.0",
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Annotated": false,
+    "Subject": "add both"
+  },
+  {
+    "Ref": "refs/tags/v2.0.0",
+    "Name": "v2.0.0",
+    "OID": "ede865dbc8c71bd9ff0d751b1085b4be3d4ef694",
+    "Annotated": true,
+    "Subject": "release two"
+  }
+]

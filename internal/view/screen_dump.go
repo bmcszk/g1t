@@ -7,13 +7,16 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
 )
+
+const screenDumpCmd resource.GVR = "screendump"
 
 // ScreenDump presents a directory listing viewer.
 type ScreenDump struct {
@@ -21,11 +24,11 @@ type ScreenDump struct {
 }
 
 // NewScreenDump returns a new viewer.
-func NewScreenDump(gvr *client.GVR) ResourceViewer {
+func NewScreenDump(gvr resource.GVR) ResourceViewer {
 	s := ScreenDump{
 		ResourceViewer: NewBrowser(gvr),
 	}
-	s.GetTable().SetBorderFocusColor(tcell.ColorSteelBlue)
+	ui.FocusBorder(s.GetTable(), s.GetTable(), tcell.ColorSteelBlue)
 	s.GetTable().SetSelectedStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorRoyalBlue).Attributes(tcell.AttrNone))
 	s.GetTable().SetSortCol(ageCol, true)
 	s.GetTable().SelectRow(1, 0, true)
@@ -45,7 +48,7 @@ func (s *ScreenDump) dirContext(ctx context.Context) context.Context {
 	return context.WithValue(ctx, internal.KeyDir, dir)
 }
 
-func (s *ScreenDump) edit(app *App, _ ui.Tabular, _ *client.GVR, path string) {
+func (s *ScreenDump) edit(app *App, _ ui.Tabular, _ resource.GVR, path string) {
 	slog.Debug("ScreenDump selection", slogs.FQN, path)
 
 	s.Stop()

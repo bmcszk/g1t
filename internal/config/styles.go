@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/json"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/config/json"
 )
 
 // StyleListener represents a skin's listener.
@@ -43,6 +44,7 @@ const (
 	colorGreen        = "green"
 	colorLightSkyBlue = "lightskyblue"
 	colorOrange       = "orange"
+	colorOrangeRed    = "orangered"
 )
 
 // ToShortString returns a short string representation of the text style.
@@ -135,11 +137,25 @@ type (
 	// Views tracks individual view styles.
 	Views struct {
 		Table  Table  `json:"table" yaml:"table"`
+		Graph  Graph  `json:"graph" yaml:"graph"`
+		Diff   Diff   `json:"diff" yaml:"diff"`
 		Xray   Xray   `json:"xray" yaml:"xray"`
 		Charts Charts `json:"charts" yaml:"charts"`
 		Yaml   Yaml   `json:"yaml" yaml:"yaml"`
 		Picker Picker `json:"picker" yaml:"picker"`
 		Log    Log    `json:"logs" yaml:"logs"`
+	}
+
+	// Graph tracks commit graph styles.
+	Graph struct {
+		Lanes Colors `json:"lanes" yaml:"lanes"`
+	}
+
+	// Diff tracks diff view styles.
+	Diff struct {
+		AddColor     Color `json:"addColor" yaml:"addColor"`
+		DelColor     Color `json:"delColor" yaml:"delColor"`
+		ContextColor Color `json:"contextColor" yaml:"contextColor"`
 	}
 
 	// Status tracks resource status styles.
@@ -307,8 +323,14 @@ func newCharts() Charts {
 		DefaultDialColors:  Colors{Color("palegreen"), Color("orangered")},
 		DefaultChartColors: Colors{Color("palegreen"), Color("orangered")},
 		ResourceColors: map[string]Colors{
-			CPU: {Color(colorDodgerBlue), Color("darkslateblue")},
-			MEM: {Color("yellow"), Color("goldenrod")},
+			CPU:          {Color(colorDodgerBlue), Color("darkslateblue")},
+			MEM:          {Color("yellow"), Color("goldenrod")},
+			"dirty":      {Color("orangered"), Color("firebrick")},
+			"ahead":      {Color("palegreen"), Color("seagreen")},
+			"behind":     {Color("goldenrod"), Color("darkgoldenrod")},
+			"stashes":    {Color("mediumpurple"), Color("plum")},
+			"unpushed":   {Color("aquamarine"), Color("cadetblue")},
+			"commits/7d": {Color(colorDodgerBlue), Color("steelblue")},
 		},
 		FocusFgColor: colorWhite,
 		FocusBgColor: colorOrange,
@@ -318,11 +340,25 @@ func newCharts() Charts {
 func newViews() Views {
 	return Views{
 		Table:  newTable(),
+		Graph:  newGraph(),
+		Diff:   newDiff(),
 		Xray:   newXray(),
 		Charts: newCharts(),
 		Yaml:   newYaml(),
 		Picker: newPicker(),
 		Log:    newLog(),
+	}
+}
+
+func newGraph() Graph {
+	return Graph{Lanes: Colors{colorDodgerBlue, colorGreen, colorFuchsia, "goldenrod", colorAqua, colorOrange}}
+}
+
+func newDiff() Diff {
+	return Diff{
+		AddColor:     "limegreen",
+		DelColor:     colorOrangeRed,
+		ContextColor: "lightslategray",
 	}
 }
 
@@ -364,7 +400,7 @@ func newStatus() Status {
 		ModifyColor:    "greenyellow",
 		AddColor:       colorDodgerBlue,
 		PendingColor:   "darkorange",
-		ErrorColor:     "orangered",
+		ErrorColor:     colorOrangeRed,
 		HighlightColor: colorAqua,
 		KillColor:      "mediumpurple",
 		CompletedColor: "lightslategray",
@@ -704,11 +740,25 @@ func (i *Info) Invert() {
 // Invert inverts all colors in Views.
 func (v *Views) Invert() {
 	v.Table.Invert()
+	v.Graph.Invert()
+	v.Diff.Invert()
 	v.Xray.Invert()
 	v.Charts.Invert()
 	v.Yaml.Invert()
 	v.Picker.Invert()
 	v.Log.Invert()
+}
+
+// Invert inverts all colors in Graph.
+func (g *Graph) Invert() {
+	g.Lanes = g.Lanes.Invert()
+}
+
+// Invert inverts all colors in Diff.
+func (d *Diff) Invert() {
+	d.AddColor = d.AddColor.InvertColor()
+	d.DelColor = d.DelColor.InvertColor()
+	d.ContextColor = d.ContextColor.InvertColor()
 }
 
 // Invert inverts all colors in Table.
@@ -808,13 +858,20 @@ func (s *Styles) Update() {
 	tview.Styles.MoreContrastBackgroundColor = s.BgColor()
 	tview.Styles.PrimaryTextColor = s.FgColor()
 	tview.Styles.BorderColor = s.K9s.Frame.Border.FgColor.Color()
-	tview.Styles.FocusColor = s.K9s.Frame.Border.FocusColor.Color()
 	tview.Styles.TitleColor = s.FgColor()
 	tview.Styles.GraphicsColor = s.FgColor()
 	tview.Styles.SecondaryTextColor = s.FgColor()
 	tview.Styles.TertiaryTextColor = s.FgColor()
 	tview.Styles.InverseTextColor = s.FgColor()
 	tview.Styles.ContrastSecondaryTextColor = s.FgColor()
+	// Focused borders keep the base glyphs and signal focus by color, as the
+	// pre-convergence fork did (upstream draws double lines on focus).
+	tview.Borders.HorizontalFocus = tview.Borders.Horizontal
+	tview.Borders.VerticalFocus = tview.Borders.Vertical
+	tview.Borders.TopLeftFocus = tview.Borders.TopLeft
+	tview.Borders.TopRightFocus = tview.Borders.TopRight
+	tview.Borders.BottomLeftFocus = tview.Borders.BottomLeft
+	tview.Borders.BottomRightFocus = tview.Borders.BottomRight
 
 	s.fireStylesChanged()
 }

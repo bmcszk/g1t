@@ -6,8 +6,9 @@ package model
 import (
 	"strings"
 
-	"github.com/derailed/k9s/internal"
 	"github.com/sahilm/fuzzy"
+
+	"github.com/bmcszk/g1t/internal"
 )
 
 // Filterable represents an entity that can be filtered.

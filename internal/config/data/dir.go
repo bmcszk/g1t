@@ -12,10 +12,10 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/derailed/k9s/internal/config/json"
-	"github.com/derailed/k9s/internal/slogs"
 	"gopkg.in/yaml.v3"
-	"k8s.io/client-go/tools/clientcmd/api"
+
+	"github.com/bmcszk/g1t/internal/config/json"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 // Dir tracks context configurations.
@@ -32,20 +32,20 @@ func NewDir(root string) *Dir {
 }
 
 // Load loads context configuration.
-func (d *Dir) Load(contextName string, ct *api.Context) (*Config, error) {
-	if ct == nil {
-		return nil, errors.New("api.Context must not be nil")
+func (d *Dir) Load(contextName string) (*Config, error) {
+	if contextName == "" {
+		return nil, errors.New("context name must not be blank")
 	}
 
-	path := filepath.Join(d.root, SanitizeContextSubpath(ct.Cluster, contextName), MainConfigFile)
-	slog.Debug("[CONFIG] Loading context config from disk", slogs.Path, path, slogs.Cluster, ct.Cluster, slogs.Context, contextName)
+	path := filepath.Join(d.root, SanitizeFileName(contextName), MainConfigFile)
+	slog.Debug("[CONFIG] Loading context config from disk", slogs.Path, path, slogs.Context, contextName)
 	f, err := os.Stat(path)
 	if errors.Is(err, fs.ErrPermission) {
 		return nil, err
 	}
 	if errors.Is(err, fs.ErrNotExist) || (f != nil && f.Size() == 0) {
 		slog.Debug("Context config not found! Generating..", slogs.Path, path)
-		return d.genConfig(path, ct)
+		return d.genConfig(path)
 	}
 	if err != nil {
 		return nil, err
@@ -54,8 +54,8 @@ func (d *Dir) Load(contextName string, ct *api.Context) (*Config, error) {
 	return d.loadConfig(path)
 }
 
-func (d *Dir) genConfig(path string, ct *api.Context) (*Config, error) {
-	cfg := NewConfig(ct)
+func (d *Dir) genConfig(path string) (*Config, error) {
+	cfg := &Config{Context: NewContext()}
 	if err := d.Save(path, cfg); err != nil {
 		return nil, err
 	}

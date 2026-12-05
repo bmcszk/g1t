@@ -5,8 +5,8 @@ import (
 	"image"
 	"time"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 const (
@@ -84,9 +84,7 @@ func (g *Gauge) Draw(sc tcell.Screen) {
 
 	rect := g.asRect()
 	mid := image.Point{X: rect.Min.X + rect.Dx()/2, Y: rect.Min.Y + rect.Dy()/2 - 1}
-	var (
-		fmat = "%d"
-	)
+	fmat := "%d"
 	d1, d2 := fmt.Sprintf(fmat, g.state.OK), fmt.Sprintf(fmat, g.state.Fault)
 
 	style := tcell.StyleDefault.Background(g.bgColor)

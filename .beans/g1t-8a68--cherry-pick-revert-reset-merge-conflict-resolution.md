@@ -1,11 +1,11 @@
 ---
 # g1t-8a68
 title: Cherry-pick, revert, reset, merge + conflict resolution
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T06:56:58Z
 parent: g1t-62st
 blocked_by:
     - g1t-7jza
@@ -55,3 +55,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Conflict resolver is a conflict-MARKER parser (<<<<<<< blocks → {base?, ours, theirs} → chosen combination → git add; undo resolution = git checkout -m <file>), NOT a patch transformer — nothing shared with t4_1's patch code.
 - Merge menu adds --ff-only. One OpState{Kind} model + one menu shared with t4_2 (command table per kind: merge/rebase/cherry-pick/revert).
 - AC 1/2 handler-level: rev-parse HEAD / write-tree / status --porcelain assertions; abort-clean = porcelain empty + HEAD/index/tree equal to pre-merge.
+
+## Summary of Changes
+Seven commits on feat/cherry-merge (stacked on the rebase tip): gitops cherry-pick/revert in ancestry order (rev-list --reverse; non-contiguous = N ordered picks with per-pick conflict stops); merge with the menu mode (regular/squash/no-ff/--ff-only); reset soft/mixed/hard with the gate each mode deserves (--hard + upstream behind ShowConfirmAck with the ref in the phrase; never clean; dirty-tree refuse); the conflicted-file resolver — a marker-line block parser ({base?,ours,theirs}) with per-block selection through the chooseThen seam (preview text per row; one dialog per block rather than a side-by-side modal — fewer new widgets, same seam); undo resolution = git checkout -m <file>; view wiring: Shift-C copy / Shift-V paste on commits, Shift-T revert (t = View Tree since t3_1 — deviation disclosed below), g reset menu on commits, M merge menu on branches, resolver on status; all inside the ONE OpState menu + per-kind command table from t4_2. E2E recording: cherry-pick across two branches through the real app (760bc1f).
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide suite 21 ok lines; golangci 0 issues.
+- TDD: RED dated per op family; resolver pinned over a planted merge conflict (631b4d2); each reset mode asserted via rev-parse/write-tree/porcelain; abort path = porcelain empty + HEAD/index/tree equal to pre-merge.
+- Push verified: git ls-remote origin feat/cherry-merge == local HEAD (760bc1f).
+- Disclosed deviations for the owner: (1) revert = Shift-T (t is taken by View Tree; moving it onto t would re-home the tree binding — say the word); (2) resolver dialog = one block at a time with previews, not a side-by-side modal.
+Residual: none for this bean.

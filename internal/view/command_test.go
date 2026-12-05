@@ -1,61 +1,46 @@
 package view
 
 import (
-	"errors"
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/view/cmd"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 func Test_viewMetaFor(t *testing.T) {
 	uu := map[string]struct {
 		cmd string
-		gvr *client.GVR
-		p   *cmd.Interpreter
-		err error
+		gvr string
+		err string
 	}{
 		"empty": {
-			cmd: "",
-			gvr: client.PodGVR,
-			err: errors.New("`` command not found"),
+			err: "`` command not found",
 		},
 
 		"toast": {
 			cmd: "v1/pd",
-			gvr: client.PodGVR,
-			err: errors.New("`v1/pd` command not found"),
+			err: "`v1/pd` command not found",
 		},
 
 		"gvr": {
 			cmd: "v1/pods",
-			gvr: client.PodGVR,
-			p:   cmd.NewInterpreter("v1/pods"),
-			err: errors.New("blah"),
+			gvr: "v1/pods",
 		},
 
 		"short-name": {
 			cmd: "po",
-			gvr: client.PodGVR,
-			p:   cmd.NewInterpreter("v1/pods", "po"),
-			err: errors.New("blee"),
+			gvr: "v1/pods",
 		},
 
 		"custom-alias": {
 			cmd: "pdl",
-			gvr: client.PodGVR,
-			p:   cmd.NewInterpreter("v1/pods @fred 'app=blee' default", "pdl"),
-			err: errors.New("blee"),
-		},
-
-		"inception": {
-			cmd: "pdal blee",
-			gvr: client.PodGVR,
-			p:   cmd.NewInterpreter("v1/pods @fred 'app=blee' blee", "pdal", "pod"),
-			err: errors.New("blee"),
+			gvr: "pod @fred 'app=blee' default",
 		},
 	}
 
@@ -64,21 +49,110 @@ func Test_viewMetaFor(t *testing.T) {
 			Aliases: config.NewAliases(),
 		},
 	}
-	c.alias.Define(client.PodGVR, "po", "pod", "pods", client.PodGVR.String())
-	c.alias.Define(client.NewGVR("pod default"), "pd")
-	c.alias.Define(client.NewGVR("pod @fred 'app=blee' default"), "pdl")
-	c.alias.Define(client.NewGVR("pdl"), "pdal")
+	c.alias.Define("v1/pods", "po", "pod", "pods", "v1/pods")
+	c.alias.Define("pod default", "pd")
+	c.alias.Define("pod @fred 'app=blee' default", "pdl")
 
 	for k, u := range uu {
 		t.Run(k, func(t *testing.T) {
-			p := cmd.NewInterpreter(u.cmd)
-			gvr, _, acmd, err := c.viewMetaFor(p)
-			if err != nil {
-				assert.Equal(t, u.err.Error(), err.Error())
-			} else {
-				assert.Equal(t, u.gvr, gvr)
-				assert.Equal(t, u.p, acmd)
+			// when
+			gvr, _, _, err := c.viewMetaFor(cmd.NewInterpreter(u.cmd))
+
+			// then
+			if u.err != "" {
+				assert.EqualError(t, err, u.err)
+				return
 			}
+			require.NoError(t, err)
+			assert.Equal(t, resource.GVR(u.gvr), gvr)
 		})
 	}
+}
+
+func TestCommandAliases_ResolveEveryGitForm(t *testing.T) {
+	// given
+	a := newViewApp(t)
+
+	// when/then every address reaches its view by its full address and by its short forms
+	uu := map[string]string{
+		"git/commits":  "git/commits",
+		"commits":      "git/commits",
+		"c":            "git/commits",
+		"log":          "git/commits",
+		"git/status":   "git/status",
+		"status":       "git/status",
+		"st":           "git/status",
+		"git/branches": "git/branches",
+		"branches":     "git/branches",
+		"b":            "git/branches",
+		"remotes":      "git/remotes",
+		"tags":         "git/tags",
+		"t":            "git/tags",
+		"stashes":      "git/stashes",
+		"s":            "git/stashes",
+		"stash":        "git/stashes",
+		"reflog":       "git/reflog",
+		"rl":           "git/reflog",
+		"blame":        "git/blame",
+		"bm":           "git/blame",
+		"tree":         "git/tree",
+		"tr":           "git/tree",
+		"blob":         "git/blob",
+		"bl":           "git/blob",
+		"diff":         "git/diff",
+	}
+	for name, want := range uu {
+		got, ok := a.command.alias.Resolve(name)
+
+		require.Truef(t, ok, "%s does not resolve", name)
+		assert.Equal(t, want, got, name)
+	}
+}
+
+func TestCommandInit_SucceedsWithTheGitPathFactory(t *testing.T) {
+	// given a session in a repository; the git path hands the DAO alias no cluster factory (nil)
+	t.Chdir(buildCommitRepo(t, 1))
+	a := newViewApp(t)
+
+	// when
+	err := a.command.Init(a.Config.ContextAliasesPath())
+
+	// then
+	require.NoError(t, err)
+	target, ok := a.command.alias.Resolve(commitShortCmd)
+	require.True(t, ok)
+	assert.Equal(t, string(commitCmd), target)
+}
+
+func TestCommandRun_IgnoresAContextArgOnAGitAddress(t *testing.T) {
+	// given
+	t.Chdir(buildCommitRepo(t, 1))
+	a := newViewApp(t)
+
+	// when the command names a context the k8s engine would have switched to
+	err := a.command.run(cmd.NewInterpreter(commitShortCmd+" @elsewhere"), "", true, true)
+
+	// then the context slot is untouched and the view still opens
+	require.NoError(t, err)
+	assert.Empty(t, a.Config.ActiveContextName())
+	require.NotNil(t, a.Content.Current())
+	assert.Equal(t, string(commitCmd), a.Content.Current().Name())
+}
+
+func TestCommandRun_OpensAGitViewAtTheRequestedInstance(t *testing.T) {
+	// given a repository whose second commit adds src/, so the first commit's tree differs from HEAD
+	dir := buildTreeRepo(t)
+	base := commitSHA(t, dir, "HEAD~1")
+	t.Chdir(dir)
+	a := newViewApp(t)
+
+	// when the command carries the revision in the namespace slot
+	require.NoError(t, a.command.run(cmd.NewInterpreter(treeShortCmd+" "+base), "", true, true))
+	tree, ok := a.Content.Current().(*Tree)
+	require.True(t, ok)
+
+	// then the view opened at that revision, and the revision never reached the namespace slot
+	assert.Equal(t, base, tree.GetTable().Extras)
+	assert.Equal(t, []string{"README.md"}, treeColumn(tree, 0))
+	assert.Equal(t, data.DefaultNamespace, a.Config.ActiveNamespace())
 }

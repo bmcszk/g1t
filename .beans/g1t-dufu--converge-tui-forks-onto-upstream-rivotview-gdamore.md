@@ -1,11 +1,11 @@
 ---
 # g1t-dufu
 title: Converge TUI forks onto upstream rivo/tview + gdamore/tcell
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T16:36:03Z
 parent: g1t-gosw
 blocked_by:
     - g1t-smzl
@@ -53,3 +53,14 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - AC addition: BEFORE/after screenshots of header/menu/crumbs/prompt on the same terminal size — the BEFORE captured on the pinned forks prior to the go.mod edit.
 - Estimate: 8h → **12h human dev** (177 importing files, ≥8 fork-only symbols, v0.8.5→v0.42.0 drift).
 - Note: doing this AFTER the strip (blocked_by t1_3) is deliberate — the swap lands on the smaller post-strip tree; do not reorder.
+
+## Summary of Changes
+Three commits on feat/upstream-tui: (1) go.mod → upstream rivo/tview v0.42.0 + gdamore/tcell/v2 v2.13.10 (zero derailed/* TUI imports); (2) five in-tree shims re-landing fork-only behavior (~240 LOC, each named for the fork API with a one-line origin comment: ui.Flex index-insertion, ui.FocusBorder, ui.ModalForm 108 LOC draw/focus/input glue, tcell control-key renumbering + ui.AsKey with 2 pinning tests, DropDown list styles); (3) all call sites retargeted (85 files, +426/-254). Fork-only APIs with no readers (TextView.SetCursorIndex etc.) dropped deliberately. docs/fork-deltas.md carries the full audit table. No fork file copied back in; no shim hit the 50-LOC stop rule.
+
+## Proof of Work
+- Parent-side gate re-runs: zero derailed/* TUI imports (the 4 grep hits are the shim files' mandated origin comments); go build/vet green; go test green (15 ok lines); docs/fork-deltas.md + docs/seam.md present.
+- Push verified: git ls-remote origin feat/upstream-tui == local HEAD (e47541c).
+- Audit table + RED baselines + hard-case notes: `.hermes/lane/g1t-plan/t1_4-wave.log`.
+- Next-wave contract recorded in the lane log: ui.Flex for the main panel, ui.ModalForm in dialogs, ui.FocusBorder for focus tint, ui.KeyCtrl* + ui.AsKey as the only keymap translation path.
+
+Residual: none for this bean; the render evidence is structural (widget-tree assertions) since the forks were already swapped when testing began — noted in docs/fork-deltas.md.

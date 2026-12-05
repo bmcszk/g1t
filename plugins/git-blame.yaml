@@ -1,0 +1,16 @@
+plugins:
+  # Blame the file the status row names, at HEAD.
+  git-blame-file:
+    shortCut: Shift-B
+    confirm: false
+    description: "Blame File"
+    scopes:
+      - git/status
+    command: git
+    background: false
+    args:
+      - --no-pager
+      - blame
+      - $GIT_BRANCH
+      - --
+      - $GIT_FILE

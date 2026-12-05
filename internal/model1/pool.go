@@ -5,7 +5,7 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 type jobFn func(ctx context.Context) error

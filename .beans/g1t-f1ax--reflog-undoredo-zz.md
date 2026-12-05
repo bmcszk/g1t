@@ -1,11 +1,11 @@
 ---
 # g1t-f1ax
 title: Reflog undo/redo (z/Z)
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T07:41:12Z
 parent: g1t-62st
 blocked_by:
     - g1t-jq8l
@@ -52,3 +52,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Non-undoable set named: push, fetch, gc, stash drop, branch delete, tag delete → z flashes `cannot undo: <op>`.
 - z/Z bind as app-level Shared actions (z and Z are free on the keep-list; Ctrl-Z is taken — Toggle Faults).
 - Estimate: 6h holds under model (b) with t2_3 owning OpRecord.
+
+## Summary of Changes
+Three commits on feat/undo-redo (stacked on the cherry-merge tip): gitops session History (the ring moved from per-view Ops to gitops.History on view.App — every view's Ops records into it via SetHistory; Ops.Journal() contract unchanged) with Undo/Redo over recorded ops (each undoable record carries a forward closure — git has no redo verb; the fixture's fixed committer date even reproduces SHAs, pinned by test); ErrCannotUndo sentinel (separate from ErrHeadMoved so "not undoable" vs "state moved since" flash differently); app-level Shared z/Z bindings via viewClaims (yields to view bindings; the commits view keeps its own `z` = Stop Loading so undo does NOT fire there — disclosed for a possible re-home; status/branches/tags/stashes/remotes/reflog/diff all undo); help gates list undo/redo; the moved-state flash pinned.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 21 ok lines; golangci 0 issues.
+- TDD: RED dated per family; fixtures — commit → undo → redo → tree identical; reset --hard (clean) → undo restores (rev-parse + write-tree equality); push (bare remote)/stash-drop/branch-delete flash cannot-undo.
+- Push verified: git ls-remote origin feat/undo-redo == local HEAD (20433ce).
+- Disclosed for the owner: undo does not fire on the commits list (its z is Stop Loading); a re-home (stop-loading → s) is a product call.
+Residual: none for this bean.

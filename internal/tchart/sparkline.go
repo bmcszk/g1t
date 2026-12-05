@@ -6,8 +6,8 @@ import (
 	"math"
 	"time"
 
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 )
 
 var sparks = []rune{'▁', '▂', '▃', '▄', '▅', '▆', '▇', '█'}
@@ -89,8 +89,20 @@ func (s *SparkLine) printYAxis(screen tcell.Screen, rect image.Rectangle) {
 	screen.SetContent(rect.Min.X, rect.Min.Y+rect.Dy()-3, tview.BoxDrawingsLightUpAndRight, nil, style)
 }
 
+// axisClock is the wall clock the charts label their axis with; the screenshot tool pins it so a captured frame keeps
+// its axis labels between runs.
+var axisClock = time.Now
+
+// SetClock pins the clock the charts label their axis with; nil restores time.Now.
+func SetClock(fn func() time.Time) {
+	if fn == nil {
+		fn = time.Now
+	}
+	axisClock = fn
+}
+
 func (s *SparkLine) printXAxis(screen tcell.Screen, rect image.Rectangle) time.Time {
-	dx, t := rect.Dx()-1, time.Now()
+	dx, t := rect.Dx()-1, axisClock()
 	vals := make([]string, 0, dx)
 	for i := dx; i > 0; i -= 10 {
 		label := fmt.Sprintf("%02d:%02d", t.Hour(), t.Minute())

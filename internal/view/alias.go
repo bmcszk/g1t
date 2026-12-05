@@ -6,10 +6,12 @@ package view
 import (
 	"context"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal"
+	cfgdata "github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 const aliasTitle = "Aliases"
@@ -20,11 +22,11 @@ type Alias struct {
 }
 
 // NewAlias returns a new alias view.
-func NewAlias(gvr *client.GVR) ResourceViewer {
+func NewAlias(gvr resource.GVR) ResourceViewer {
 	a := Alias{
 		ResourceViewer: NewBrowser(gvr),
 	}
-	a.GetTable().SetBorderFocusColor(tcell.ColorAliceBlue)
+	ui.FocusBorder(a.GetTable(), a.GetTable(), tcell.ColorAliceBlue)
 	a.GetTable().SetSelectedStyle(tcell.StyleDefault.Foreground(tcell.ColorWhite).Background(tcell.ColorAliceBlue).Attributes(tcell.AttrNone))
 	a.AddBindKeysFn(a.bindKeys)
 	a.SetContextFn(a.aliasContext)
@@ -37,7 +39,7 @@ func (a *Alias) Init(ctx context.Context) error {
 	if err := a.ResourceViewer.Init(ctx); err != nil {
 		return err
 	}
-	a.GetTable().GetModel().SetNamespace(client.NotNamespaced)
+	a.GetTable().GetModel().SetNamespace(cfgdata.ClusterScope)
 
 	return nil
 }
@@ -47,8 +49,8 @@ func (a *Alias) aliasContext(ctx context.Context) context.Context {
 }
 
 func (a *Alias) bindKeys(aa *ui.KeyActions) {
-	aa.Delete(ui.KeyShiftA, ui.KeyShiftN, ui.KeyShiftS, tcell.KeyCtrlS, tcell.KeyCtrlSpace, ui.KeySpace)
-	aa.Delete(tcell.KeyCtrlW, tcell.KeyCtrlL)
+	aa.Delete(ui.KeyShiftA, ui.KeyShiftN, ui.KeyShiftS, ui.KeyCtrlS, ui.KeyCtrlSpace, ui.KeySpace)
+	aa.Delete(ui.KeyCtrlW, ui.KeyCtrlL)
 	aa.Bulk(ui.KeyMap{
 		tcell.KeyEnter: ui.NewKeyAction("Goto", a.gotoCmd, true),
 		ui.KeyShiftR:   ui.NewKeyAction("Sort Resource", a.GetTable().SortColCmd("RESOURCE", true), false),
@@ -66,7 +68,7 @@ func (a *Alias) gotoCmd(evt *tcell.EventKey) *tcell.EventKey {
 	if path == "" {
 		return evt
 	}
-	a.App().gotoResource(client.NewGVR(path).String(), "", true, true)
+	a.App().gotoResource(path, "", true, true)
 
 	return nil
 }

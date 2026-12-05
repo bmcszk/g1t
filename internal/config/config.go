@@ -9,29 +9,25 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"time"
+	"path/filepath"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/json"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/view/cmd"
 	"gopkg.in/yaml.v3"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/config/json"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 // Config tracks K9s configuration options.
 type Config struct {
-	K9s      *K9s `yaml:"k9s" json:"k9s"`
-	conn     client.Connection
-	settings data.KubeSettings
+	K9s *K9s `yaml:"g1t" json:"g1t"`
 }
 
 // NewConfig creates a new default config.
-func NewConfig(ks data.KubeSettings) *Config {
+func NewConfig() *Config {
 	return &Config{
-		settings: ks,
-		K9s:      NewK9s(nil, ks),
+		K9s: NewK9s(),
 	}
 }
 
@@ -40,110 +36,31 @@ func (c *Config) IsReadOnly() bool {
 	return c.K9s.IsReadOnly()
 }
 
-// ActiveClusterName returns the corresponding cluster name.
-func (c *Config) ActiveClusterName(contextName string) (string, error) {
-	ct, err := c.settings.GetContext(contextName)
-	if err != nil {
-		return "", err
-	}
-
-	return ct.Cluster, nil
-}
-
 // ContextHotkeysPath returns a context specific hotkeys file spec.
 func (c *Config) ContextHotkeysPath() string {
-	ct, err := c.K9s.ActiveContext()
-	if err != nil {
+	if _, err := c.K9s.ActiveContext(); err != nil {
 		return ""
 	}
 
-	return AppContextHotkeysFile(ct.ClusterName, c.K9s.activeContextName)
+	return AppContextHotkeysFile(c.K9s.activeContextName)
 }
 
 // ContextAliasesPath returns a context specific aliases file spec.
 func (c *Config) ContextAliasesPath() string {
-	ct, err := c.K9s.ActiveContext()
-	if err != nil {
+	if _, err := c.K9s.ActiveContext(); err != nil {
 		return ""
 	}
 
-	return AppContextAliasesFile(ct.GetClusterName(), c.K9s.activeContextName)
+	return AppContextAliasesFile(c.K9s.activeContextName)
 }
 
 // ContextPluginsPath returns a context specific plugins file spec.
 func (c *Config) ContextPluginsPath() (string, error) {
-	ct, err := c.K9s.ActiveContext()
-	if err != nil {
+	if _, err := c.K9s.ActiveContext(); err != nil {
 		return "", err
 	}
 
-	return AppContextPluginsFile(ct.GetClusterName(), c.K9s.activeContextName), nil
-}
-
-func setK8sTimeout(flags *genericclioptions.ConfigFlags, d time.Duration) {
-	v := d.String()
-	flags.Timeout = &v
-}
-
-// Refine the configuration based on cli args.
-func (c *Config) Refine(flags *genericclioptions.ConfigFlags, k9sFlags *Flags, cfg *client.Config) error {
-	if flags == nil {
-		return nil
-	}
-
-	if !isStringSet(flags.Timeout) {
-		if d, err := time.ParseDuration(c.K9s.APIServerTimeout); err == nil {
-			setK8sTimeout(flags, d)
-		} else {
-			setK8sTimeout(flags, client.DefaultCallTimeoutDuration)
-		}
-	}
-	if isStringSet(flags.Context) {
-		if _, err := c.K9s.ActivateContext(*flags.Context); err != nil {
-			return fmt.Errorf("k8sflags. unable to activate context %q: %w", *flags.Context, err)
-		}
-	} else {
-		n, err := cfg.CurrentContextName()
-		if err != nil {
-			return fmt.Errorf("unable to retrieve kubeconfig current context %q: %w", n, err)
-		}
-
-		if n != "" {
-			_, err = c.K9s.ActivateContext(n)
-			if err != nil {
-				return fmt.Errorf("unable to activate context %q: %w", n, err)
-			}
-		} else {
-			slog.Debug("No context set, skipping context activation")
-		}
-	}
-	if c.K9s.ActiveContextName() != "" {
-		slog.Debug("Using active context", slogs.Context, c.K9s.ActiveContextName())
-	}
-
-	var ns string
-	switch {
-	case k9sFlags != nil && IsBoolSet(k9sFlags.AllNamespaces):
-		ns = client.NamespaceAll
-		c.ResetActiveView()
-	case isStringSet(flags.Namespace):
-		ns = *flags.Namespace
-		c.ResetActiveView()
-	default:
-		nss, err := c.K9s.ActiveContextNamespace()
-		if err != nil {
-			return err
-		}
-		ns = nss
-	}
-	if ns == "" {
-		ns = client.DefaultNamespace
-	}
-	if err := c.SetActiveNamespace(ns); err != nil {
-		return err
-	}
-
-	return data.EnsureDirPath(c.K9s.AppScreenDumpDir(), data.DefaultDirMod)
+	return AppContextPluginsFile(c.K9s.activeContextName), nil
 }
 
 // Reset resets the context to the new current context/cluster.
@@ -171,7 +88,7 @@ func (c *Config) ActiveNamespace() string {
 	ns, err := c.K9s.ActiveContextNamespace()
 	if err != nil {
 		slog.Error("Unable to assert active namespace. Using default", slogs.Error, err)
-		ns = client.DefaultNamespace
+		ns = data.DefaultNamespace
 	}
 
 	return ns
@@ -183,14 +100,12 @@ func (c *Config) FavNamespaces() []string {
 	if err != nil {
 		return nil
 	}
-	ct.Validate(c.conn, c.K9s.getActiveContextName(), ct.ClusterName)
-
 	return ct.Namespace.Favorites
 }
 
 // SetActiveNamespace set the active namespace in the current context.
 func (c *Config) SetActiveNamespace(ns string) error {
-	if ns == client.NotNamespaced {
+	if ns == data.ClusterScope {
 		slog.Debug("No namespace given. skipping!", slogs.Namespace, ns)
 		return nil
 	}
@@ -204,7 +119,7 @@ func (c *Config) SetActiveNamespace(ns string) error {
 		return err
 	}
 
-	return ct.Namespace.SetActive(ns, c.settings)
+	return ct.Namespace.SetActive(ns)
 }
 
 // ActiveView returns the active view in the current context.
@@ -246,19 +161,6 @@ func (c *Config) SetActiveView(view string) {
 	}
 }
 
-// GetConnection return an api server connection.
-func (c *Config) GetConnection() client.Connection {
-	return c.conn
-}
-
-// SetConnection set an api server connection.
-func (c *Config) SetConnection(conn client.Connection) {
-	c.conn = conn
-	if conn != nil {
-		c.K9s.resetConnection(conn)
-	}
-}
-
 func (c *Config) ActiveContextName() string {
 	return c.K9s.activeContextName
 }
@@ -267,29 +169,66 @@ func (c *Config) Merge(c1 *Config) {
 	c.K9s.Merge(c1.K9s)
 }
 
-// Load loads K9s configuration from file.
+// Load loads the global g1t configuration from file.
 func (c *Config) Load(path string, force bool) error {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		if err := c.Save(force); err != nil {
 			return err
 		}
 	}
+
+	return c.loadFile(path)
+}
+
+// LoadRepoOverride merges the worktree's own g1t.yml over the global config, so one repository can carry its own
+// view/skin/threshold settings. A worktree without the file is not an error.
+func (c *Config) LoadRepoOverride(dir string) error {
+	if dir == "" {
+		return nil
+	}
+	path := filepath.Join(dir, data.RepoConfigFile)
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	return c.loadFile(path)
+}
+
+func (c *Config) loadFile(path string) error {
 	bb, err := os.ReadFile(path)
 	if err != nil {
 		return err
 	}
 	var errs error
-	if err := data.JSONValidator.Validate(json.K9sSchema, bb); err != nil {
-		errs = errors.Join(errs, fmt.Errorf("k9s config file %q load failed:\n%w", path, err))
+	if err := data.JSONValidator.Validate(json.G1tSchema, bb); err != nil {
+		errs = errors.Join(errs, fmt.Errorf("g1t config file %q load failed:\n%w", path, err))
 	}
 
 	var cfg Config
 	if err := yaml.Unmarshal(bb, &cfg); err != nil {
-		errs = errors.Join(errs, fmt.Errorf("main config.yaml load failed: %w", err))
+		errs = errors.Join(errs, fmt.Errorf("%s load failed: %w", path, err))
 	}
 	c.Merge(&cfg)
+	c.K9s.UI.NoIcons = noIconsSetting(bb)
 
 	return errs
+}
+
+// noIconsSetting keeps icons off unless the document names ui.noIcons itself, which a transplanted config may not, so a
+// missing key must not switch nerd-font glyphs on behind a terminal that cannot draw them.
+func noIconsSetting(bb []byte) bool {
+	var doc struct {
+		K9s struct {
+			UI struct {
+				NoIcons *bool `yaml:"noIcons"`
+			} `yaml:"ui"`
+		} `yaml:"g1t"`
+	}
+	if err := yaml.Unmarshal(bb, &doc); err != nil || doc.K9s.UI.NoIcons == nil {
+		return true
+	}
+
+	return *doc.K9s.UI.NoIcons
 }
 
 // Save configuration to disk.
@@ -300,12 +239,8 @@ func (c *Config) Save(force bool) error {
 		slog.Debug("No context configured, skipping config save")
 		return nil
 	}
-	clusterName, err := c.ActiveClusterName(contextName)
-	if err != nil {
-		return fmt.Errorf("unable to locate associated cluster for context %q: %w", contextName, err)
-	}
-	c.Validate(contextName, clusterName)
-	if err := c.K9s.Save(contextName, clusterName, force); err != nil {
+	c.Validate()
+	if err := c.K9s.Save(contextName, force); err != nil {
 		return err
 	}
 	if _, err := os.Stat(AppConfigFile); errors.Is(err, fs.ErrNotExist) {
@@ -331,11 +266,11 @@ func (c *Config) SaveFile(path string) error {
 }
 
 // Validate the configuration.
-func (c *Config) Validate(contextName, clusterName string) {
+func (c *Config) Validate() {
 	if c.K9s == nil {
-		c.K9s = NewK9s(c.conn, c.settings)
+		c.K9s = NewK9s()
 	}
-	c.K9s.Validate(c.conn, contextName, clusterName)
+	c.K9s.Validate()
 }
 
 // Dump for debug...

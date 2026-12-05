@@ -6,11 +6,12 @@ package view
 import (
 	"context"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 // Logger represents a generic log viewer.
@@ -40,7 +41,6 @@ func (l *Logger) Init(_ context.Context) error {
 	}
 	l.SetScrollable(true).SetWrap(true)
 	l.SetDynamicColors(true)
-	l.SetHighlightColor(tcell.ColorOrange)
 	l.SetTitleColor(tcell.ColorAqua)
 	l.SetInputCapture(l.keyboard)
 	l.SetBorderPadding(0, 0, 1, 1)
@@ -72,7 +72,7 @@ func (l *Logger) bindKeys() {
 	l.actions.Bulk(ui.KeyMap{
 		tcell.KeyEscape: ui.NewKeyAction("Back", l.resetCmd, false),
 		ui.KeyQ:         ui.NewKeyAction("Back", l.resetCmd, false),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", l.saveCmd, false),
+		ui.KeyCtrlS:     ui.NewKeyAction("Save", l.saveCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(l.app.Flash(), l.TextView), true),
 		ui.KeySlash:     ui.NewSharedKeyAction("Filter Mode", l.activateCmd, false),
 		tcell.KeyDelete: ui.NewSharedKeyAction("Erase", l.eraseCmd, false),
@@ -91,7 +91,7 @@ func (l *Logger) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 func (l *Logger) StylesChanged(*config.Styles) {
 	l.SetBackgroundColor(l.app.Styles.BgColor())
 	l.SetTextColor(l.app.Styles.FgColor())
-	l.SetBorderFocusColor(l.app.Styles.Frame().Border.FocusColor.Color())
+	ui.FocusBorder(l, l, l.app.Styles.Frame().Border.FocusColor.Color())
 }
 
 // SetSubject updates the subject.

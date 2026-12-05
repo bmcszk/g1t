@@ -1,11 +1,11 @@
 ---
 # g1t-r5l4
 title: Interactive rebase suite
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T06:18:44Z
 parent: g1t-62st
 blocked_by:
     - g1t-om2c
@@ -54,3 +54,12 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Autosquash redefined: pass --autosquash and render git's pre-marked fixup! lines read-only; ctrl+f find-base moves to t3_2/v1.x.
 - AC 1 = table-driven goldens over one fixture (%H %P %s + tree hash per scenario) with tests injecting a fixed-string editor, no TTY. AC 3 = HEAD + write-tree + stash-list equality before/after abort, with a dirty-tree REFUSE precondition (p69m's).
 - Estimate 16h → **20h human dev**; the om2c edge stays as deliberate serialisation.
+
+## Summary of Changes (continuation + salvage, 2026-12-05)
+Two runs, one deliverable. Run 1 (wall-killed at 4h, 231 tool calls): committed internal/sequence (todo editor, 768 lines) + d78970e; left 13 uncommitted WIP files (compiling). Run 2 (salvage continuation, contract t4_2b): audited all 13 WIP files against the original contract; landed 437014c (gitops: start/finish/abort interactive rebase — rebase kind read via git rebase --show-current-patch + marker refs through rev-parse, never .git/rebase-merge; step commands run attached so --continue's message editor gets the terminal; dirty-tree refuse preconditions) and c84695d (view: rebase from the commits view + finish/abort/skip through the OpState menu on the status view landing). Goldens folded into one table over one fixture (reorder-3 / squash-2 / fixup+autosquash / reword) with a CORRECTED oracle: the reword row pins the commit's PATCH is unchanged, not its tree (a legit tree change; the prior draft's HEAD^{tree} comparison was vacuous). E2E recording race RED→GREEN (the wait, not the app). Autosquash via --autosquash with pre-marked lines read-only; ctrl+f find-base deferred to v1.x (recorded).
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide suite 21 ok lines; golangci 0 issues; TestRebaseGoldens 4/4 subtests PASS.
+- Salvage discipline: inherited-state audit in the lane log; nothing reset; WIP folded into honest commits; salvage patch on file.
+- Push verified: git ls-remote origin feat/rebase-suite == local HEAD (c84695d).
+Residual: none for this bean.

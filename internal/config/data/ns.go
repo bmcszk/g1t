@@ -8,13 +8,24 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 const (
 	// MaxFavoritesNS number # favorite namespaces to keep in the configuration.
 	MaxFavoritesNS = 9
+
+	// DefaultNamespace is the namespace used when none is configured.
+	DefaultNamespace = "default"
+
+	// NamespaceAll designates all namespaces.
+	NamespaceAll = "all"
+
+	// BlankNamespace designates no namespace.
+	BlankNamespace = ""
+
+	// ClusterScope designates a cluster scoped resource.
+	ClusterScope = "-"
 )
 
 // Namespace tracks active and favorites namespaces.
@@ -27,17 +38,17 @@ type Namespace struct {
 
 // NewNamespace create a new namespace configuration.
 func NewNamespace() *Namespace {
-	return NewActiveNamespace(client.DefaultNamespace)
+	return NewActiveNamespace(DefaultNamespace)
 }
 
 func NewActiveNamespace(n string) *Namespace {
-	if n == client.BlankNamespace {
-		n = client.DefaultNamespace
+	if n == BlankNamespace {
+		n = DefaultNamespace
 	}
 
 	return &Namespace{
 		Active:    n,
-		Favorites: []string{client.DefaultNamespace},
+		Favorites: []string{DefaultNamespace},
 	}
 }
 
@@ -58,29 +69,8 @@ func (n *Namespace) merge(old *Namespace) {
 	n.trimFavNs()
 }
 
-// Validate validates a namespace is setup correctly.
-func (n *Namespace) Validate(conn client.Connection) {
-	n.mx.RLock()
-	defer n.mx.RUnlock()
-
-	if conn == nil || !conn.IsValidNamespace(n.Active) {
-		return
-	}
-	for _, ns := range n.Favorites {
-		if !conn.IsValidNamespace(ns) {
-			slog.Debug("Invalid favorite found",
-				slogs.Namespace, ns,
-				slogs.AllNS, n.isAllNamespaces(),
-			)
-			n.rmFavNS(ns)
-		}
-	}
-
-	n.trimFavNs()
-}
-
 // SetActive set the active namespace.
-func (n *Namespace) SetActive(ns string, _ KubeSettings) error {
+func (n *Namespace) SetActive(ns string) error {
 	if n == nil {
 		n = NewActiveNamespace(ns)
 	}
@@ -88,8 +78,8 @@ func (n *Namespace) SetActive(ns string, _ KubeSettings) error {
 	n.mx.Lock()
 	defer n.mx.Unlock()
 
-	if ns == client.BlankNamespace {
-		ns = client.NamespaceAll
+	if ns == BlankNamespace {
+		ns = NamespaceAll
 	}
 	n.Active = ns
 
@@ -98,10 +88,6 @@ func (n *Namespace) SetActive(ns string, _ KubeSettings) error {
 	}
 
 	return nil
-}
-
-func (n *Namespace) isAllNamespaces() bool {
-	return n.Active == client.NamespaceAll || n.Active == ""
 }
 
 func (n *Namespace) addFavNS(ns string) {
@@ -117,25 +103,6 @@ func (n *Namespace) addFavNS(ns string) {
 		}
 	}
 	n.Favorites = nfv
-}
-
-func (n *Namespace) rmFavNS(ns string) {
-	if n.LockFavorites {
-		return
-	}
-
-	victim := -1
-	for i, f := range n.Favorites {
-		if f == ns {
-			victim = i
-			break
-		}
-	}
-	if victim < 0 {
-		return
-	}
-
-	n.Favorites = append(n.Favorites[:victim], n.Favorites[victim+1:]...)
 }
 
 func (n *Namespace) trimFavNs() {

@@ -12,8 +12,9 @@ import (
 	"path/filepath"
 
 	"github.com/adrg/xdg"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/slogs"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 const (
@@ -23,17 +24,13 @@ const (
 	// K9sEnvLogsDir represents k9s logs dir env var.
 	K9sEnvLogsDir = "K9S_LOGS_DIR"
 
-	// AppName tracks k9s app name.
-	AppName = "k9s"
+	// AppName tracks the g1t app name, which names the XDG config dir (~/.config/g1t).
+	AppName = "g1t"
 
 	K9sLogsFile = "k9s.log"
 )
 
 var (
-	//go:embed templates/benchmarks.yaml
-	// benchmarkTpl tracks benchmark default config template
-	benchmarkTpl []byte
-
 	//go:embed templates/aliases.yaml
 	// aliasesTpl tracks aliases default config template
 	aliasesTpl []byte
@@ -215,56 +212,46 @@ func initXDGLocs() error {
 	return nil
 }
 
+// Context paths carry no cluster segment: the shell resolves a context, not a cluster.
+// TODO(t1_3): seam — was cluster/context; the repo handle decides the identity layout.
+
 // AppContextDir generates a valid context config dir.
-func AppContextDir(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context))
+func AppContextDir(context string) string {
+	return filepath.Join(AppContextsDir, data.SanitizeFileName(context))
 }
 
 // AppContextAliasesFile generates a valid context specific aliases file path.
-func AppContextAliasesFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "aliases.yaml")
+func AppContextAliasesFile(context string) string {
+	return filepath.Join(AppContextDir(context), "aliases.yaml")
 }
 
 // AppContextPluginsFile generates a valid context specific plugins file path.
-func AppContextPluginsFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "plugins.yaml")
+func AppContextPluginsFile(context string) string {
+	return filepath.Join(AppContextDir(context), "plugins.yaml")
 }
 
 // AppContextHotkeysFile generates a valid context specific hotkeys file path.
-func AppContextHotkeysFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "hotkeys.yaml")
+func AppContextHotkeysFile(context string) string {
+	return filepath.Join(AppContextDir(context), "hotkeys.yaml")
 }
 
 // AppContextConfig generates a valid context config file path.
-func AppContextConfig(cluster, context string) string {
-	return filepath.Join(AppContextDir(cluster, context), data.MainConfigFile)
+func AppContextConfig(context string) string {
+	return filepath.Join(AppContextDir(context), data.MainConfigFile)
 }
 
 // DumpsDir generates a valid context dump directory.
-func DumpsDir(cluster, context string) (string, error) {
-	dir := filepath.Join(AppDumpsDir, data.SanitizeContextSubpath(cluster, context))
+func DumpsDir(context string) (string, error) {
+	dir := filepath.Join(AppDumpsDir, data.SanitizeFileName(context))
 
 	return dir, data.EnsureDirPath(dir, data.DefaultDirMod)
 }
 
 // EnsureBenchmarksDir generates a valid benchmark results directory.
-func EnsureBenchmarksDir(cluster, context string) (string, error) {
-	dir := filepath.Join(AppBenchmarksDir, data.SanitizeContextSubpath(cluster, context))
+func EnsureBenchmarksDir(context string) (string, error) {
+	dir := filepath.Join(AppBenchmarksDir, data.SanitizeFileName(context))
 
 	return dir, data.EnsureDirPath(dir, data.DefaultDirMod)
-}
-
-// EnsureBenchmarksCfgFile generates a valid benchmark file.
-func EnsureBenchmarksCfgFile(cluster, context string) (string, error) {
-	f := filepath.Join(AppContextDir(cluster, context), "benchmarks.yaml")
-	if err := data.EnsureDirPath(f, data.DefaultDirMod); err != nil {
-		return "", err
-	}
-	if _, err := os.Stat(f); errors.Is(err, fs.ErrNotExist) {
-		return f, os.WriteFile(f, benchmarkTpl, data.DefaultFileMod)
-	}
-
-	return f, nil
 }
 
 // EnsureAliasesCfgFile generates a valid aliases file.

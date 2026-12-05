@@ -1,11 +1,11 @@
 ---
 # g1t-36sy
 title: 'Skins: port engine, ship 5 skins, hot reload'
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T08:41:19Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-smzl
@@ -52,3 +52,14 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Additive schema rule: new git-view keys (diff add/del/context, graph lane palette, chart series colors) land under k9s.views/... ADDITIVELY with matching skin.json entries; the `k9s:` skin root stays (see f5 ruling); tokyonight = port from d4s (not in this tree's 45).
 - Reload test rewritten against the git-era Configurator; per-context skin tier → per-repo (g1t.yml in the worktree) or dropped — decided at t1_6.
 - --invert: table test (each skin × invert → no colour equals its non-inverted value, luminance order flips). Estimate 8h → 10h.
+
+## Summary of Changes
+Three commits on feat/skins (stacked on the writeflows tip): (1) 5 g1t skins shipped — default (git-tuned stock), dracula, gruvbox-dark (tuned), nord (tuned), tokyonight (ported palette) — with ADDITIVE git-view style keys (views.graph.lanes for t5_2's coloring, views.diff add/del/context) landed in skin.json in the same commit; the `k9s:` skin root stays (compat ruling); (2) invert handling for the git-view style keys; (3) edit-reload of the active skin pinned by a test (no k8s mocks).
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 22 ok lines; golangci 0 issues.
+- Dir-walk validation passes over the 5 new skins (the existing validator test pattern); field-level assertions on the new keys; invert gate = moved + crossed midpoint (measurement recorded — strict total-order reversal is NOT the invert semantics).
+- Push verified: git ls-remote origin feat/skins == local HEAD (86e1fc7).
+- Deferred to t5_2 (recorded): paint graph lanes from styles.Views().Graph.Lanes; diff rows from styles.Views().Diff.
+- Found along the way (recorded for the parent): two latent colour typos in stock gruvbox skins (bgColor: background; #fff in the hard family) — silent terminal-default fallback; stock-skin.yaml lacks info.* keys (harmless). File as a bugs-epic draft if the stock skins matter for g1t users.
+Residual: none for this bean.

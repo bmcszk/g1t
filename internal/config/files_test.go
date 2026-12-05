@@ -9,10 +9,10 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func TestInitLogLoc(t *testing.T) {
@@ -29,7 +29,7 @@ func TestInitLogLoc(t *testing.T) {
 		},
 		"xdg-env": {
 			dir: "/tmp/test/xdg-state",
-			e:   "/tmp/test/xdg-state/k9s/k9s.log",
+			e:   "/tmp/test/xdg-state/g1t/k9s.log",
 		},
 		"cfg-env": {
 			dir: "/tmp/test/k9s-test",
@@ -56,44 +56,6 @@ func TestInitLogLoc(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, u.e, config.AppLogFile)
 			require.NoError(t, os.RemoveAll(config.AppLogFile))
-		})
-	}
-}
-
-func TestEnsureBenchmarkCfg(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, "/tmp/test-config"))
-	require.NoError(t, config.InitLocs())
-	defer require.NoError(t, os.RemoveAll("/tmp/test-config"))
-
-	require.NoError(t, data.EnsureFullPath("/tmp/test-config/clusters/cl-1/ct-2", data.DefaultDirMod))
-	require.NoError(t, os.WriteFile("/tmp/test-config/clusters/cl-1/ct-2/benchmarks.yaml", []byte{}, data.DefaultFileMod))
-
-	uu := map[string]struct {
-		cluster, context string
-		f, e             string
-	}{
-		"not-exist": {
-			cluster: "cl-1",
-			context: "ct-1",
-			f:       "/tmp/test-config/clusters/cl-1/ct-1/benchmarks.yaml",
-			e:       "benchmarks:\n  defaults:\n    concurrency: 2\n    requests: 200",
-		},
-		"exist": {
-			cluster: "cl-1",
-			context: "ct-2",
-			f:       "/tmp/test-config/clusters/cl-1/ct-2/benchmarks.yaml",
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			f, err := config.EnsureBenchmarksCfgFile(u.cluster, u.context)
-			require.NoError(t, err)
-			assert.Equal(t, u.f, f)
-			bb, err := os.ReadFile(f)
-			require.NoError(t, err)
-			assert.Equal(t, u.e, string(bb))
 		})
 	}
 }

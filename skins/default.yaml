@@ -1,0 +1,158 @@
+# -----------------------------------------------------------------------------
+# g1t default skin
+# The stock palette plus the git-view keys: commit graph lanes and diff colours.
+# -----------------------------------------------------------------------------
+
+# Styles...
+foreground: &foreground "#d0d0d0"
+background: &background "#000000"
+comment: &comment "#778899"
+cyan: &cyan "#00d7d7"
+green: &green "#5fd75f"
+blue: &blue "#4f9fea"
+magenta: &magenta "#d787d7"
+red: &red "#ff5f5f"
+orange: &orange "#ffaf5f"
+yellow: &yellow "#e6e68c"
+add: &add "#5fd75f"
+del: &del "#ff5f5f"
+
+# Skin...
+k9s:
+  body:
+    fgColor: *blue
+    bgColor: *background
+    logoColor: *orange
+    logoColorMsg: *foreground
+    logoColorInfo: *green
+    logoColorWarn: *yellow
+    logoColorError: *red
+  prompt:
+    fgColor: *cyan
+    bgColor: *background
+    suggestColor: *blue
+    border:
+      command: *cyan
+      default: *green
+  info:
+    fgColor: *orange
+    sectionColor: *foreground
+    k9sRevColor: *cyan
+    cpuColor: *green
+    memColor: *yellow
+  help:
+    fgColor: *foreground
+    bgColor: *background
+    sectionColor: *green
+    keyColor: *blue
+    numKeyColor: *magenta
+  dialog:
+    fgColor: *foreground
+    bgColor: *background
+    buttonFgColor: *background
+    buttonBgColor: *blue
+    buttonFocusFgColor: *background
+    buttonFocusBgColor: *cyan
+    labelFgColor: *orange
+    fieldFgColor: *foreground
+  frame:
+    border:
+      fgColor: *blue
+      focusColor: *cyan
+    menu:
+      fgColor: *foreground
+      fgStyle: dim
+      keyColor: *blue
+      numKeyColor: *magenta
+    crumbs:
+      fgColor: *foreground
+      bgColor: *comment
+      activeColor: *orange
+    status:
+      newColor: *cyan
+      modifyColor: *yellow
+      addColor: *add
+      pendingColor: *orange
+      errorColor: *del
+      highlightColor: *cyan
+      killColor: *magenta
+      completedColor: *comment
+    title:
+      fgColor: *cyan
+      bgColor: *background
+      highlightColor: *magenta
+      counterColor: *yellow
+      filterColor: *comment
+  views:
+    graph:
+      lanes:
+        - *blue
+        - *green
+        - *magenta
+        - *yellow
+        - *cyan
+        - *orange
+    diff:
+      addColor: *add
+      delColor: *del
+      contextColor: *comment
+    charts:
+      bgColor: *background
+      defaultDialColors:
+        - *green
+        - *red
+      defaultChartColors:
+        - *green
+        - *red
+      resourceColors:
+        dirty:
+          - *orange
+          - *red
+        ahead:
+          - *green
+          - *cyan
+        behind:
+          - *yellow
+          - *orange
+        stashes:
+          - *magenta
+          - *blue
+        unpushed:
+          - *cyan
+          - *green
+        commits/7d:
+          - *blue
+          - *magenta
+    table:
+      fgColor: *foreground
+      bgColor: *background
+      cursorFgColor: *background
+      cursorBgColor: *cyan
+      markColor: *yellow
+      header:
+        fgColor: *foreground
+        bgColor: *background
+        sorterColor: *orange
+        selectedSortColumnColor: *cyan
+    xray:
+      fgColor: *foreground
+      bgColor: *background
+      cursorColor: *cyan
+      cursorTextColor: *background
+      graphicColor: *comment
+    yaml:
+      keyColor: *blue
+      valueColor: *foreground
+      colonColor: *comment
+    picker:
+      mainColor: *foreground
+      focusColor: *cyan
+      shortcutColor: *orange
+    logs:
+      fgColor: *foreground
+      bgColor: *background
+      indicator:
+        fgColor: *blue
+        bgColor: *background
+        toggleOnColor: *green
+        toggleOffColor: *comment

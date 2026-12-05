@@ -1,11 +1,11 @@
 ---
 # g1t-d5p1
 title: 'Extensibility on git domain: views/jumps/plugins/config'
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T14:05:44Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-0ogr
@@ -55,3 +55,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Jump keys = git/* strings; row template shape = {"id","path","branch","author","date"} documented in the sample jumps.yaml ({{.metadata.name}} templates run against it); jump validation stays warn-not-fail in v1 (behavior recorded; fatal is a v1.x change).
 - Plugins: COL-<HEADER> is already generic — add GIT_SHA/GIT_BRANCH/GIT_FILE/GIT_REPO/GIT_WORKTREE producers in the commits/status/tree views' defaultEnv; plugins/ + jumps/ pruned to ~5 git samples (the 57 k8s sample plugins retired) with a dir-walk validation test added (validator_test.go pattern).
 - Per-repo override deferred to t3_6's context remap — this task only wires Config.Load to merge it once the path exists. Estimate 10h → 12h.
+
+## Summary of Changes
+Five commits on feat/extensibility (stacked on the pulse/xray tip): (1) views.yaml custom columns via gojq on git rows (any map[string]any row → gojq; jsonpath branch removed; two-pipe isJQSpec documented in the sample); (2) the main config root HARD-renamed `k9s:` → `g1t:` (config.go tag + g1t schema + validator + error text + fixtures; AppName → g1t so XDG is ~/.config/g1t; the SKIN root untouched per the compat ruling); (3) jumps.yaml with git/* keys, the shipped rules, the row template shape documented, warn-not-fail validation (recorded); (4) plugins: GIT_SHA/GIT_BRANCH/GIT_FILE/GIT_REPO/GIT_WORKTREE producers in the views' defaultEnv; samples pruned to git sets; dir-walk validation over plugins/ + jumps/ + apply tests per kind; (5) per-repo g1t.yml merge implemented at switchRepo (LoadRepoOverride; worktree without the file is not an error, a bad one is — the trigger decision stays with the context remap).
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 23 ok lines; golangci 0 issues. Remaining "k9s" in config schemas = context.json only (the k8s-context tier file, owned by the pre-strip design — noted, not a gap for this bean).
+- TDD: RED dated per scope item; bad-config exact-error test; skins still load (root untouched).
+- Push verified: git ls-remote origin feat/extensibility == local HEAD.
+- Migration note for t5_5 recorded in the lane log (per-repo g1t.yml format + the rename note).
+Residual: none for this bean.

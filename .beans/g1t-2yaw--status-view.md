@@ -1,11 +1,11 @@
 ---
 # g1t-2yaw
 title: Status view
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T21:40:16Z
 parent: g1t-4zgh
 blocked_by:
     - g1t-p69m
@@ -53,3 +53,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Discard is per-section: unstaged → git restore; staged → git restore --staged; untracked → git clean -f behind ShowConfirmAck (typed ack).
 - Dirty flag lives on the git accessor (computed by the status loader), read by the header decorator — one home, three consumers (status, commits, branches).
 - blocked_by edge ADDED: t2_2 (status loader rows). AC 1 scoped to handler-level tests (Confirmer-injected); UI-driven E2E stays manual PoW.
+
+## Summary of Changes
+Four commits on feat/view-status (stacked on the commits-view tip): dao DirtyCount behind a status load (the one home for the dirty flag — commits/branches reuse it); status renderer (changed path + section); shared worktreeOf helper (all git views resolve the worktree once); the status view (git/status): three sections from the status loader, space/u stage toggle (Space-override recorded in the view file like the alias.go precedent), a stage-all, per-section discard (unstaged → restore; staged → restore --staged; untracked → clean -f behind ShowConfirmAck), c commit + A amend via the gitops Editor seam with the Suspend wrapper, s stash push (delegated to t2_3's op), dirty mark in the header via Table.Extras. Handler-level tests with injected Confirmer/Editor (no tview in tests); declined confirm = no-op; clean -f requires the Ack phrase.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 19 ok lines; golangci 0 issues.
+- RED dated per key/behavior; E2E-on-fixture handler loop (modify → stage → commit → amend) green.
+- Push verified: git ls-remote origin feat/view-status == local HEAD (904fa06).
+- Known limits (lane log): stash push is tracked-only (t2_3 op semantics; no -u — list/apply/pop/drop are t3_5's); dirty count refreshes on load/write-op (watcher wiring to the status view is follow-up); dialogs marshal onto the tview event loop from the op goroutine.
+Residual: none for this bean.

@@ -1,11 +1,11 @@
 ---
 # g1t-smzl
 title: 'Seam abstraction: de-k8s the keep-list signatures'
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T14:03:08Z
+updated_at: 2026-12-04T15:44:39Z
 parent: g1t-gosw
 blocked_by:
     - g1t-pn06
@@ -57,3 +57,15 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 
 ## Write-back amendment (fix-verification pass, 2026-12-05)
 - GVR-move coverage completed: the `client.GVR` → `internal/resource` move covers `internal/config/**` importers too (alias.go, jumps.go, views.go, data/*.go — mechanical, same rewrite); t1_6 (88di) then removes the remaining `client.` USES there (Connection/KubeSettings/genericclioptions) under its own gate. Also noted: gvr.go drags three k8s.io imports with the move — the delete-only pass (t1_2) stubs those first so the zero-k8s gate can hold.
+
+## Summary of Changes
+Six commits on feat/seam-abstraction (stacked on the strip tip): (1) resource identity moved to a neutral `internal/resource` package (GVR + Object) covering every importer incl. internal/config/**; (2) the row payload named at the model1.Render boundary; (3) `model.Matcher`/`LabelQuery` behind ui.ExtractLabelSelector replacing the untyped label selector; (4) one-method `dao.Repo` handle finalized (the one method views call); (5) docs/seam.md mapping Factory/Accessor/Renderer/row/matcher/Repo seams with the ns=worktree-path mapping; (6) test-flake fix: the skin fixture moved to t.TempDir() (a real race found during gate runs — test unchanged in assertion, path isolated; 0 failures / 6 whole-suite runs post-fix).
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): GATE A grep (runtime.Object|metav1.|labels.Selector|k8s.io under internal/{ui,model1,model,view}) = 0; GATE B grep (internal/client) = 0; internal/resource/resource.go present; go build/vet green; go test green (15 package ok lines).
+- Keep-list test parity: counts unchanged except +4 matcher tests and +2 repo tests (worker log; parity recorded).
+- Push verified: git ls-remote origin feat/seam-abstraction == local HEAD (ccf3c7e).
+- RED evidence + per-move gate runs: `.hermes/lane/g1t-plan/t1_3-wave.log`.
+- Worker follow-up (not filed by worker, contract forbade beans): shared literal /tmp/k9s-test path across three config test packages (RemoveAll collisions) — filed by parent as a bugs-epic draft at closure.
+
+Residual: none for this bean; the config engine's remaining client.* USES are t1_6's (the move already covered its importers).

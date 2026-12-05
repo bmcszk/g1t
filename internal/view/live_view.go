@@ -10,16 +10,15 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/sahilm/fuzzy"
-	"k8s.io/apimachinery/pkg/labels"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const (
@@ -45,7 +44,12 @@ type LiveView struct {
 }
 
 // NewLiveView returns a live viewer.
-func NewLiveView(app *App, title string, m model.ResourceViewer) *LiveView {
+// newLiveView returns a viewer for a rendered document.
+func newLiveView(app *App, title string) *LiveView {
+	return newLiveViewWith(app, title, nil)
+}
+
+func newLiveViewWith(app *App, title string, m model.ResourceViewer) *LiveView {
 	v := LiveView{
 		Flex:          tview.NewFlex(),
 		text:          tview.NewTextView(),
@@ -63,9 +67,9 @@ func NewLiveView(app *App, title string, m model.ResourceViewer) *LiveView {
 	return &v
 }
 
-func (*LiveView) SetCommand(*cmd.Interpreter)            {}
-func (*LiveView) SetFilter(string, bool)                 {}
-func (*LiveView) SetLabelSelector(labels.Selector, bool) {}
+func (*LiveView) SetCommand(*cmd.Interpreter)          {}
+func (*LiveView) SetFilter(string, bool)               {}
+func (*LiveView) SetLabelSelector(model.Matcher, bool) {}
 
 // Init initializes the viewer.
 func (v *LiveView) Init(_ context.Context) error {
@@ -74,7 +78,6 @@ func (v *LiveView) Init(_ context.Context) error {
 	}
 	v.text.SetScrollable(true).SetWrap(true).SetRegions(true)
 	v.text.SetDynamicColors(true)
-	v.text.SetHighlightColor(tcell.ColorOrange)
 	v.SetTitleColor(tcell.ColorAqua)
 	v.SetInputCapture(v.keyboard)
 	v.SetBorderPadding(0, 0, 1, 1)
@@ -104,8 +107,7 @@ func (v *LiveView) InCmdMode() bool {
 // ResourceFailed notifies when there is an issue.
 func (v *LiveView) ResourceFailed(err error) {
 	v.text.SetTextAlign(tview.AlignCenter)
-	x, _, w, _ := v.GetRect()
-	v.text.SetText(cowTalk(err.Error(), x+w))
+	v.text.SetText(err.Error())
 }
 
 // ResourceChanged notifies when the filter changes.
@@ -147,7 +149,7 @@ func (v *LiveView) bindKeys() {
 		tcell.KeyEnter:  ui.NewSharedKeyAction("Filter", v.filterCmd, false),
 		tcell.KeyEscape: ui.NewKeyAction("Back", v.resetCmd, false),
 		ui.KeyQ:         ui.NewKeyAction("Back", v.resetCmd, false),
-		tcell.KeyCtrlS:  ui.NewKeyAction("Save", v.saveCmd, false),
+		ui.KeyCtrlS:     ui.NewKeyAction("Save", v.saveCmd, false),
 		ui.KeyC:         ui.NewKeyAction("Copy", cpCmd(v.app.Flash(), v.text), true),
 		ui.KeyF:         ui.NewKeyAction("Toggle FullScreen", v.toggleFullScreenCmd, true),
 		ui.KeyR:         ui.NewKeyAction("Toggle Auto-Refresh", v.toggleRefreshCmd, true),
@@ -219,7 +221,7 @@ func (v *LiveView) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 func (v *LiveView) StylesChanged(s *config.Styles) {
 	v.SetBackgroundColor(s.BgColor())
 	v.text.SetTextColor(s.FgColor())
-	v.SetBorderFocusColor(s.Frame().Border.FocusColor.Color())
+	ui.FocusBorder(v, v.text, s.Frame().Border.FocusColor.Color())
 }
 
 // Actions returns menu actions.
@@ -246,8 +248,8 @@ func (v *LiveView) Start() {
 	}
 }
 
-func (v *LiveView) defaultCtx() context.Context {
-	return context.WithValue(context.Background(), internal.KeyFactory, v.app.factory)
+func (*LiveView) defaultCtx() context.Context {
+	return context.Background()
 }
 
 // Stop terminates the updater.

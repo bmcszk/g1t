@@ -10,40 +10,35 @@ import (
 	"os"
 	"runtime/debug"
 	"strconv"
-	"strings"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/color"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/view"
 	"github.com/lmittmann/tint"
 	"github.com/mattn/go-colorable"
 	"github.com/spf13/cobra"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
-	"k8s.io/client-go/tools/clientcmd/api"
+
+	"github.com/bmcszk/g1t/internal/color"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/view"
 )
 
 const (
 	appName      = config.AppName
-	shortAppDesc = "A graphical CLI for your Kubernetes cluster management."
-	longAppDesc  = "K9s is a CLI to view and manage your Kubernetes clusters."
+	shortAppDesc = "A terminal UI for git repositories."
+	longAppDesc  = "g1t is a TUI for inspecting and navigating git repositories."
 )
 
-var _ data.KubeSettings = (*client.Config)(nil)
-
 var (
-	version, commit, date, skipLatestRevCheck = "dev", "dev", client.NA, ""
+	version, commit, date, skipLatestRevCheck = "dev", "dev", "n/a", ""
 	k9sFlags                                  *config.Flags
-	k8sFlags                                  *genericclioptions.ConfigFlags
 
 	rootCmd = &cobra.Command{
-		Use:   appName,
-		Short: shortAppDesc,
-		Long:  longAppDesc,
-		RunE:  run,
+		Use:     appName,
+		Short:   shortAppDesc,
+		Long:    longAppDesc,
+		Version: version,
+		RunE:    run,
 	}
 
 	out = colorable.NewColorableStdout()
@@ -53,24 +48,14 @@ type flagError struct{ err error }
 
 func (e flagError) Error() string { return e.err.Error() }
 
-func setClientVersion(v string) {
-	client.Version = v
-}
-
 func init() {
-	setClientVersion(version)
-
-	if err := config.InitLogLoc(); err != nil {
-		fmt.Printf("Fail to init k9s logs location %s\n", err)
-	}
-
 	rootCmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error {
 		return flagError{err: err}
 	})
 
-	rootCmd.AddCommand(versionCmd(), infoCmd())
+	rootCmd.SetVersionTemplate("g1t version {{.Version}}\n")
+	rootCmd.AddCommand(versionCmd(), infoCmd(), sequenceEditorCmd())
 	initK9sFlags()
-	initK8sFlags()
 }
 
 // Execute root command.
@@ -99,7 +84,7 @@ func run(*cobra.Command, []string) error {
 	}()
 	defer func() {
 		if err := recover(); err != nil {
-			slog.Error("Boom!! k9s init failed", slogs.Error, err)
+			slog.Error("Boom!! g1t init failed", slogs.Error, err)
 			slog.Error("", slogs.Stack, string(debug.Stack()))
 			printLogo(color.Red)
 			fmt.Printf("%s", color.Colorize("Boom!! ", color.Red))
@@ -114,10 +99,7 @@ func run(*cobra.Command, []string) error {
 
 	cfg, err := loadConfiguration()
 	if err != nil {
-		// Only warn if there's an actual context configured
-		if cfg != nil && cfg.K9s.ActiveContextName() != "" {
-			slog.Warn("Fail to load global/context configuration", slogs.Error, err)
-		}
+		slog.Warn("Fail to load global configuration", slogs.Error, err)
 	}
 	app := view.NewApp(cfg)
 	if app.Config.K9s.DefaultView != "" {
@@ -138,51 +120,23 @@ func run(*cobra.Command, []string) error {
 }
 
 func loadConfiguration() (*config.Config, error) {
-	slog.Info("🐶 K9s starting up...")
+	slog.Info("🐶 g1t starting up...")
 
-	k8sCfg := client.NewConfig(k8sFlags)
-	k9sCfg := config.NewConfig(k8sCfg)
+	k9sCfg := config.NewConfig()
 	var errs error
-
-	conn, err := client.InitConnection(k8sCfg, slog.Default())
-	if err != nil {
-		errs = errors.Join(errs, err)
-	}
-	k9sCfg.SetConnection(conn)
 
 	if err := k9sCfg.Load(config.AppConfigFile, false); err != nil {
 		errs = errors.Join(errs, err)
 	}
 	k9sCfg.K9s.Override(k9sFlags)
-	if err := k9sCfg.Refine(k8sFlags, k9sFlags, k8sCfg); err != nil {
-		slog.Error("Fail to refine k9s config", slogs.Error, err)
-		errs = errors.Join(errs, err)
-	}
 	if skipLatestRevCheck != "" {
 		if b, err := strconv.ParseBool(skipLatestRevCheck); err == nil {
 			k9sCfg.K9s.SkipLatestRevCheck = b
 		}
 	}
 
-	// Try to access server version if that fail. Connectivity issue?
-	// Skip connectivity checks if no context is configured
-	if k9sCfg.K9s.ActiveContextName() != "" {
-		if !conn.CheckConnectivity() {
-			ctx := k9sCfg.K9s.ActiveContextName()
-			errs = errors.Join(errs, fmt.Errorf("cannot connect to context: %s", ctx))
-		}
-		if !conn.ConnectionOK() {
-			slog.Warn("💣 Kubernetes connectivity toast!")
-			errs = errors.Join(errs, fmt.Errorf("k8s connection failed for context: %s", k9sCfg.K9s.ActiveContextName()))
-		} else {
-			slog.Info("✅ Kubernetes connectivity OK")
-		}
-	} else {
-		slog.Info("No context configured")
-	}
-
 	if err := k9sCfg.Save(false); err != nil {
-		slog.Error("K9s config save failed", slogs.Error, err)
+		slog.Error("g1t config save failed", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
 
@@ -226,43 +180,37 @@ func initK9sFlags() {
 		k9sFlags.Headless,
 		"headless",
 		false,
-		"Turn K9s header off",
+		"Turn g1t header off",
+	)
+	rootCmd.Flags().BoolVar(
+		k9sFlags.NoIcons,
+		"no-icons",
+		false,
+		"Turn nerd-font icons off and draw the ASCII fallbacks",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.Logoless,
 		"logoless",
 		false,
-		"Turn K9s logo off",
+		"Turn g1t logo off",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.Crumbsless,
 		"crumbsless",
 		false,
-		"Turn K9s crumbs off",
+		"Turn g1t crumbs off",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.Splashless,
 		"splashless",
 		false,
-		"Turn K9s splash screen off",
+		"Turn g1t splash screen off",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.Invert,
 		"invert",
 		false,
 		"Invert skin (dark to light, light to dark), preserving colors",
-	)
-	rootCmd.Flags().BoolVarP(
-		k9sFlags.AllNamespaces,
-		"all-namespaces", "A",
-		false,
-		"Launch K9s in all namespaces",
-	)
-	rootCmd.Flags().StringVarP(
-		k9sFlags.Command,
-		"command", "c",
-		config.DefaultCommand,
-		"Overrides the default resource to load when the application launches",
 	)
 	rootCmd.Flags().BoolVar(
 		k9sFlags.ReadOnly,
@@ -282,162 +230,4 @@ func initK9sFlags() {
 		"",
 		"Sets a path to a dir for a screen dumps",
 	)
-	rootCmd.Flags()
-}
-
-func initK8sFlags() {
-	k8sFlags = genericclioptions.NewConfigFlags(client.UsePersistentConfig)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.KubeConfig,
-		"kubeconfig",
-		"",
-		"Path to the kubeconfig file to use for CLI requests",
-	)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.Timeout,
-		"request-timeout",
-		"",
-		"The length of time to wait before giving up on a single server request",
-	)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.Context,
-		"context",
-		"",
-		"The name of the kubeconfig context to use",
-	)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.ClusterName,
-		"cluster",
-		"",
-		"The name of the kubeconfig cluster to use",
-	)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.AuthInfoName,
-		"user",
-		"",
-		"The name of the kubeconfig user to use",
-	)
-
-	rootCmd.Flags().StringVarP(
-		k8sFlags.Namespace,
-		"namespace",
-		"n",
-		"",
-		"If present, the namespace scope for this CLI request",
-	)
-
-	initAsFlags()
-	initCertFlags()
-	initK8sFlagCompletion()
-}
-
-func initAsFlags() {
-	rootCmd.Flags().StringVar(
-		k8sFlags.Impersonate,
-		"as",
-		"",
-		"Username to impersonate for the operation",
-	)
-
-	rootCmd.Flags().StringArrayVar(
-		k8sFlags.ImpersonateGroup,
-		"as-group",
-		[]string{},
-		"Group to impersonate for the operation",
-	)
-}
-
-func initCertFlags() {
-	rootCmd.Flags().BoolVar(
-		k8sFlags.Insecure,
-		"insecure-skip-tls-verify",
-		false,
-		"If true, the server's caCertFile will not be checked for validity",
-	)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.CAFile,
-		"certificate-authority",
-		"",
-		"Path to a cert file for the certificate authority",
-	)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.KeyFile,
-		"client-key",
-		"",
-		"Path to a client key file for TLS",
-	)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.CertFile,
-		"client-certificate",
-		"",
-		"Path to a client certificate file for TLS",
-	)
-
-	rootCmd.Flags().StringVar(
-		k8sFlags.BearerToken,
-		"token",
-		"",
-		"Bearer token for authentication to the API server",
-	)
-}
-
-type (
-	k8sPickerFn[T any] func(cfg *api.Config) map[string]T
-	completeFn         func(*cobra.Command, []string, string) ([]string, cobra.ShellCompDirective)
-)
-
-func initK8sFlagCompletion() {
-	_ = rootCmd.RegisterFlagCompletionFunc("context", k8sFlagCompletion(func(cfg *api.Config) map[string]*api.Context {
-		return cfg.Contexts
-	}))
-
-	_ = rootCmd.RegisterFlagCompletionFunc("cluster", k8sFlagCompletion(func(cfg *api.Config) map[string]*api.Cluster {
-		return cfg.Clusters
-	}))
-
-	_ = rootCmd.RegisterFlagCompletionFunc("user", k8sFlagCompletion(func(cfg *api.Config) map[string]*api.AuthInfo {
-		return cfg.AuthInfos
-	}))
-
-	_ = rootCmd.RegisterFlagCompletionFunc("namespace", func(_ *cobra.Command, _ []string, s string) ([]string, cobra.ShellCompDirective) {
-		conn := client.NewConfig(k8sFlags)
-		if c, err := client.InitConnection(conn, slog.Default()); err == nil {
-			if nss, err := c.ValidNamespaceNames(); err == nil {
-				return filterFlagCompletions(nss, s)
-			}
-		}
-
-		return nil, cobra.ShellCompDirectiveError
-	})
-}
-
-func k8sFlagCompletion[T any](picker k8sPickerFn[T]) completeFn {
-	return func(_ *cobra.Command, _ []string, toComplete string) ([]string, cobra.ShellCompDirective) {
-		conn := client.NewConfig(k8sFlags)
-		cfg, err := conn.RawConfig()
-		if err != nil {
-			slog.Error("K8s raw config getter failed", slogs.Error, err)
-		}
-
-		return filterFlagCompletions(picker(&cfg), toComplete)
-	}
-}
-
-func filterFlagCompletions[T any](m map[string]T, s string) ([]string, cobra.ShellCompDirective) {
-	cc := make([]string, 0, len(m))
-	for name := range m {
-		if strings.HasPrefix(name, s) {
-			cc = append(cc, name)
-		}
-	}
-
-	return cc, cobra.ShellCompDirectiveNoFileComp
 }

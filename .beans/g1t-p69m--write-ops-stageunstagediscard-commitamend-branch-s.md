@@ -1,11 +1,11 @@
 ---
 # g1t-p69m
 title: 'Write ops: stage/unstage/discard, commit/amend, branch, stash, checkout, push/pull/fetch'
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T18:24:01Z
 parent: g1t-jqse
 blocked_by:
     - g1t-z7jn
@@ -49,3 +49,14 @@ Do not touch: user's real repos in tests — fixtures only
 brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledger; verdict reports: `.hermes/lane/g1t-plan/triage/batch-01..09.md`.
 ## Triage (brainer batch-03, 2026-12-05)
 brainer verdict NEEDS-WORK — headline fixes (operative at wave-2 promotion pass): inject Confirmer/Editor behind interfaces (tview adapters move to the view tasks); define the GIT_EDITOR resolution contract (GIT_EDITOR, core.editor, VISUAL, EDITOR — g1t supplies suspend-and-resume only; exec.go exports KUBE_EDITOR today, no GIT_EDITOR); HEAD-safety + read-only refusals live here (ErrDeleteHead/ErrAlreadyOnBranch pattern); ShowConfirmAck for the sharp edges; --force-with-lease for force pushes; destructive confirm = no-op when declined (tested); Nuker signature aligned with t1_3's output. Report: `.hermes/lane/g1t-plan/triage/batch-03.md`.
+
+## Summary of Changes
+One commit d69d8af on feat/git-writeops (15 files, +2432): new package internal/gitops (type Ops) — the write layer over internal/git. Injected seams (Deps): Confirm/Ack/Editor — nil seam = declined (a caller that forgets to wire dialogs can never run a destructive op). 19 ops each returning OpRecord{Kind, Before{Head,Tree}, After{Head,Tree}, Undoable, Inverse}: stage/unstage/discard(unstaged)/discard-untracked/commit/amend/branch CRUD/checkout/stash push-pop-apply-drop/push/push-force/pull/fetch. Journal = in-memory ring of 32 (t4_4 binds z/Z). Sentinels %w-wrapped: ErrReadOnly, ErrDeclined, ErrOpInProgress, ErrDeleteHead, ErrAlreadyOnBranch, ErrHeadMoved, ErrNoEditor, ErrGitTooOld, ErrStashMoved... Editor contract defined (batch-03 risk 2): GIT_EDITOR → core.editor → VISUAL → EDITOR. Force pushes only --force-with-lease behind the Acker; no bare --force in the API.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; gitops suite 63 tests pass; repo-wide go test green (17 ok lines).
+- TDD: RED per op family dated in the lane log; integration tests on real-git fixture repos incl. a local bare remote (push/pull/fetch); declined-confirm = no-op asserted.
+- Push verified: git ls-remote origin feat/git-writeops == local HEAD (d69d8af); the pre-push hook ran the full suite green (the parent's pre-existing .beans dirt was stash-parked and restored byte-identical — disclosed).
+- Lint fixups at the cause (goconst/gocritic/govet/noctx): zero suppressions.
+- Deferred to consumers: tview dialog adapters + Suspend editor wrapper (view tasks), z/Z bindings (t4_4), SetReadOnly caller (config task).
+Residual: none for this bean.

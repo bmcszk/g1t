@@ -1,6 +1,21 @@
 hotKeys:
-  # Examples...
-  # shift-0:
-  #   shortCut: Shift-0
-  #   description: View Workloads
-  #   command: wk k8s-app=cilium
+  commits:
+    shortCut: "1"
+    description: Commits
+    command: commits
+  status:
+    shortCut: "2"
+    description: Status
+    command: status
+  branches:
+    shortCut: "3"
+    description: Branches
+    command: branches
+  stashes:
+    shortCut: "4"
+    description: Stashes
+    command: stashes
+  reflog:
+    shortCut: "5"
+    description: Reflog
+    command: reflog

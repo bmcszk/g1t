@@ -1,11 +1,11 @@
 ---
 # g1t-z7jn
 title: 'internal/git core: command builder, version gating, streaming runner'
-status: draft
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:25Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-04T17:13:39Z
 parent: g1t-jqse
 blocked_by:
     - g1t-smzl
@@ -54,3 +54,15 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Load-bearing env named in scope: `GIT_PAGER=cat` (or --no-pager), `GIT_TERMINAL_PROMPT=0`, `GIT_OPTIONAL_LOCKS=0`.
 - AC addition: grep gate — zero tview/tcell imports under internal/git.
 - Orphan assertion is portable: `cmd.Process.Signal(syscall.Signal(0))` → `os.ErrProcessDone`, never pgrep.
+
+## Summary of Changes
+Four commits on feat/git-core, new package internal/git (headless — zero tview/tcell imports): (1) feature gating on the probed release (ParseVersion/Version.AtLeast/Has; MinVersion floor = 2.18, table lists only commands above it); (2) repo-scoped GitCommand builder (argv assembly with injection rejection, headless env set GIT_PAGER=cat + GIT_TERMINAL_PROMPT=0 + GIT_OPTIONAL_LOCKS=0, porcelain-v2/NUL format selectors); (3) parse helpers (NUL record/field splitting, porcelain v2 status → typed Branch/Change/Stage incl. the five # headers, --show-stash gated behind the 2.18+ feature); (4) runner: buffered Output/Run with typed *ExitError (%w, code+stderr) and Stream with Lines()/Errors()/Wait()/Close() — Setpgid process-group kill + reap, idempotent Close (cancel-mid-stream leaves no orphan git).
+
+## Proof of Work
+- TDD: 53 RED tests observed and dated in the lane log BEFORE any implementation (only the constant-pinning test passed initially); GREEN one component at a time.
+- Parent-side gate re-runs (this pass): grep tview|tcell under internal/git = 0; go build/vet green; `go test ./internal/git/...` = 103 passed; repo-wide go test green (16 ok lines).
+- Integration tests run real git against t.TempDir() fixture repos (no mocks).
+- Push verified: git ls-remote origin feat/git-core == local HEAD (d46c29e).
+- Known limits recorded for the next wave (lane log): Stream requires Lines()+Errors() drained (kill-on-navigate callers must Close); Repo.Version is a fresh probe per call (cache at the factory layer in t2_2); --show-stash is feature-gated and must be requested explicitly.
+
+Residual: none for this bean. Boundary honoured: records→fields only; row types belong to t2_2.

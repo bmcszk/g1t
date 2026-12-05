@@ -9,16 +9,14 @@ import (
 	"log/slog"
 	"testing"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/mock"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/sahilm/fuzzy"
 	"github.com/stretchr/testify/assert"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func init() {
@@ -61,7 +59,7 @@ func TestParsePFAnn(t *testing.T) {
 }
 
 func TestExtractApp(t *testing.T) {
-	app := NewApp(mock.NewMockConfig(t))
+	app := NewApp(config.NewConfig())
 
 	uu := map[string]struct {
 		app *App
@@ -108,7 +106,7 @@ func TestAsKey(t *testing.T) {
 		err error
 		e   tcell.Key
 	}{
-		"cool": {k: "Ctrl-A", e: tcell.KeyCtrlA},
+		"cool": {k: "Ctrl-A", e: ui.KeyCtrlA},
 		"miss": {k: "fred", e: 0, err: errors.New(`invalid key specified: "fred"`)},
 	}
 
@@ -122,34 +120,7 @@ func TestAsKey(t *testing.T) {
 	}
 }
 
-func TestK8sEnv(t *testing.T) {
-	cl, ctx, cfg, u := "cluster1", "context1", "cfg1", "user1"
-	flags := genericclioptions.ConfigFlags{
-		ClusterName:  &cl,
-		Context:      &ctx,
-		AuthInfoName: &u,
-		KubeConfig:   &cfg,
-	}
-	c := client.NewConfig(&flags)
-	env := k8sEnv(c)
-
-	assert.Len(t, env, 5)
-	assert.Equal(t, cl, env["CLUSTER"])
-	assert.Equal(t, ctx, env["CONTEXT"])
-	assert.Equal(t, u, env["USER"])
-	assert.Equal(t, render.NAValue, env["GROUPS"])
-	assert.Equal(t, cfg, env["KUBECONFIG"])
-}
-
 func TestK9sEnv(t *testing.T) {
-	cl, ctx, cfg, u := "cluster1", "context1", "cfg1", "user1"
-	flags := genericclioptions.ConfigFlags{
-		ClusterName:  &cl,
-		Context:      &ctx,
-		AuthInfoName: &u,
-		KubeConfig:   &cfg,
-	}
-	c := client.NewConfig(&flags)
 	h := model1.Header{
 		{Name: "A"},
 		{Name: "B"},
@@ -158,14 +129,11 @@ func TestK9sEnv(t *testing.T) {
 	r := model1.Row{
 		Fields: []string{"a1", "b1", "c1"},
 	}
-	env := defaultEnv(c, "fred/blee", h, &r)
 
-	assert.Len(t, env, 10)
-	assert.Equal(t, cl, env["CLUSTER"])
-	assert.Equal(t, ctx, env["CONTEXT"])
-	assert.Equal(t, u, env["USER"])
-	assert.Equal(t, render.NAValue, env["GROUPS"])
-	assert.Equal(t, cfg, env["KUBECONFIG"])
+	// when
+	env := defaultEnv("fred/blee", h, &r)
+
+	// then
 	assert.Equal(t, "fred", env["NAMESPACE"])
 	assert.Equal(t, "blee", env["NAME"])
 	assert.Equal(t, "a1", env["COL-A"])

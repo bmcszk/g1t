@@ -8,24 +8,22 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
-	"strings"
+	"slices"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/json"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/view/cmd"
 	"gopkg.in/yaml.v3"
-	"k8s.io/apimachinery/pkg/util/sets"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/config/json"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 type (
-	// Alias tracks shortname to GVR mappings.
-	Alias map[string]*client.GVR
+	// Alias tracks shortname to command mappings.
+	Alias map[string]string
 
 	// ShortNames represents a collection of shortnames for aliases.
-	ShortNames map[*client.GVR][]string
+	ShortNames map[string][]string
 
 	// Aliases represents a collection of aliases.
 	Aliases struct {
@@ -41,16 +39,18 @@ func NewAliases() *Aliases {
 	}
 }
 
-func (a *Aliases) AliasesFor(gvr *client.GVR) sets.Set[string] {
+func (a *Aliases) AliasesFor(cmd string) []string {
 	a.mx.RLock()
 	defer a.mx.RUnlock()
 
-	ss := sets.New[string]()
-	for alias, aliasGVR := range a.Alias {
-		if aliasGVR == gvr {
-			ss.Insert(alias)
+	ss := make([]string, 0, len(a.Alias))
+	for alias, target := range a.Alias {
+		if target == cmd {
+			ss = append(ss, alias)
 		}
 	}
+
+	slices.Sort(ss)
 
 	return ss
 }
@@ -82,32 +82,17 @@ func (a *Aliases) Clear() {
 	}
 }
 
-func (a *Aliases) Resolve(p *cmd.Interpreter) (*client.GVR, bool) {
-	gvr, ok := a.Get(p.Cmd())
+func (a *Aliases) Resolve(cmd string) (string, bool) {
+	target, ok := a.Get(cmd)
 	if !ok {
-		return nil, false
+		return "", false
 	}
 
-	if gvr.IsK8sRes() {
-		p.Reset(strings.Replace(p.GetLine(), p.Cmd(), gvr.String(), 1), p.Cmd())
-		return gvr, true
-	}
-
-	for gvr.IsAlias() {
-		ap := cmd.NewInterpreter(gvr.String())
-		gvr, ok = a.Get(ap.Cmd())
-		if !ok {
-			return gvr, false
-		}
-		ap.Merge(p)
-		p.Reset(strings.Replace(ap.GetLine(), ap.Cmd(), gvr.String(), 1), ap.Cmd())
-	}
-
-	return gvr, true
+	return target, true
 }
 
 // Get retrieves an alias.
-func (a *Aliases) Get(alias string) (*client.GVR, bool) {
+func (a *Aliases) Get(alias string) (string, bool) {
 	a.mx.RLock()
 	defer a.mx.RUnlock()
 
@@ -117,20 +102,19 @@ func (a *Aliases) Get(alias string) (*client.GVR, bool) {
 }
 
 // Define declares a new alias.
-func (a *Aliases) Define(gvr *client.GVR, aliases ...string) {
+func (a *Aliases) Define(target string, aliases ...string) {
 	a.mx.Lock()
 	defer a.mx.Unlock()
 
 	for _, alias := range aliases {
 		if _, ok := a.Alias[alias]; !ok && alias != "" {
-			a.Alias[alias] = gvr
+			a.Alias[alias] = target
 		}
 	}
 }
 
 // Load K9s aliases.
 func (a *Aliases) Load(path string) error {
-	a.loadDefaultAliases()
 	f, err := EnsureAliasesCfgFile()
 	if err != nil {
 		slog.Error("Unable to gen config aliases", slogs.Error, err)
@@ -160,42 +144,7 @@ func (a *Aliases) LoadFile(path string) error {
 
 	a.mx.Lock()
 	defer a.mx.Unlock()
-	if err := yaml.Unmarshal(bb, a); err != nil {
-		return err
-	}
-
-	for k, v := range a.Alias {
-		a.Alias[k] = client.NewGVR(v.String())
-	}
-
-	return nil
-}
-
-func (a *Aliases) declare(gvr *client.GVR, aliases ...string) {
-	a.Alias[gvr.String()] = gvr
-	for _, alias := range aliases {
-		a.Alias[alias] = gvr
-	}
-}
-
-func (a *Aliases) loadDefaultAliases() {
-	a.mx.Lock()
-	defer a.mx.Unlock()
-
-	a.declare(client.HlpGVR, "h", "?")
-	a.declare(client.QGVR, "q", "q!", "qa", "Q")
-	a.declare(client.AliGVR, "alias", "a")
-	a.declare(client.HmGVR, "charts", "chart", "hm")
-	a.declare(client.DirGVR, "dir", "d")
-	a.declare(client.CtGVR, "context", "ctx")
-	a.declare(client.UsrGVR, "user", "usr")
-	a.declare(client.GrpGVR, "group", "grp")
-	a.declare(client.PfGVR, "portforward", "pf")
-	a.declare(client.BeGVR, "benchmark", "bench")
-	a.declare(client.SdGVR, "screendump", "sd")
-	a.declare(client.PuGVR, "pulse", "pu", "hz")
-	a.declare(client.XGVR, "xray", "x")
-	a.declare(client.WkGVR, "workload", "wk")
+	return yaml.Unmarshal(bb, a)
 }
 
 // Save alias to disk.

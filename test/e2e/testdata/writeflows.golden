@@ -1,0 +1,5 @@
+## git log --format=%H,%s
+20c6f2e20860d1397d62c6d3ce5e0731cd4d72be,side edit
+fcf3a75080beace0d878d3cf96e01bf0c0ab1d60,early and middle
+1c6b328129eb8858bd19a30e013eefe8aca54c0a,seed
+## git status --porcelain (blank means the worktree is clean)

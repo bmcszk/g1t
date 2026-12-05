@@ -14,21 +14,18 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/ui/dialog"
-	"github.com/derailed/k9s/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/util/sets"
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal"
+	cfgdata "github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/ui/dialog"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 // Browser represents a generic resource browser.
@@ -36,7 +33,7 @@ type Browser struct {
 	*Table
 
 	namespaces    map[int]string
-	meta          *metav1.APIResource
+	meta          dao.ResourceMeta
 	accessor      dao.Accessor
 	contextFn     ContextFunc
 	cancelFn      context.CancelFunc
@@ -47,7 +44,11 @@ type Browser struct {
 }
 
 // NewBrowser returns a new browser.
-func NewBrowser(gvr *client.GVR) ResourceViewer {
+func NewBrowser(gvr resource.GVR) ResourceViewer {
+	return newBrowser(gvr)
+}
+
+func newBrowser(gvr resource.GVR) *Browser {
 	return &Browser{
 		Table: NewTable(gvr),
 	}
@@ -72,42 +73,26 @@ func (b *Browser) SetCommand(i *cmd.Interpreter) {
 
 // Init watches all running pods in given namespace.
 func (b *Browser) Init(ctx context.Context) error {
-	var err error
-
-	b.meta, err = dao.MetaAccess.MetaFor(b.GVR())
-	if err != nil {
-		return err
-	}
-	colorerFn := model1.DefaultColorer
-	if r, ok := model.Registry[b.GVR()]; ok && r.Renderer != nil {
-		colorerFn = r.Renderer.ColorerFunc()
-	}
-	b.GetTable().SetColorerFn(colorerFn)
+	b.meta = dao.MetaAccess.MetaFor(b.GVR())
+	b.GetTable().SetColorerFn(model1.DefaultColorer)
 
 	if e := b.Table.Init(ctx); e != nil {
 		return e
 	}
-	ns := client.CleanseNamespace(b.app.Config.ActiveNamespace())
-	if dao.IsK8sMeta(b.meta) && b.app.ConOK() {
-		if _, e := b.app.factory.CanForResource(ns, b.GVR(), client.ListAccess); e != nil {
-			return e
-		}
-	}
+	ns := b.app.Config.ActiveNamespace()
 	if b.App().IsRunning() {
 		b.app.CmdBuff().Reset()
 	}
 	b.SetReadOnly(b.app.Config.IsReadOnly())
-	b.SetNoIcon(b.app.Config.K9s.UI.NoIcons)
+	b.SetNoIcon(b.app.Config.K9s.IsNoIcons())
 	b.SetFullGVR(b.app.Config.K9s.UI.UseFullGVRTitle)
 
 	b.bindKeys(b.Actions())
 	for _, f := range b.bindKeysFn {
 		f(b.Actions())
 	}
-	b.accessor, err = dao.AccessorFor(b.app.factory, b.GVR())
-	if err != nil {
-		return err
-	}
+	bindHotKeys(b, b.Actions())
+	b.accessor, _ = dao.AccessorFor(nil, b.GVR())
 
 	b.setNamespace(ns)
 	row, _ := b.GetSelection()
@@ -164,7 +149,7 @@ func (b *Browser) SetInstance(path string) {
 // Start initializes browser updates.
 func (b *Browser) Start() {
 	ns := b.app.Config.ActiveNamespace()
-	if n := b.GetModel().GetNamespace(); !client.IsClusterScoped(n) {
+	if n := b.GetModel().GetNamespace(); n != cfgdata.ClusterScope {
 		ns = n
 	}
 	if err := b.app.switchNS(ns); err != nil {
@@ -204,11 +189,11 @@ func (b *Browser) SetFilter(s string, wipe bool) {
 	b.CmdBuff().SetText(s, "", wipe)
 }
 
-func (b *Browser) SetLabelSelector(sel labels.Selector, wipe bool) {
-	if sel != nil {
-		b.CmdBuff().SetText(sel.String(), "", wipe)
+func (b *Browser) SetLabelSelector(m model.Matcher, wipe bool) {
+	if q, ok := m.(model.LabelQuery); ok && q != "" {
+		b.CmdBuff().SetText(string(q), "", wipe)
 	}
-	b.GetModel().SetLabelSelector(sel)
+	b.GetModel().SetLabelSelector(m)
 }
 
 // BufferChanged indicates the buffer was changed.
@@ -221,7 +206,7 @@ func (b *Browser) BufferCompleted(text, _ string) {
 			b.GetModel().SetLabelSelector(sel)
 		}
 	} else {
-		b.GetModel().SetLabelSelector(labels.Everything())
+		b.GetModel().SetLabelSelector(nil)
 	}
 }
 
@@ -237,7 +222,7 @@ func (b *Browser) BufferActive(state bool, _ model.BufferKind) {
 		)
 	}
 	mdata := b.GetModel().Peek()
-	cdata := b.Update(mdata, b.App().Conn().HasMetrics())
+	cdata := b.Update(mdata, false)
 	b.app.QueueUpdateDraw(func() {
 		if b.getUpdating() {
 			return
@@ -291,8 +276,8 @@ func (b *Browser) GetContextFn() ContextFunc { return b.contextFn }
 func (b *Browser) GetTable() *Table { return b.Table }
 
 // Aliases returns all available aliases.
-func (b *Browser) Aliases() sets.Set[string] {
-	return aliases(b.meta, b.app.command.AliasesFor(client.NewGVRFromMeta(b.meta)))
+func (b *Browser) Aliases() []string {
+	return aliases(b.meta, b.app.command.AliasesFor(b.meta.GVR))
 }
 
 // ----------------------------------------------------------------------------
@@ -314,20 +299,7 @@ func (b *Browser) TableNoData(mdata *model1.TableData) {
 		return
 	}
 
-	// While the informer cache hasn't synced yet, show a neutral status
-	// instead of a misleading "no resources found" warning.
-	if synced, err := b.app.factory.HasSynced(b.GVR(), b.GetNamespace()); !synced {
-		b.app.QueueUpdateDraw(func() {
-			if err != nil {
-				b.app.Flash().Warnf("Unable to sync %s: %s", b.GVR(), err)
-				return
-			}
-			b.app.Flash().Infof("Synchronizing %s in %q namespace...", b.GVR(), client.PrintNamespace(b.GetNamespace()))
-		})
-		return
-	}
-
-	cdata := b.Update(mdata, b.app.Conn().HasMetrics())
+	cdata := b.Update(mdata, false)
 	b.app.QueueUpdateDraw(func() {
 		if b.getUpdating() {
 			return
@@ -335,7 +307,7 @@ func (b *Browser) TableNoData(mdata *model1.TableData) {
 		b.setUpdating(true)
 		defer b.setUpdating(false)
 		if b.GetColumnCount() == 0 {
-			b.app.Flash().Warnf("No resources found for %s in %q namespace", b.GVR(), client.PrintNamespace(b.GetNamespace()))
+			b.app.Flash().Warnf("No resources found for %s in %q namespace", b.GVR(), b.GetNamespace())
 		}
 		b.refreshActions()
 		b.UpdateUI(cdata, mdata)
@@ -353,7 +325,7 @@ func (b *Browser) TableDataChanged(mdata *model1.TableData) {
 		return
 	}
 
-	cdata := b.Update(mdata, b.app.Conn().HasMetrics())
+	cdata := b.Update(mdata, false)
 	b.app.QueueUpdateDraw(func() {
 		if b.getUpdating() {
 			return
@@ -361,10 +333,10 @@ func (b *Browser) TableDataChanged(mdata *model1.TableData) {
 		b.setUpdating(true)
 		defer b.setUpdating(false)
 		if b.GetColumnCount() == 0 {
-			if client.IsClusterScoped(b.GetNamespace()) {
+			if b.GetNamespace() == cfgdata.ClusterScope {
 				b.app.Flash().Infof("Viewing %s...", b.GVR())
 			} else {
-				b.app.Flash().Infof("Viewing %s in namespace %s", b.GVR(), client.PrintNamespace(b.GetNamespace()))
+				b.app.Flash().Infof("Viewing %s in namespace %s", b.GVR(), b.GetNamespace())
 			}
 		}
 		b.refreshActions()
@@ -383,32 +355,13 @@ func (b *Browser) TableLoadFailed(err error) {
 // ----------------------------------------------------------------------------
 // Actions...
 
-func (b *Browser) nsWarpCmd(*tcell.EventKey) *tcell.EventKey {
-	path := b.GetTable().GetSelectedItem()
-	if path == "" {
-		return nil
-	}
-
-	o, err := b.app.factory.Get(b.GVR(), path, true, nil)
-	if err != nil {
-		return nil
-	}
-	u, ok := o.(*unstructured.Unstructured)
-	if !ok {
-		return nil
-	}
-	b.App().gotoResource(b.GVR().String()+" "+u.GetNamespace(), "", true, true)
-
-	return nil
-}
-
 func (b *Browser) viewCmd(evt *tcell.EventKey) *tcell.EventKey {
 	path := b.GetSelectedItem()
 	if path == "" {
 		return evt
 	}
 
-	v := NewLiveView(b.app, yamlAction, model.NewYAML(b.GVR(), path))
+	v := newLiveView(b.app, yamlAction)
 	if err := v.app.inject(v, false); err != nil {
 		v.app.Flash().Err(err)
 	}
@@ -429,7 +382,7 @@ func (b *Browser) resetCmd(evt *tcell.EventKey) *tcell.EventKey {
 		hasFilter := !b.CmdBuff().Empty()
 		b.CmdBuff().ClearText(false)
 		if hasFilter {
-			b.GetModel().SetLabelSelector(labels.Everything())
+			b.GetModel().SetLabelSelector(nil)
 			b.Refresh()
 		}
 		return b.App().PrevCmd(evt)
@@ -466,7 +419,7 @@ func (b *Browser) enterCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 
 	// Check for custom jump rules first
-	if rule, ok := b.App().CustomJumps().GetRule(b.GVR()); ok {
+	if rule, ok := b.App().CustomJumps().GetRule(string(b.GVR())); ok {
 		if err := customJump(b.app, b.GVR(), path, rule); err != nil {
 			b.app.Flash().Errf("Custom jump failed: %s", err)
 		}
@@ -499,16 +452,12 @@ func (b *Browser) deleteCmd(evt *tcell.EventKey) *tcell.EventKey {
 	b.Stop()
 	defer b.Start()
 	{
-		msg := fmt.Sprintf("Delete %s %s?", b.GVR().R(), selections[0])
+		msg := fmt.Sprintf("Delete %s %s?", b.GVR(), selections[0])
 		if len(selections) > 1 {
 			msg = fmt.Sprintf("Delete %d marked %s?", len(selections), b.GVR())
 			if hidden := b.countHiddenMarks(selections); hidden > 0 {
 				msg += fmt.Sprintf(" (%d currently hidden by filter)", hidden)
 			}
-		}
-		if !dao.IsK8sMeta(b.meta) {
-			b.simpleDelete(selections, msg)
-			return nil
 		}
 		b.resourceDelete(selections, msg)
 	}
@@ -541,46 +490,8 @@ func (b *Browser) describeCmd(evt *tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-func (b *Browser) editCmd(evt *tcell.EventKey) *tcell.EventKey {
-	path := b.GetSelectedItem()
-	if path == "" {
-		return evt
-	}
-
-	b.Stop()
-	defer b.Start()
-	if err := editRes(b.app, b.GVR(), path); err != nil {
-		b.App().Flash().Err(err)
-	}
-
-	return nil
-}
-
-func editRes(app *App, gvr *client.GVR, path string) error {
-	if path == "" {
-		return fmt.Errorf("nothing selected %q", path)
-	}
-	ns, n := client.Namespaced(path)
-	if n == "" {
-		return fmt.Errorf("missing resource name in path %q", path)
-	}
-	if client.IsClusterScoped(ns) {
-		ns = client.BlankNamespace
-	}
-	if ok, err := app.Conn().CanI(ns, gvr, n, client.PatchAccess); !ok || err != nil {
-		return fmt.Errorf("current user can't edit resource %s", gvr)
-	}
-
-	args := make([]string, 0, 10)
-	args = append(args, "edit", gvr.FQN(n))
-	if ns != client.BlankNamespace {
-		args = append(args, "-n", ns)
-	}
-	if err := runK(app, &shellOpts{clear: true, args: args}); err != nil {
-		app.Flash().Errf("Edit command failed: %s", err)
-	}
-
-	return nil
+func editRes(*App, resource.GVR, string) error {
+	return fmt.Errorf("editing is not available yet")
 }
 
 func (b *Browser) switchNamespaceCmd(evt *tcell.EventKey) *tcell.EventKey {
@@ -591,24 +502,15 @@ func (b *Browser) switchNamespaceCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 	ns := b.namespaces[i]
 
-	auth, err := b.App().factory.Client().CanI(ns, b.GVR(), "", client.ListAccess)
-	if !auth {
-		if err == nil {
-			err = fmt.Errorf("access denied for user on: %s/%s", ns, b.GVR())
-		}
-		b.App().Flash().Err(err)
-		return nil
-	}
-
 	if err := b.app.switchNS(ns); err != nil {
 		b.App().Flash().Err(err)
 		return nil
 	}
 	b.setNamespace(ns)
-	if client.IsClusterScoped(ns) {
+	if ns == cfgdata.ClusterScope {
 		b.app.Flash().Infof("Viewing %s...", b.GVR())
 	} else {
-		b.app.Flash().Infof("Viewing %s in namespace `%s`...", b.GVR(), client.PrintNamespace(ns))
+		b.app.Flash().Infof("Viewing %s in namespace `%s`...", b.GVR(), ns)
 	}
 	b.refresh()
 	b.UpdateTitle()
@@ -625,28 +527,28 @@ func (b *Browser) switchNamespaceCmd(evt *tcell.EventKey) *tcell.EventKey {
 // Helpers...
 
 func (b *Browser) setNamespace(ns string) {
-	ns = client.CleanseNamespace(ns)
+	if ns == cfgdata.BlankNamespace {
+		ns = cfgdata.NamespaceAll
+	}
 	if b.GetModel().InNamespace(ns) {
 		return
 	}
 	if !b.meta.Namespaced {
-		ns = client.ClusterScope
+		ns = cfgdata.ClusterScope
 	}
 	b.GetModel().SetNamespace(ns)
 	b.GetTable().ClearMarks()
 }
 
 func (b *Browser) defaultContext() context.Context {
-	ctx := context.WithValue(context.Background(), internal.KeyFactory, b.app.factory)
-	ctx = context.WithValue(ctx, internal.KeyGVR, b.GVR())
+	ctx := context.WithValue(context.Background(), internal.KeyGVR, b.GVR())
 	ctx = context.WithValue(ctx, internal.KeyPath, b.Path)
 	if internal.IsLabelSelector(b.CmdBuff().GetText()) {
 		if sel, err := ui.ExtractLabelSelector(b.CmdBuff().GetText()); err == nil {
 			ctx = context.WithValue(ctx, internal.KeyLabels, sel)
 		}
 	}
-	ctx = context.WithValue(ctx, internal.KeyNamespace, client.CleanseNamespace(b.App().Config.ActiveNamespace()))
-	ctx = context.WithValue(ctx, internal.KeyWithMetrics, b.app.factory.Client().HasMetrics())
+	ctx = context.WithValue(ctx, internal.KeyNamespace, b.App().Config.ActiveNamespace())
 
 	return ctx
 }
@@ -658,54 +560,34 @@ func (b *Browser) refreshActions() {
 	aa := ui.NewKeyActionsFromMap(ui.KeyMap{
 		ui.KeyC:        ui.NewKeyAction("Copy", b.cpCmd, false),
 		tcell.KeyEnter: ui.NewKeyAction("View", b.enterCmd, false),
-		tcell.KeyCtrlR: ui.NewKeyAction("Refresh", b.refreshCmd, false),
+		ui.KeyCtrlR:    ui.NewKeyAction("Refresh", b.refreshCmd, false),
 	})
 
-	if b.app.ConOK() {
-		b.namespaceActions(aa)
-		if !b.app.Config.IsReadOnly() {
-			if client.Can(b.meta.Verbs, "edit") {
-				aa.Add(ui.KeyE, ui.NewKeyActionWithOpts("Edit", b.editCmd,
-					ui.ActionOpts{
-						Visible:   true,
-						Dangerous: true,
-					}))
-			}
-			if client.Can(b.meta.Verbs, "delete") {
-				aa.Add(tcell.KeyCtrlD, ui.NewKeyActionWithOpts("Delete", b.deleteCmd,
-					ui.ActionOpts{
-						Visible:   true,
-						Dangerous: true,
-					}))
-			}
-		} else {
-			b.Actions().ClearDanger()
-		}
+	b.namespaceActions(aa)
+	if !b.app.Config.IsReadOnly() {
+		aa.Add(ui.KeyCtrlD, ui.NewKeyActionWithOpts("Delete", b.deleteCmd,
+			ui.ActionOpts{
+				Visible:   true,
+				Dangerous: true,
+			}))
+	} else {
+		b.Actions().ClearDanger()
 	}
-	if !dao.IsK9sMeta(b.meta) {
-		aa.Add(ui.KeyY, ui.NewKeyAction(yamlAction, b.viewCmd, true))
-		aa.Add(ui.KeyD, ui.NewKeyAction("Describe", b.describeCmd, true))
-	}
+	aa.Add(ui.KeyY, ui.NewKeyAction(yamlAction, b.viewCmd, true))
+	aa.Add(ui.KeyD, ui.NewKeyAction("Describe", b.describeCmd, true))
 	for _, f := range b.bindKeysFn {
 		f(aa)
 	}
 	b.Actions().Merge(aa)
 
 	if !b.actionsLoaded.Load() {
-		// pluginActions no-ops without a live connection: don't cache until one actually loads.
-		connOK := b.app.Conn() != nil && b.app.Conn().ConnectionOK()
 		if err := pluginActions(b, b.Actions()); err != nil {
 			slog.Warn("Plugins load failed", slogs.Error, err)
 			b.app.Logo().Warn("Plugins load failed!")
 		}
-		if err := hotKeyActions(b, b.Actions()); err != nil {
-			slog.Warn("Hotkeys load failed", slogs.Error, err)
-			b.app.Logo().Warn("HotKeys load failed!")
-		}
-		if connOK {
-			b.actionsLoaded.Store(true)
-		}
+		b.actionsLoaded.Store(true)
 	}
+	bindHotKeys(b, b.Actions())
 	b.app.Menu().HydrateMenu(b.Hints())
 }
 
@@ -714,20 +596,15 @@ func (b *Browser) namespaceActions(aa *ui.KeyActions) {
 		return
 	}
 	aa.Add(ui.KeyN, ui.NewKeyAction("Copy Namespace", b.cpNsCmd, false))
-	if b.meta.Namespaced {
-		aa.Add(ui.KeyW, ui.NewKeyAction("Warp To Namespace", b.nsWarpCmd, true))
-	}
 
-	b.namespaces = make(map[int]string, data.MaxFavoritesNS)
+	b.namespaces = make(map[int]string, cfgdata.MaxFavoritesNS)
 	var index int
-	if ok, _ := b.app.Conn().CanI(client.NamespaceAll, client.NsGVR, "", client.ListAccess); ok {
-		aa.Add(ui.Key0, ui.NewKeyAction(client.NamespaceAll, b.switchNamespaceCmd, true))
-		b.namespaces[0] = client.NamespaceAll
-		index = 1
-	}
+	aa.Add(ui.Key0, ui.NewKeyAction(cfgdata.NamespaceAll, b.switchNamespaceCmd, true))
+	b.namespaces[0] = cfgdata.NamespaceAll
+	index = 1
 	favNamespaces := b.app.Config.FavNamespaces()
 	for _, ns := range favNamespaces {
-		if ns == client.NamespaceAll {
+		if ns == cfgdata.NamespaceAll {
 			continue
 		}
 		if numKey, ok := ui.NumKeys[index]; ok {
@@ -745,34 +622,8 @@ func (b *Browser) namespaceActions(aa *ui.KeyActions) {
 	}
 }
 
-func (b *Browser) simpleDelete(selections []string, msg string) {
-	d := b.app.Styles.Dialog()
-	dialog.ShowConfirm(&d, b.app.Content.Pages, "Confirm Delete", msg, func() {
-		b.ShowDeleted()
-		if len(selections) > 1 {
-			b.app.Flash().Infof("Delete %d marked %s", len(selections), b.GVR().R())
-		} else {
-			b.app.Flash().Infof("Delete resource %s %s", b.GVR(), selections[0])
-		}
-		for _, sel := range selections {
-			nuker, ok := b.accessor.(dao.Nuker)
-			if !ok {
-				b.app.Flash().Errf("Invalid nuker %T", b.accessor)
-				continue
-			}
-			if err := nuker.Delete(context.Background(), sel, nil, dao.DefaultGrace); err != nil {
-				b.app.Flash().Errf("Delete failed with `%s", err)
-			} else {
-				b.app.factory.DeleteForwarder(sel)
-			}
-			b.GetTable().DeleteMark(sel)
-		}
-		b.refresh()
-	}, func() {})
-}
-
 func (b *Browser) resourceDelete(selections []string, msg string) {
-	okFn := func(propagation *metav1.DeletionPropagation, force bool) {
+	okFn := func(propagation string, force bool) {
 		b.ShowDeleted()
 		if len(selections) > 1 {
 			b.app.Flash().Infof("Delete %d marked %s", len(selections), b.GVR())
@@ -786,8 +637,6 @@ func (b *Browser) resourceDelete(selections []string, msg string) {
 			}
 			if err := b.GetModel().Delete(b.defaultContext(), sel, propagation, grace); err != nil {
 				b.app.Flash().Errf("Delete failed with `%s", err)
-			} else {
-				b.app.factory.DeleteForwarder(sel)
 			}
 			b.GetTable().DeleteMark(sel)
 		}

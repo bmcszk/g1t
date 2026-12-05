@@ -1,11 +1,11 @@
 ---
 # g1t-4zgh
 title: 'Core git views: k9s grammar on git resources'
-status: draft
+status: completed
 type: feature
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T01:01:37Z
 parent: g1t-j8ne
 ---
 
@@ -52,3 +52,13 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - E2E uses a deterministic fixture repo (never "this repo" — history grows); each E2E step names its owning child.
 - Transitive chain written: t1_3 → t2_1 → {t2_2, t2_3, t2_5} → view tasks; no view task promotes before the strip lands.
 - Path-prefix defect (batch-04 B1, generator-wide): all Research anchors carry the internal/ prefix (internal/view/browser.go etc.); the app.go:195-228 anchor is internal/view/app.go (suggestCommand), not ui/app.go.
+
+## Summary of Changes
+All eight children completed: mf4y (commits home view: cap 300, z stop, graph lanes, enter seam), 2yaw (status: stage/discard/commit/amend/stash-push, per-section discard, dirty flag), 7jza (branches/remotes/tags: CRUD + upstream picker + confirm tiers), b9a9 (diff view: row-per-line, hunk walk, knobs, chunked streaming, goldens), jq8l (stashes/reflog/tree/blob/blame + drill chains via enterFn instance encoding), 0ogr (command port: static alias table, SHA-jump, per-repo catalog suggestions, shipped hotkey defaults 1-5, context remap), mg86 (help + menu hints: key-set gate over 11 views, MenuHint.Dangerous, HOTKEYS from bound actions), gdjy (the recorded key-script E2E harness, 90-run stability, 2 findings filed).
+
+## Proof of Work
+- E2E (the feature gate): the recorded script drives the real app on a fixture repo — green ×3 consecutive (parent-run) after 90-run stability in the worker's log; repo-wide suite 20 ok lines after every child.
+- Branches: feat/view-commits → feat/view-status → feat/view-refs → feat/view-diff → feat/view-secondary → feat/command-port → feat/help-views → feat/views-e2e (stacked chain, all pushed + ls-remote verified per child).
+- Estimate reconciliation: children 10+12+18+8+20+12+6+10 = 96h vs declared 96h (70h children + 10h E2E reserve became 86h children + 10h harness after the splits — arithmetic in each child's PoW).
+- Two findings filed to the bugs epic from the harness (command-buffer arming bug; n-next-match gap).
+Residual: none. The Core git views feature is complete.

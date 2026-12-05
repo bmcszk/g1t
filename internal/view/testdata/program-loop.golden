@@ -1,0 +1,7 @@
+## git log --format=%H,%s
+113d99b10ed6be55884a680d16d0bb4199f92d63,remote work
+591fdb8052d5a9c71f4020e7bd56d64a2e7d4723,middle change
+940df4d698ab004e74592fbb816ee1609b908dcb,early change, amended
+a96bcc2f4057674e7a63e738102f15a30514572c,seed
+## git status --porcelain
+M  readme.txt
