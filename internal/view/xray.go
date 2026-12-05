@@ -18,11 +18,7 @@ import (
 	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
-const (
-	xrayTitle = "Xray"
-
-	xrayGVR = resource.GVR("xray")
-)
+const xrayTitle = "Xray"
 
 // Xray represents an xray tree view: the commit DAG, or one path's commit history when the view carries a path.
 type Xray struct {

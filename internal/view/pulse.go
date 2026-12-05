@@ -164,6 +164,8 @@ func (p *Pulse) Init(ctx context.Context) error {
 	}
 	p.bindKeys()
 	p.SetTitle(pulseTitle)
+	// The page stack hands the focus to the grid, so the grid keeps the same key table as its charts.
+	p.SetInputCapture(p.keyboard)
 	p.buildCharts()
 	p.model = model.NewPulse(p.source, p.app.RepoPath())
 	p.focusChart(0)

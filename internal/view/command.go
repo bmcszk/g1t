@@ -196,12 +196,12 @@ func (c *Command) xrayCmd(p *cmd.Interpreter, pushCmd bool) error {
 	if !ok {
 		arg = ""
 	}
-	v := NewXray(xrayGVR)
+	v := NewXray(commitCmd)
 	if arg != "" {
 		v.SetInstance(arg)
 	}
 
-	return c.exec(p, xrayGVR, v, false, pushCmd)
+	return c.exec(p, commitCmd, v, false, pushCmd)
 }
 
 // Run execs the command by showing associated display.

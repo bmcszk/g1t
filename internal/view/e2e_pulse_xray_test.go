@@ -41,6 +41,13 @@ func TestRecordedScript_PulseAndXray(t *testing.T) {
 		return strings.Contains(e.screenText(), "commits/7d 5")
 	})
 
+	// when enter drills the focused chart into its source view
+	e.Run(keyEvent(tcell.KeyEnter))
+
+	// then the status view of the same repository is on top, with its rows loaded
+	e.awaitView(string(statusCmd))
+	e.await("the status rows", func() bool { return e.rows() > 1 })
+
 	// when the session opens the xray tree
 	e.Command("xray")
 
