@@ -57,9 +57,16 @@ func TestStatus_ZPutsHeadAndIndexBackBeforeTheCommit(t *testing.T) {
 	assert.Equal(t, "staged", statusSectionOf(t, v, "README.md"), "the view re-read the worktree")
 }
 
+// redoCommitDate is the fixed pair of commit stamps the redo test pins, so that replaying a commit reproduces its SHA.
+const redoCommitDate = "2026-01-02T03:04:05Z"
+
 func TestStatus_ShiftZReplaysTheCommitItTookBack(t *testing.T) {
-	// given a commit that z took back
+	// given a commit that z took back, with the commit stamps pinned: the redo replays the very same commit, and git
+	// would otherwise stamp the replay with the second it ran in, so a replay crossing a wall-clock second would
+	// produce a different SHA with an identical tree
 	dir := buildStatusRepo(t)
+	t.Setenv("GIT_AUTHOR_DATE", redoCommitDate)
+	t.Setenv("GIT_COMMITTER_DATE", redoCommitDate)
 	t.Chdir(dir)
 	writeFile(t, dir, "README.md", "changed\n")
 	runGit(t, dir, "add", "README.md")
