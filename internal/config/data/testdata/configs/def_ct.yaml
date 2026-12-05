@@ -5,6 +5,6 @@ k9s:
     favorites:
     - default
   view:
-    active: po
+    active: commits
   featureGates:
     nodeShell: false

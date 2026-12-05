@@ -15,7 +15,7 @@ func TestViewValidate(t *testing.T) {
 	v := data.NewView()
 
 	v.Validate()
-	assert.Equal(t, "po", v.Active)
+	assert.Equal(t, "commits", v.Active)
 
 	v.Active = "fred"
 	v.Validate()
@@ -25,5 +25,5 @@ func TestViewValidate(t *testing.T) {
 func TestViewValidateBlank(t *testing.T) {
 	var v data.View
 	v.Validate()
-	assert.Equal(t, "po", v.Active)
+	assert.Equal(t, "commits", v.Active)
 }

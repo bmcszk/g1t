@@ -48,9 +48,11 @@ const (
 	blameShortCmd = "blame"
 
 	aliasCmd resource.GVR = "aliases"
-)
 
-var defaultView = podCmd
+	// outsideRepoHome is where a bare start lands outside a repository: no git view can read anything there, and the
+	// help screen still renders.
+	outsideRepoHome = string(helpCmdName)
+)
 
 // gitCommand is one line of the static command table: an address and the words that reach it.
 type gitCommand struct {
@@ -290,17 +292,25 @@ func (c *Command) switchNamespace(p *cmd.Interpreter, gvr resource.GVR) error {
 }
 
 // homeCmd picks the view a bare start lands on: the repository history when the session sits in a repo, the
-// configured context view otherwise.
-func (*Command) homeCmd() string {
+// directory browser otherwise.
+func (c *Command) homeCmd() string {
+	if c.inRepo() {
+		return commitShortCmd
+	}
+	c.app.Flash().Warn("not a git repository, showing help")
+
+	return outsideRepoHome
+}
+
+// inRepo reports whether the working directory sits inside a worktree.
+func (*Command) inRepo() bool {
 	wd, err := os.Getwd()
 	if err != nil {
-		return defaultView
+		return false
 	}
-	if _, err := git.OpenWorktree(context.Background(), wd); err != nil {
-		return defaultView
-	}
+	_, err = git.OpenWorktree(context.Background(), wd)
 
-	return commitShortCmd
+	return err == nil
 }
 
 // defaultCmd opens the session home view; being inside a repository is the one thing that outranks the
@@ -308,7 +318,7 @@ func (*Command) homeCmd() string {
 func (c *Command) defaultCmd(bool) error {
 	defCmd := c.homeCmd()
 	p := cmd.NewInterpreter(c.app.Config.ActiveView())
-	if p.IsBlank() {
+	if p.IsBlank() || defCmd == outsideRepoHome {
 		return c.run(p.Reset(defCmd, ""), "", true, true)
 	}
 

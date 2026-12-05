@@ -41,7 +41,7 @@ func TestHomeCmd_SelectsTheCommitsViewFromASubdirectory(t *testing.T) {
 	assert.Equal(t, commitShortCmd, home)
 }
 
-func TestHomeCmd_KeepsTheConfiguredDefaultOutsideARepository(t *testing.T) {
+func TestHomeCmd_OpensTheDirectoryBrowserOutsideARepository(t *testing.T) {
 	// given
 	t.Chdir(t.TempDir())
 	a := newViewApp(t)
@@ -50,7 +50,7 @@ func TestHomeCmd_KeepsTheConfiguredDefaultOutsideARepository(t *testing.T) {
 	home := a.command.homeCmd()
 
 	// then
-	assert.Equal(t, defaultView, home)
+	assert.Equal(t, outsideRepoHome, home)
 }
 
 func TestDefaultCmd_OpensTheCommitsViewInsideARepository(t *testing.T) {
@@ -67,6 +67,20 @@ func TestDefaultCmd_OpensTheCommitsViewInsideARepository(t *testing.T) {
 	commits, ok := a.Content.Current().(*Commits)
 	require.True(t, ok)
 	assert.Equal(t, 4, commits.GetTable().GetRowCount())
+}
+
+func TestDefaultCmd_LandsOnTheHelpScreenOutsideARepository(t *testing.T) {
+	// given
+	t.Chdir(t.TempDir())
+	a := newViewApp(t)
+
+	// when
+	require.NoError(t, a.command.defaultCmd(true))
+
+	// then
+	require.NotNil(t, a.Content.Current())
+	assert.Equal(t, string(helpCmdName), a.Content.Current().Name())
+	assert.Contains(t, a.Flash().Last().Text, "not a git repository")
 }
 
 func TestCommitsViewIsRegistered(t *testing.T) {

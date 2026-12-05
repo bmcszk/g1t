@@ -45,10 +45,15 @@ type Help struct {
 
 // NewHelp returns a new help viewer.
 func NewHelp(app *App) *Help {
-	return &Help{
+	h := Help{
 		Table: NewTable(helpCmdName),
-		hints: app.Content.Top().Hints,
+		hints: func() model.MenuHints { return nil },
 	}
+	if top := app.Content.Top(); top != nil {
+		h.hints = top.Hints
+	}
+
+	return &h
 }
 
 func (*Help) SetCommand(*cmd.Interpreter)          {}
@@ -130,7 +135,10 @@ func (h *Help) build() {
 	}
 
 	var col int
-	extras := h.app.Content.Top().ExtraHints()
+	var extras map[string]string
+	if top := h.app.Content.Top(); top != nil {
+		extras = top.ExtraHints()
+	}
 	for i, section := range sections {
 		hh := ff[i]()
 		sort.Sort(hh)
