@@ -68,8 +68,7 @@ func (b *Branches) Start() {
 	b.load()
 }
 
-// bindKeys wires the branch actions; r (rebase onto the selected branch) stays unbound until t4_2 ships the rebase
-// machinery, so R is rename only.
+// bindKeys wires the branch actions.
 func (b *Branches) bindKeys(aa *ui.KeyActions) {
 	// Space checks the branch out here instead of marking it: checkout is this view's primary action.
 	aa.Delete(ui.KeySpace)
@@ -79,7 +78,33 @@ func (b *Branches) bindKeys(aa *ui.KeyActions) {
 		ui.KeyD:      keyActionDanger("Delete", b.deleteCmd),
 		ui.KeyShiftR: ui.NewKeyAction("Rename", b.renameCmd, true),
 		ui.KeyU:      ui.NewKeyAction("Set Upstream", b.upstreamCmd, true),
+		ui.KeyShiftM: ui.NewKeyAction("Merge Into Current", b.mergeCmd, true),
 	})
+}
+
+// mergeCmd offers the merge modes and merges the selected branch into the checked-out one.
+func (b *Branches) mergeCmd(*tcell.EventKey) *tcell.EventKey {
+	row, ok := b.selected()
+	if !ok {
+		return nil
+	}
+	menu := mergeMenu()
+	b.chooseThen("Merge "+row.Name, mergeLabels(menu), func(index int, picked bool) {
+		if !picked {
+			return
+		}
+		b.write(func(ctx context.Context, ops *gitops.Ops) error {
+			state, err := ops.Merge(ctx, row.Name, menu[index].mode)
+			if err != nil {
+				return err
+			}
+			b.reportOpState(gitops.StateMerge, state)
+
+			return nil
+		})
+	})
+
+	return nil
 }
 
 func (b *Branches) checkoutCmd(*tcell.EventKey) *tcell.EventKey {
@@ -188,6 +213,31 @@ func (b *Branches) upstreamCmd(*tcell.EventKey) *tcell.EventKey {
 	})
 
 	return nil
+}
+
+// mergeEntry is one row of the merge menu: the label the user picks and the mode it runs.
+type mergeEntry struct {
+	label string
+	mode  gitops.MergeMode
+}
+
+// mergeMenu is the merge menu, fast-forward behavior included, which is why --ff-only sits next to --no-ff.
+func mergeMenu() []mergeEntry {
+	return []mergeEntry{
+		{label: "merge", mode: gitops.MergeDefault},
+		{label: "merge --squash", mode: gitops.MergeSquash},
+		{label: "merge --no-ff", mode: gitops.MergeNoFF},
+		{label: "merge --ff-only", mode: gitops.MergeFFOnly},
+	}
+}
+
+func mergeLabels(menu []mergeEntry) []string {
+	labels := make([]string, 0, len(menu))
+	for _, entry := range menu {
+		labels = append(labels, entry.label)
+	}
+
+	return labels
 }
 
 // remoteBranches names every remote branch in loader order, which is what the upstream picker offers.

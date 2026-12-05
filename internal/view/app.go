@@ -52,6 +52,7 @@ type App struct {
 	repoMx        sync.Mutex
 	catalog       *git.Catalog
 	catalogMx     sync.Mutex
+	cherryClip    []string
 }
 
 // NewApp returns a K9s app instance.
@@ -67,6 +68,17 @@ func NewApp(cfg *config.Config) *App {
 	a.Views()["statusIndicator"] = ui.NewStatusIndicator(a.App, a.Styles)
 
 	return &a
+}
+
+// CherryClip returns the commits copied for a cherry-pick. The clipboard lives on the app because every visit to a
+// view builds a fresh instance, and the copy and the paste usually happen on two different branches.
+func (a *App) CherryClip() []string {
+	return a.cherryClip
+}
+
+// SetCherryClip replaces the cherry-pick clipboard.
+func (a *App) SetCherryClip(shas []string) {
+	a.cherryClip = shas
 }
 
 // ReloadStyles reloads skin file.

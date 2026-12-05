@@ -213,7 +213,7 @@ func TestRecordedScript_HelpFromAView(t *testing.T) {
 
 	// then the help view lists this view's bindings and the global keys
 	e.awaitView("help")
-	e.expectScreen("RESOURCE", "GENERAL", "View Commit", "Stop Loading")
+	e.expectScreen("RESOURCE", "GENERAL", "Cherry-pick Paste", "Stop Loading")
 
 	// when escape walks back
 	e.Run(keyEvent(tcell.KeyEscape))

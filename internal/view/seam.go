@@ -84,6 +84,19 @@ func (w *writeSeam) writeOps() (*gitops.Ops, error) {
 	return w.ops, nil
 }
 
+// reportOpState sends the user where a stopped operation can be finished: the status view, which owns the menu.
+func (w *writeSeam) reportOpState(kind gitops.StateKind, state gitops.OpState) {
+	if state.Kind == gitops.StateIdle {
+		w.app.Flash().Infof("%s finished", kind)
+
+		return
+	}
+	w.onLoop(func() {
+		w.app.Flash().Warnf("%s stopped: %s", state.Kind, state.Step)
+		w.app.gotoResource(statusShortCmd, "", false, true)
+	})
+}
+
 // confirm asks on the event loop, because the write op that waits for the answer runs off it.
 func (w *writeSeam) confirm(title, body string) bool {
 	answer := make(chan bool, 1)

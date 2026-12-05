@@ -89,6 +89,10 @@ func (c *Commits) bindKeys(aa *ui.KeyActions) {
 		ui.KeyE:        ui.NewKeyAction("Rebase From Here", c.rebaseCmd, true),
 		ui.KeyI:        ui.NewKeyAction("Rebase From Here", c.rebaseCmd, true),
 		ui.KeyShiftS:   ui.NewKeyAction("Autosquash From Here", c.autosquashCmd, true),
+		ui.KeyShiftC:   ui.NewKeyAction("Copy For Cherry-pick", c.cherryCopyCmd, true),
+		ui.KeyShiftV:   ui.NewKeyAction("Cherry-pick Paste", c.cherryPasteCmd, true),
+		ui.KeyShiftT:   ui.NewKeyAction("Revert", c.revertCmd, true),
+		ui.KeyG:        ui.NewKeyAction("Reset", c.resetMenuCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("View Commit", c.enterCmd, true),
 	})
 }
@@ -122,23 +126,108 @@ func (c *Commits) rebase(opts gitops.RebaseOptions) {
 		if err != nil {
 			return err
 		}
-		c.reportState(state)
+		c.reportOpState(gitops.StateRebase, state)
 
 		return nil
 	})
 }
 
-// reportState sends the user where the stopped operation can be finished: the status view, which owns the menu.
-func (c *Commits) reportState(state gitops.OpState) {
-	if state.Kind == gitops.StateIdle {
-		c.App().Flash().Info("Rebase finished")
-
-		return
+// cherryCopyCmd copies the selection; the paste replays it in ancestry order.
+func (c *Commits) cherryCopyCmd(*tcell.EventKey) *tcell.EventKey {
+	shas := c.GetTable().GetSelectedItems()
+	if len(shas) == 0 {
+		c.App().Flash().Warn("No commit selected")
+		return nil
 	}
-	c.onLoop(func() {
-		c.App().Flash().Warnf("%s stopped: %s", state.Kind, state.Step)
-		c.App().gotoResource(statusShortCmd, "", false, true)
+	c.App().SetCherryClip(shas)
+	c.App().Flash().Infof("%d commits copied for cherry-pick...", len(shas))
+
+	return nil
+}
+
+// cherryPasteCmd replays the copied commits onto the checked-out branch.
+func (c *Commits) cherryPasteCmd(*tcell.EventKey) *tcell.EventKey {
+	shas := c.App().CherryClip()
+	if len(shas) == 0 {
+		c.App().Flash().Warn("No commits copied: press Shift-C on the commits to copy them")
+		return nil
+	}
+	c.App().Flash().Infof("Cherry-picking %d commits...", len(shas))
+	c.write(func(ctx context.Context, ops *gitops.Ops) error {
+		state, err := ops.CherryPick(ctx, shas)
+		if err != nil {
+			return err
+		}
+		c.reportOpState(gitops.StateCherryPick, state)
+
+		return nil
 	})
+
+	return nil
+}
+
+// revertCmd applies the reverse patch of the selection, which is a single commit or every marked one.
+func (c *Commits) revertCmd(*tcell.EventKey) *tcell.EventKey {
+	shas := c.GetTable().GetSelectedItems()
+	if len(shas) == 0 {
+		c.App().Flash().Warn("No commit selected")
+		return nil
+	}
+	c.write(func(ctx context.Context, ops *gitops.Ops) error {
+		state, err := ops.Revert(ctx, shas)
+		if err != nil {
+			return err
+		}
+		c.reportOpState(gitops.StateRevert, state)
+
+		return nil
+	})
+
+	return nil
+}
+
+// resetMenuCmd offers the reset modes; the selected commit is the revision every commit entry moves HEAD to.
+func (c *Commits) resetMenuCmd(*tcell.EventKey) *tcell.EventKey {
+	sha := c.GetTable().GetSelectedItem()
+	if sha == "" {
+		c.App().Flash().Warn("No commit selected")
+		return nil
+	}
+	c.chooseThen("Reset to "+shortSHA(sha), resetOptions(), func(index int, picked bool) {
+		if !picked {
+			return
+		}
+		rev, mode := resetChoice(sha, index)
+		c.write(func(ctx context.Context, ops *gitops.Ops) error {
+			_, err := ops.Reset(ctx, rev, mode)
+
+			return err
+		})
+	})
+
+	return nil
+}
+
+// upstreamRef is the reset menu's upstream entry: git resolves it to the tracked remote branch, which one fetch moves.
+const upstreamRef = "@{u}"
+
+// resetOptions names the reset menu, which never offers a clean: resetting must not delete untracked work.
+func resetOptions() []string {
+	return []string{"soft", "mixed", "hard", "hard to " + upstreamRef}
+}
+
+// resetChoice maps a menu index onto the revision and mode; the last entry resets to the upstream, not to the commit.
+func resetChoice(sha string, index int) (string, gitops.ResetMode) {
+	switch index {
+	case 0:
+		return sha, gitops.ResetSoft
+	case 1:
+		return sha, gitops.ResetMixed
+	case 2:
+		return sha, gitops.ResetHard
+	default:
+		return upstreamRef, gitops.ResetHard
+	}
 }
 
 // shortSHA trims a revision to the length git prints in its own messages.

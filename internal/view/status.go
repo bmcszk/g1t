@@ -24,6 +24,9 @@ const (
 	statusCmd resource.GVR = "git/status"
 
 	statusDirtyMarker = "●"
+
+	// conflictPreview caps one picker row, which the selection dialog draws on a single line.
+	conflictPreview = 40
 )
 
 // Status represents one worktree's staged, unstaged, and untracked changes.
@@ -85,6 +88,8 @@ func (s *Status) bindKeys(aa *ui.KeyActions) {
 		ui.KeyShiftA:   ui.NewKeyAction("Amend", s.amendCmd, true),
 		ui.KeyS:        ui.NewKeyAction("Stash", s.stashCmd, true),
 		ui.KeyM:        ui.NewKeyAction("Merge/Rebase Menu", s.opMenuCmd, true),
+		ui.KeyR:        ui.NewKeyAction("Resolve Conflicts", s.resolveCmd, true),
+		ui.KeyShiftR:   ui.NewKeyAction("Undo Resolution", s.undoResolveCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("View Diff", s.diffCmd, true),
 	})
 }
@@ -181,6 +186,66 @@ func (s *Status) runStep(step gitops.OpStep, picked bool) {
 	})
 }
 
+// resolveCmd asks one side per marker block of the selected path and stages the result.
+func (s *Status) resolveCmd(*tcell.EventKey) *tcell.EventKey {
+	path, ok := s.selectedPath()
+	if !ok {
+		return nil
+	}
+	blocks, err := s.conflictBlocks(path)
+	if err != nil {
+		s.App().Flash().Err(err)
+		return nil
+	}
+	s.pickBlock(path, blocks, nil)
+
+	return nil
+}
+
+// pickBlock asks for one block at a time, because each answer belongs to the block the user is looking at.
+func (s *Status) pickBlock(path string, blocks []gitops.ConflictBlock, sides []gitops.ConflictSide) {
+	if len(sides) == len(blocks) {
+		s.applyResolution(path, sides)
+		return
+	}
+	block := blocks[len(sides)]
+	title := fmt.Sprintf("%s block %d/%d", path, len(sides)+1, len(blocks))
+	s.chooseThen(title, sideOptions(block), func(index int, picked bool) {
+		if !picked {
+			return
+		}
+		s.pickBlock(path, blocks, append(sides, sideChoice(index)))
+	})
+}
+
+func (s *Status) applyResolution(path string, sides []gitops.ConflictSide) {
+	s.write(func(ctx context.Context, ops *gitops.Ops) error {
+		return ops.ResolveConflict(ctx, path, sides)
+	})
+}
+
+// undoResolveCmd puts git's marker blocks back, which is how a wrong pick is taken back.
+func (s *Status) undoResolveCmd(*tcell.EventKey) *tcell.EventKey {
+	path, ok := s.selectedPath()
+	if !ok {
+		return nil
+	}
+	s.write(func(ctx context.Context, ops *gitops.Ops) error {
+		return ops.UndoResolveConflict(ctx, path)
+	})
+
+	return nil
+}
+
+func (s *Status) conflictBlocks(path string) ([]gitops.ConflictBlock, error) {
+	ops, err := s.writeOps()
+	if err != nil {
+		return nil, err
+	}
+
+	return ops.ConflictBlocks(context.Background(), path)
+}
+
 func (s *Status) stashCmd(*tcell.EventKey) *tcell.EventKey {
 	s.write(func(ctx context.Context, ops *gitops.Ops) error {
 		_, err := ops.StashPush(ctx, "")
@@ -236,6 +301,45 @@ func (s *Status) previewCommit(ctx context.Context) {
 		s.App().CmdBuff().SetText(subject, "", true)
 		s.App().CmdBuff().SetActive(true)
 	})
+}
+
+// sideOptions lists the picker's rows for one block, each with a preview of the text it brings in.
+func sideOptions(block gitops.ConflictBlock) []string {
+	ours, theirs := previewLines(block.Ours), previewLines(block.Theirs)
+
+	return []string{"ours: " + ours, "theirs: " + theirs, "both: " + ours + " + " + theirs}
+}
+
+// sideChoice maps a picker row onto its side, in the order sideOptions lists them.
+func sideChoice(index int) gitops.ConflictSide {
+	switch index {
+	case 1:
+		return gitops.SideTheirs
+	case 2:
+		return gitops.SideBoth
+	default:
+		return gitops.SideOurs
+	}
+}
+
+// previewLines collapses one side onto a short single line, which is all a picker row can draw.
+func previewLines(lines []string) string {
+	text := strings.TrimSpace(strings.Join(lines, " "))
+	if text == "" {
+		return "(empty)"
+	}
+	if runes := []rune(text); len(runes) > conflictPreview {
+		return string(runes[:conflictPreview]) + "…"
+	}
+
+	return text
+}
+
+// selectedPath is the path of the row under the cursor, which is what the resolver works on.
+func (s *Status) selectedPath() (string, bool) {
+	row, ok := s.selected()
+
+	return row.Path, ok
 }
 
 // selected returns the row under the cursor; a path that sits in two sections yields two rows.
