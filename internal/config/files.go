@@ -18,16 +18,16 @@ import (
 )
 
 const (
-	// K9sEnvConfigDir represents k9s configuration dir env var.
-	K9sEnvConfigDir = "K9S_CONFIG_DIR"
+	// G1tEnvConfigDir names the env var that overrides the g1t config dir.
+	G1tEnvConfigDir = "G1T_CONFIG_DIR"
 
-	// K9sEnvLogsDir represents k9s logs dir env var.
-	K9sEnvLogsDir = "K9S_LOGS_DIR"
+	// G1tEnvLogsDir names the env var that overrides the g1t logs dir.
+	G1tEnvLogsDir = "G1T_LOGS_DIR"
 
 	// AppName tracks the g1t app name, which names the XDG config dir (~/.config/g1t).
 	AppName = "g1t"
 
-	K9sLogsFile = "k9s.log"
+	G1tLogsFile = "g1t.log"
 )
 
 var (
@@ -45,7 +45,7 @@ var (
 )
 
 var (
-	// AppConfigDir tracks main k9s config home directory.
+	// AppConfigDir tracks the main g1t config home directory.
 	AppConfigDir string
 
 	// AppSkinsDir tracks skins data directory.
@@ -60,10 +60,10 @@ var (
 	// AppContextsDir tracks contexts data directory.
 	AppContextsDir string
 
-	// AppConfigFile tracks k9s config file.
+	// AppConfigFile tracks the g1t config file.
 	AppConfigFile string
 
-	// AppLogFile tracks k9s logs file.
+	// AppLogFile tracks the g1t logs file.
 	AppLogFile string
 
 	// AppViewsFile tracks custom views config file.
@@ -82,13 +82,13 @@ var (
 	AppHotKeysFile string
 )
 
-// InitLogLoc initializes K9s logs location.
+// InitLogLoc initializes the g1t logs location.
 func InitLogLoc() error {
 	var appLogDir string
 	switch {
-	case isEnvSet(K9sEnvLogsDir):
-		appLogDir = os.Getenv(K9sEnvLogsDir)
-	case isEnvSet(K9sEnvConfigDir):
+	case isEnvSet(G1tEnvLogsDir):
+		appLogDir = os.Getenv(G1tEnvLogsDir)
+	case isEnvSet(G1tEnvConfigDir):
 		tmpDir, err := UserTmpDir()
 		if err != nil {
 			return err
@@ -104,15 +104,15 @@ func InitLogLoc() error {
 	if err := data.EnsureFullPath(appLogDir, data.DefaultDirMod); err != nil {
 		return err
 	}
-	AppLogFile = filepath.Join(appLogDir, K9sLogsFile)
+	AppLogFile = filepath.Join(appLogDir, G1tLogsFile)
 
 	return nil
 }
 
-// InitLocs initializes k9s artifacts locations.
+// InitLocs initializes g1t artifacts locations.
 func InitLocs() error {
-	if isEnvSet(K9sEnvConfigDir) {
-		if err := initK9sEnvLocs(); err != nil {
+	if isEnvSet(G1tEnvConfigDir) {
+		if err := initEnvLocs(); err != nil {
 			return err
 		}
 	} else if err := initXDGLocs(); err != nil {
@@ -122,8 +122,8 @@ func InitLocs() error {
 	return InitLogLoc()
 }
 
-func initK9sEnvLocs() error {
-	AppConfigDir = os.Getenv(K9sEnvConfigDir)
+func initEnvLocs() error {
+	AppConfigDir = os.Getenv(G1tEnvConfigDir)
 	if err := data.EnsureFullPath(AppConfigDir, data.DefaultDirMod); err != nil {
 		return err
 	}

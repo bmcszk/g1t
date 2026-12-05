@@ -15,7 +15,7 @@ import (
 
 func TestAppNew(t *testing.T) {
 	// The app writes aliases/context configs relative to the config dirs.
-	t.Setenv(config.K9sEnvConfigDir, t.TempDir())
+	t.Setenv(config.G1tEnvConfigDir, t.TempDir())
 	require.NoError(t, config.InitLocs())
 	a := view.NewApp(config.NewConfig())
 	_ = a.Init("blee", 10)

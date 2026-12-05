@@ -26,32 +26,32 @@ func TestInitLogLoc(t *testing.T) {
 	}{
 		"log-env": {
 			dir: "/tmp/test/k9s/logs",
-			e:   "/tmp/test/k9s/logs/k9s.log",
+			e:   "/tmp/test/k9s/logs/g1t.log",
 		},
 		"xdg-env": {
 			dir: "/tmp/test/xdg-state",
-			e:   "/tmp/test/xdg-state/g1t/k9s.log",
+			e:   "/tmp/test/xdg-state/g1t/g1t.log",
 		},
 		"cfg-env": {
 			dir: "/tmp/test/k9s-test",
-			e:   filepath.Join(tmp, "k9s.log"),
+			e:   filepath.Join(tmp, "g1t.log"),
 		},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			require.NoError(t, os.Unsetenv(config.K9sEnvLogsDir))
+			require.NoError(t, os.Unsetenv(config.G1tEnvLogsDir))
 			require.NoError(t, os.Unsetenv("XDG_STATE_HOME"))
-			require.NoError(t, os.Unsetenv(config.K9sEnvConfigDir))
+			require.NoError(t, os.Unsetenv(config.G1tEnvConfigDir))
 			switch k {
 			case "log-env":
-				require.NoError(t, os.Setenv(config.K9sEnvLogsDir, u.dir))
+				require.NoError(t, os.Setenv(config.G1tEnvLogsDir, u.dir))
 			case "xdg-env":
 				require.NoError(t, os.Setenv("XDG_STATE_HOME", u.dir))
 				xdg.Reload()
 			case "cfg-env":
-				require.NoError(t, os.Setenv(config.K9sEnvConfigDir, u.dir))
+				require.NoError(t, os.Setenv(config.G1tEnvConfigDir, u.dir))
 			}
 			err := config.InitLogLoc()
 			require.NoError(t, err)
@@ -69,7 +69,7 @@ func TestInitLocs_SetsACreatableLogFileUnderTheXDGStateHome(t *testing.T) {
 	require.NoError(t, config.InitLocs())
 
 	// then
-	assert.Equal(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "g1t", "k9s.log"), config.AppLogFile)
+	assert.Equal(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "g1t", "g1t.log"), config.AppLogFile)
 	require.NoError(t, openLogFile(config.AppLogFile))
 }
 
@@ -77,13 +77,13 @@ func TestInitLocs_SetsACreatableLogFileUnderTheLogsEnvDir(t *testing.T) {
 	// given
 	isolateLocations(t)
 	logsDir := t.TempDir()
-	t.Setenv(config.K9sEnvLogsDir, logsDir)
+	t.Setenv(config.G1tEnvLogsDir, logsDir)
 
 	// when
 	require.NoError(t, config.InitLocs())
 
 	// then
-	assert.Equal(t, filepath.Join(logsDir, "k9s.log"), config.AppLogFile)
+	assert.Equal(t, filepath.Join(logsDir, "g1t.log"), config.AppLogFile)
 	require.NoError(t, openLogFile(config.AppLogFile))
 }
 
@@ -91,7 +91,7 @@ func TestInitLocs_FallsBackToATmpLogFileUnderTheConfigEnvDir(t *testing.T) {
 	// given
 	isolateLocations(t)
 	t.Setenv("TMPDIR", t.TempDir())
-	t.Setenv(config.K9sEnvConfigDir, t.TempDir())
+	t.Setenv(config.G1tEnvConfigDir, t.TempDir())
 	tmpDir, err := config.UserTmpDir()
 	require.NoError(t, err)
 
@@ -99,7 +99,7 @@ func TestInitLocs_FallsBackToATmpLogFileUnderTheConfigEnvDir(t *testing.T) {
 	require.NoError(t, config.InitLocs())
 
 	// then
-	assert.Equal(t, filepath.Join(tmpDir, "k9s.log"), config.AppLogFile)
+	assert.Equal(t, filepath.Join(tmpDir, "g1t.log"), config.AppLogFile)
 	require.NoError(t, openLogFile(config.AppLogFile))
 }
 
@@ -112,8 +112,8 @@ func isolateLocations(t *testing.T) {
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	t.Setenv("XDG_CACHE_HOME", t.TempDir())
-	t.Setenv(config.K9sEnvConfigDir, "")
-	t.Setenv(config.K9sEnvLogsDir, "")
+	t.Setenv(config.G1tEnvConfigDir, "")
+	t.Setenv(config.G1tEnvLogsDir, "")
 	xdg.Reload()
 }
 

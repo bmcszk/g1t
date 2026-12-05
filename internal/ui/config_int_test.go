@@ -14,7 +14,7 @@ import (
 )
 
 func Test_activeConfig(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, "/tmp/test-config"))
+	require.NoError(t, os.Setenv(config.G1tEnvConfigDir, "/tmp/test-config"))
 	require.NoError(t, config.InitLocs())
 
 	ct := "ct-1-1"

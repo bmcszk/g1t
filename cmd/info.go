@@ -20,7 +20,7 @@ import (
 func infoCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "info",
-		Short: "List K9s configurations info",
+		Short: "List g1t configurations info",
 		RunE:  printInfo,
 	}
 }
@@ -63,13 +63,13 @@ func getScreenDumpDirForInfo() string {
 
 	f, err := os.ReadFile(config.AppConfigFile)
 	if err != nil {
-		slog.Error("Unable to reads k9s config file", slogs.Error, err)
+		slog.Error("Unable to read g1t config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
 
 	var cfg config.Config
 	if err := yaml.Unmarshal(f, &cfg); err != nil {
-		slog.Error("Unable to unmarshal k9s config file", slogs.Error, err)
+		slog.Error("Unable to unmarshal g1t config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
 	if cfg.K9s == nil {

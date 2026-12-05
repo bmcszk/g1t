@@ -103,7 +103,7 @@ func TestRefreshStylesBlankLogoFallsBackToStockArt(t *testing.T) {
 
 func initConfigDir(t *testing.T) {
 	t.Helper()
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, t.TempDir()))
+	require.NoError(t, os.Setenv(config.G1tEnvConfigDir, t.TempDir()))
 	require.NoError(t, config.InitLocs())
 }
 
