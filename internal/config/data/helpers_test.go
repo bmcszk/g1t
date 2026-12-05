@@ -115,3 +115,27 @@ func TestEnsureDirPathNoOpt(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "drwxr--r--", p.Mode().String())
 }
+
+func TestContextValidateReadsTheNodeShellGateFromTheG1tEnv(t *testing.T) {
+	// given
+	t.Setenv("G1T_FEATURE_GATE_NODE_SHELL", "true")
+	c := data.NewContext()
+
+	// when
+	c.Validate()
+
+	// then
+	assert.True(t, c.FeatureGates.NodeShell)
+}
+
+func TestContextValidateIgnoresTheK9sNodeShellGateEnv(t *testing.T) {
+	// given
+	t.Setenv("K9S_FEATURE_GATE_NODE_SHELL", "true")
+	c := data.NewContext()
+
+	// when
+	c.Validate()
+
+	// then
+	assert.False(t, c.FeatureGates.NodeShell)
+}

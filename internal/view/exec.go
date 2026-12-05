@@ -25,11 +25,11 @@ import (
 const (
 	shellCheck    = `command -v bash >/dev/null && exec bash || exec sh`
 	winShellCheck = `where powershell >nul 2>&1 && powershell || cmd`
-	bannerFmt     = "<<K9s-Shell>> Pod: %s | Container: %s \n"
+	bannerFmt     = "<<g1t-Shell>> Pod: %s | Container: %s \n"
 	outputPrefix  = "[output]"
 )
 
-var editorEnvVars = []string{"K9S_EDITOR", "KUBE_EDITOR", "EDITOR"}
+var editorEnvVars = []string{"G1T_EDITOR", "EDITOR"}
 
 type shellOpts struct {
 	clear, background bool
@@ -157,7 +157,7 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 	cmd := exec.CommandContext(ctx, opts.binary, opts.args...)
 	slog.Debug("Exec command", slogs.Command, opts)
 
-	if env := os.Getenv("K9S_EDITOR"); env != "" {
+	if env := os.Getenv("G1T_EDITOR"); env != "" {
 		// There may be situations where the user sets the editor as the binary
 		// followed by some arguments (e.g. "code -w" to make it work with vscode)
 		//
@@ -168,7 +168,7 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 				for i := range binTokens {
 					binTokens[i] = shellQuote(binTokens[i])
 				}
-				cmd.Env = append(os.Environ(), fmt.Sprintf("KUBE_EDITOR=%s", strings.Join(binTokens, " ")))
+				cmd.Env = append(os.Environ(), fmt.Sprintf("G1T_EDITOR=%s", strings.Join(binTokens, " ")))
 			}
 		}
 	}

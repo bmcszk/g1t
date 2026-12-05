@@ -19,6 +19,8 @@ import (
 	"github.com/bmcszk/g1t/internal/slogs"
 )
 
+const envSkin = "G1T_SKIN"
+
 // Synchronizer manages ui event queue.
 type synchronizer interface {
 	Flash() *model.Flash
@@ -252,9 +254,9 @@ func (c *Configurator) activeSkin() (string, bool) {
 		return skin, false
 	}
 
-	if env_skin := os.Getenv("K9S_SKIN"); env_skin != "" {
-		if _, err := os.Stat(config.SkinFileFromName(env_skin)); err == nil {
-			skin = env_skin
+	if sk := os.Getenv(envSkin); sk != "" {
+		if _, err := os.Stat(config.SkinFileFromName(sk)); err == nil {
+			skin = sk
 			slog.Debug("Loading env skin", slogs.Skin, skin)
 			return skin, true
 		}
