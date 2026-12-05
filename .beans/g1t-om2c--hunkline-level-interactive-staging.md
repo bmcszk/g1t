@@ -1,11 +1,11 @@
 ---
 # g1t-om2c
 title: Hunk/line-level interactive staging
-status: draft
+status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T01:01:37Z
 parent: g1t-62st
 blocked_by:
     - g1t-b9a9
