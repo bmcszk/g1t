@@ -234,7 +234,7 @@ func (c *Interpreter) DirArg() (string, bool) {
 	return d, ok && d != ""
 }
 
-// TopicArg returns the topic is present.
+// TopicArg returns the topic argument if any.
 func (c *Interpreter) TopicArg() (string, bool) {
 	t, ok := c.args[topicKey]
 

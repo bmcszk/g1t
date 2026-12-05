@@ -61,7 +61,7 @@ func (b *dagBuilder) chain(sha string) *XrayNode {
 	return &root
 }
 
-// walk collects the first-parent run from sha, stopping at a visited commit, the log page's end, or the root commit.
+// walk collects the first-parent run from sha, stopping at a commit already on the DAG or at the log page's end.
 func (b *dagBuilder) walk(sha string) []string {
 	var shas []string
 	for sha != "" && !b.visited[sha] {
