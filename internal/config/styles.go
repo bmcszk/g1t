@@ -44,6 +44,7 @@ const (
 	colorGreen        = "green"
 	colorLightSkyBlue = "lightskyblue"
 	colorOrange       = "orange"
+	colorOrangeRed    = "orangered"
 )
 
 // ToShortString returns a short string representation of the text style.
@@ -136,11 +137,25 @@ type (
 	// Views tracks individual view styles.
 	Views struct {
 		Table  Table  `json:"table" yaml:"table"`
+		Graph  Graph  `json:"graph" yaml:"graph"`
+		Diff   Diff   `json:"diff" yaml:"diff"`
 		Xray   Xray   `json:"xray" yaml:"xray"`
 		Charts Charts `json:"charts" yaml:"charts"`
 		Yaml   Yaml   `json:"yaml" yaml:"yaml"`
 		Picker Picker `json:"picker" yaml:"picker"`
 		Log    Log    `json:"logs" yaml:"logs"`
+	}
+
+	// Graph tracks commit graph styles.
+	Graph struct {
+		Lanes Colors `json:"lanes" yaml:"lanes"`
+	}
+
+	// Diff tracks diff view styles.
+	Diff struct {
+		AddColor     Color `json:"addColor" yaml:"addColor"`
+		DelColor     Color `json:"delColor" yaml:"delColor"`
+		ContextColor Color `json:"contextColor" yaml:"contextColor"`
 	}
 
 	// Status tracks resource status styles.
@@ -319,11 +334,25 @@ func newCharts() Charts {
 func newViews() Views {
 	return Views{
 		Table:  newTable(),
+		Graph:  newGraph(),
+		Diff:   newDiff(),
 		Xray:   newXray(),
 		Charts: newCharts(),
 		Yaml:   newYaml(),
 		Picker: newPicker(),
 		Log:    newLog(),
+	}
+}
+
+func newGraph() Graph {
+	return Graph{Lanes: Colors{colorDodgerBlue, colorGreen, colorFuchsia, "goldenrod", colorAqua, colorOrange}}
+}
+
+func newDiff() Diff {
+	return Diff{
+		AddColor:     "limegreen",
+		DelColor:     colorOrangeRed,
+		ContextColor: "lightslategray",
 	}
 }
 
@@ -365,7 +394,7 @@ func newStatus() Status {
 		ModifyColor:    "greenyellow",
 		AddColor:       colorDodgerBlue,
 		PendingColor:   "darkorange",
-		ErrorColor:     "orangered",
+		ErrorColor:     colorOrangeRed,
 		HighlightColor: colorAqua,
 		KillColor:      "mediumpurple",
 		CompletedColor: "lightslategray",

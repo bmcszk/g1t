@@ -20,6 +20,8 @@ func TestNewStyle(t *testing.T) {
 	assert.Equal(t, config.Color("black"), s.K9s.Body.BgColor)
 	assert.Equal(t, config.Color("cadetblue"), s.K9s.Body.FgColor)
 	assert.Equal(t, config.Color("lightskyblue"), s.K9s.Frame.Status.NewColor)
+	assert.NotEmpty(t, s.Views().Graph.Lanes)
+	assert.NotEmpty(t, s.Views().Diff.AddColor)
 }
 
 func TestColor(t *testing.T) {
@@ -49,6 +51,32 @@ func TestSkinHappy(t *testing.T) {
 	assert.Equal(t, tcell.ColorWhite.TrueColor(), s.FgColor())
 	assert.Equal(t, tcell.ColorBlack.TrueColor(), s.BgColor())
 	assert.Equal(t, tcell.ColorBlack.TrueColor(), tview.Styles.PrimitiveBackgroundColor)
+}
+
+func TestG1tSkinsSetGitViewKeys(t *testing.T) {
+	for _, name := range g1tSkins() {
+		t.Run(name, func(t *testing.T) {
+			// given the shipped skin loaded from the skins dir
+			s := config.NewStyles()
+			require.NoError(t, s.Load("../../skins/"+name+".yaml", false))
+
+			// when the git-view styles are read
+			v := s.Views()
+
+			// then every git-view key the engine added carries a color
+			assert.NotEmpty(t, v.Diff.AddColor)
+			assert.NotEmpty(t, v.Diff.DelColor)
+			assert.NotEmpty(t, v.Diff.ContextColor)
+			require.NotEmpty(t, v.Graph.Lanes)
+			for i, lane := range v.Graph.Lanes {
+				assert.NotEmpty(t, lane, "lane %d", i)
+			}
+		})
+	}
+}
+
+func g1tSkins() []string {
+	return []string{"default", "dracula", "gruvbox-dark", "nord", "tokyonight"}
 }
 
 func TestSkinLoad(t *testing.T) {

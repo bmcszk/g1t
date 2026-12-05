@@ -56,6 +56,18 @@ k9s:
     sectionColor: white
     fgColor: orange
   views:
+    graph:
+      lanes:
+        - dodgerblue
+        - green
+        - fuchsia
+        - goldenrod
+        - aqua
+        - orange
+    diff:
+      addColor: limegreen
+      delColor: orangered
+      contextColor: lightslategray
     table:
       fgColor: aqua
       bgColor: black

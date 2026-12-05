@@ -15,6 +15,8 @@ orange: &orange "#d79920"
 magenta: &magenta "#b16185"
 blue: &blue "#448488"
 red: &red "#cc231c"
+add: &add "#b8bb26"
+del: &del "#fb4934"
 
 k9s:
   body:
@@ -70,6 +72,18 @@ k9s:
       counterColor: *blue
       filterColor: *magenta
   views:
+    graph:
+      lanes:
+        - *blue
+        - *green
+        - *magenta
+        - *orange
+        - *cyan
+        - *red
+    diff:
+      addColor: *add
+      delColor: *del
+      contextColor: *comment
     charts:
       bgColor: background
       defaultDialColors:
