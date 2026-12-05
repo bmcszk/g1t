@@ -9,6 +9,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/ui"
@@ -220,4 +221,114 @@ func TestRecordedScript_HelpFromAView(t *testing.T) {
 	// then the history view is on top again, still holding its page
 	e.awaitView(string(commitCmd))
 	e.awaitRows(4)
+}
+
+// TestRecordedScript_StageOneHunk reuses the recorded harness for the staging slice: it walks from the status view into
+// a file diff, stages ONE hunk with the keyboard, commits, and asserts what landed.
+func TestRecordedScript_StageOneHunk(t *testing.T) {
+	// given a repository whose worktree holds two changes far enough apart to be two hunks
+	dir := buildRecordedRepo(t)
+	t.Chdir(dir)
+	t.Setenv("GIT_EDITOR", fixedMessageEditor(t, recordedCommitMessage))
+	writeFile(t, dir, "a.txt", numberedLines(20))
+	writeFile(t, dir, "b.txt", "second\n")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "numbered base")
+	writeFile(t, dir, "a.txt", replaceFileLines(numberedLines(20), map[int]string{3: "L03", 17: "L17"}))
+	e := newRecordedApp(t)
+
+	// when the session opens the file diff from the status row and stages the second hunk
+	e.awaitView(string(commitCmd))
+	stageSecondHunk(e)
+
+	// then the index holds that hunk alone
+	e.await("the partial stage", func() bool { return strings.Contains(stagedBlob(e.t, dir, "a.txt"), "L17") })
+	assert.NotContains(e.t, stagedBlob(e.t, dir, "a.txt"), "L03")
+	assert.Contains(e.t, readFile(e.t, dir, "a.txt"), "L03")
+
+	// when c commits through the editor seam
+	e.Command(statusShortCmd)
+	e.awaitView(string(statusCmd))
+	e.Run(runeEvent(ui.KeyC))
+
+	// then the commit carries exactly the staged hunk
+	e.await("the commit", func() bool { return subject(e.t, dir) == recordedCommitMessage })
+	assert.Equal(e.t, `@@ -17 +17 @@ line16
+-line17
++L17
+`, patchBody(showAt(e.t, dir, "HEAD")))
+	assert.Contains(e.t, readFile(e.t, dir, "a.txt"), "L03")
+	assert.NotContains(e.t, readFile(e.t, dir, "a.txt"), "line17")
+}
+
+// stageSecondHunk walks the real key path from the status view into the a.txt diff and presses space on the second hunk.
+func stageSecondHunk(e *recordedApp) {
+	e.t.Helper()
+	// given the status view listing the change
+	e.Command(statusShortCmd)
+	e.awaitView(string(statusCmd))
+	e.awaitRows(2)
+	e.expectScreen("unstaged", "a.txt")
+
+	// when enter opens the file diff
+	e.Run(keyEvent(tcell.KeyEnter))
+
+	// then the diff paints both hunks, hunk mode being the default
+	e.awaitView(string(diffCmd))
+	e.await("the painted hunks", func() bool {
+		return topValue(e.t, e, func(c model.Component) int { return len(hunkRows(c.(*Diff))) }) == 2
+	})
+	assert.Equal(e.t, "@@ -1,6 +1,6 @@\n@@ -14,7 +14,7 @@ line13", strings.Join(hunkRows(topDiff(e)), "\n"))
+
+	// when the cursor walks to the second hunk with the right arrow, twice: the first press lands on the header the
+	// cursor already sits in, the second moves past it
+	e.Run(keyEvent(tcell.KeyRight), keyEvent(tcell.KeyRight))
+
+	// then the screen shows the cursor on that hunk header
+	e.await("the second hunk header", func() bool {
+		return strings.HasPrefix(diffSelectedText(e.t, topDiff(e)), "@@ -14")
+	})
+
+	// when space stages it
+	e.Run(runeEvent(ui.KeySpace))
+
+	// then the flash names what was staged, which is the view's own account of the write
+	e.awaitScreen("Staged 2 line(s) of a.txt")
+}
+
+// patchBody drops the file header rows of a patch, so a golden names only the change.
+func patchBody(patch string) string {
+	kept := make([]string, 0, len(patch))
+	for _, line := range strings.Split(strings.TrimRight(patch, "\n"), "\n") {
+		if strings.HasPrefix(line, "diff --git ") || strings.HasPrefix(line, "index ") ||
+			strings.HasPrefix(line, "--- ") || strings.HasPrefix(line, "+++ ") {
+			continue
+		}
+		kept = append(kept, line)
+	}
+
+	return strings.Join(kept, "\n") + "\n"
+}
+
+// hunkRows lists the hunk headers the diff view holds, which is how a step counts the painted hunks.
+func hunkRows(d *Diff) []string {
+	rows := make([]string, 0, len(d.hunks))
+	for row := 1; row < d.GetTable().GetRowCount(); row++ {
+		text := strings.TrimSpace(d.GetTable().GetCell(row, 2).Text)
+		if strings.HasPrefix(text, "@@ ") {
+			rows = append(rows, text)
+		}
+	}
+
+	return rows
+}
+
+// topDiff is the diff view on top of the page stack.
+func topDiff(e *recordedApp) *Diff {
+	return topValue(e.t, e, func(c model.Component) *Diff {
+		diff, ok := c.(*Diff)
+		require.True(e.t, ok, "the top view is a diff")
+
+		return diff
+	})
 }

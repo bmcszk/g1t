@@ -335,3 +335,17 @@ func stashEntries(t *testing.T, dir string) []string {
 
 	return strings.Split(out, "\n")
 }
+
+// stagedBlob reads the index copy of one path, which is what a partial stage has to show.
+func stagedBlob(t *testing.T, dir, path string) string {
+	t.Helper()
+
+	return strings.TrimSpace(runGit(t, dir, "show", ":"+path))
+}
+
+// showAt renders one commit's patch at zero context, the shape a partial-stage assertion reads.
+func showAt(t *testing.T, dir, rev string) string {
+	t.Helper()
+
+	return runGit(t, dir, "show", "--no-color", "--format=", "--unified=0", rev)
+}
