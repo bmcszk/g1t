@@ -83,11 +83,11 @@ func (f *Flash) SetMessage(m model.LevelMessage) {
 func (f *Flash) flashEmoji(l model.FlashLevel) string {
 	switch l {
 	case model.FlashWarn:
-		return icons.Glyph(icons.Warn, f.app.Config.K9s.IsNoIcons())
+		return icons.Glyph(icons.Warn, f.app.Config.G1t.IsNoIcons())
 	case model.FlashErr:
-		return icons.Glyph(icons.Error, f.app.Config.K9s.IsNoIcons())
+		return icons.Glyph(icons.Error, f.app.Config.G1t.IsNoIcons())
 	default:
-		return icons.Glyph(icons.Info, f.app.Config.K9s.IsNoIcons())
+		return icons.Glyph(icons.Info, f.app.Config.G1t.IsNoIcons())
 	}
 }
 

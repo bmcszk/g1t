@@ -113,7 +113,7 @@ func (a *Aliases) Define(target string, aliases ...string) {
 	}
 }
 
-// Load K9s aliases.
+// Load reads the shipped aliases and then path, so a user file only overrides the entries it names.
 func (a *Aliases) Load(path string) error {
 	f, err := EnsureAliasesCfgFile()
 	if err != nil {

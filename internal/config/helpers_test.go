@@ -19,10 +19,10 @@ func TestNewConfigReadsThePortForwardAddressFromTheG1tEnv(t *testing.T) {
 	cfg := config.NewConfig()
 
 	// then
-	assert.Equal(t, "0.0.0.0", cfg.K9s.PortForwardAddress)
+	assert.Equal(t, "0.0.0.0", cfg.G1t.PortForwardAddress)
 }
 
-func TestNewConfigIgnoresTheK9sPortForwardAddressEnv(t *testing.T) {
+func TestNewConfigIgnoresTheG1tPortForwardAddressEnv(t *testing.T) {
 	// given
 	t.Setenv("K9S_DEFAULT_PF_ADDRESS", "0.0.0.0")
 
@@ -30,5 +30,5 @@ func TestNewConfigIgnoresTheK9sPortForwardAddressEnv(t *testing.T) {
 	cfg := config.NewConfig()
 
 	// then
-	assert.Equal(t, "localhost", cfg.K9s.PortForwardAddress)
+	assert.Equal(t, "localhost", cfg.G1t.PortForwardAddress)
 }

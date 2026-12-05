@@ -27,7 +27,7 @@ func init() {
 func mountTestContexts(t *testing.T) *config.Config {
 	t.Helper()
 	dir := t.TempDir()
-	require.NoError(t, copyTree("../../internal/config/data/testdata/data/k9s/cl-1", dir))
+	require.NoError(t, copyTree("../../internal/config/data/testdata/data/g1t/cl-1", dir))
 	config.AppContextsDir = dir
 	c := config.NewConfig()
 	t.Cleanup(c.Reset)
@@ -42,17 +42,17 @@ func copyTree(src, dst string) error {
 }
 
 func TestConfigSave(t *testing.T) {
-	config.AppConfigFile = "/tmp/k9s-test/k9s.yaml"
-	sd := "/tmp/k9s-test/screen-dumps"
-	_ = os.RemoveAll("/tmp/k9s-test")
-	t.Cleanup(func() { _ = os.RemoveAll("/tmp/k9s-test") })
+	config.AppConfigFile = "/tmp/g1t-test/g1t.yaml"
+	sd := "/tmp/g1t-test/screen-dumps"
+	_ = os.RemoveAll("/tmp/g1t-test")
+	t.Cleanup(func() { _ = os.RemoveAll("/tmp/g1t-test") })
 
 	// given
 	xdg.Reload()
 	c := mountTestContexts(t)
-	_, err := c.K9s.ActivateContext("ct-1-1")
+	_, err := c.G1t.ActivateContext("ct-1-1")
 	require.NoError(t, err)
-	c.K9s.Override(&config.Flags{ScreenDumpDir: &sd})
+	c.G1t.Override(&config.Flags{ScreenDumpDir: &sd})
 
 	// when
 	err = c.Save(true)
@@ -92,7 +92,7 @@ func TestSetActiveView(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mountTestContexts(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
+			_, _ = c.G1t.ActivateContext(u.ct)
 
 			// when
 			c.SetActiveView(u.view)
@@ -106,7 +106,7 @@ func TestSetActiveView(t *testing.T) {
 func TestActiveContextName(t *testing.T) {
 	// given
 	c := mountTestContexts(t)
-	_, err := c.K9s.ActivateContext("ct-1-1")
+	_, err := c.G1t.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 
 	// when
@@ -131,7 +131,7 @@ func TestActiveView(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mountTestContexts(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
+			_, _ = c.G1t.ActivateContext(u.ct)
 
 			// when
 			view := c.ActiveView()
@@ -157,7 +157,7 @@ func TestFavNamespaces(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			c := mountTestContexts(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
+			_, _ = c.G1t.ActivateContext(u.ct)
 
 			// when
 			namespaces := c.FavNamespaces()
@@ -174,7 +174,7 @@ func TestContextAliasesPath(t *testing.T) {
 
 	// when
 	noContext := c.ContextAliasesPath()
-	_, err := c.K9s.ActivateContext("ct-1-1")
+	_, err := c.G1t.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	withContext := c.ContextAliasesPath()
 
@@ -189,7 +189,7 @@ func TestContextPluginsPath(t *testing.T) {
 
 	// when
 	_, noContextErr := c.ContextPluginsPath()
-	_, err := c.K9s.ActivateContext("ct-1-1")
+	_, err := c.G1t.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	withContext, err := c.ContextPluginsPath()
 
@@ -205,11 +205,11 @@ func TestConfigLoader(t *testing.T) {
 		err string
 	}{
 		"happy": {
-			f: "testdata/configs/k9s.yaml",
+			f: "testdata/configs/g1t.yaml",
 		},
 		"toast": {
-			f: "testdata/configs/k9s_toast.yaml",
-			err: `g1t config file "testdata/configs/k9s_toast.yaml" load failed:
+			f: "testdata/configs/g1t_toast.yaml",
+			err: `g1t config file "testdata/configs/g1t_toast.yaml" load failed:
 Additional property disablePodCounts is not allowed
 Additional property shellPods is not allowed
 Invalid type. Expected: boolean, given: string`,
@@ -280,7 +280,7 @@ func TestConfigCurrentContext(t *testing.T) {
 
 func TestConfigValidate(t *testing.T) {
 	cfg := mountTestContexts(t)
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
 	_, err := cfg.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 
@@ -295,19 +295,19 @@ func TestConfigLoad(t *testing.T) {
 	cfg := config.NewConfig()
 
 	// when
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
 
 	// then
-	assert.InDelta(t, 2.0, cfg.K9s.RefreshRate, 0.001)
-	assert.Equal(t, int64(200), cfg.K9s.Logger.TailCount)
-	assert.Equal(t, 2000, cfg.K9s.Logger.BufferSize)
+	assert.InDelta(t, 2.0, cfg.G1t.RefreshRate, 0.001)
+	assert.Equal(t, int64(200), cfg.G1t.Logger.TailCount)
+	assert.Equal(t, 2000, cfg.G1t.Logger.BufferSize)
 }
 
 func TestConfigLoadCrap(t *testing.T) {
 	cfg := config.NewConfig()
 
 	// when
-	err := cfg.Load("testdata/configs/k9s_not_there.yaml", true)
+	err := cfg.Load("testdata/configs/g1t_not_there.yaml", true)
 
 	// then
 	assert.Error(t, err)
@@ -316,20 +316,20 @@ func TestConfigLoadCrap(t *testing.T) {
 func TestConfigSaveFile(t *testing.T) {
 	// given
 	cfg := config.NewConfig()
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-	cfg.K9s.RefreshRate = 100
-	cfg.K9s.GPUVendors = map[string]string{
+	require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
+	cfg.G1t.RefreshRate = 100
+	cfg.G1t.GPUVendors = map[string]string{
 		"bozo": "bozo/gpu.com",
 	}
-	cfg.K9s.APIServerTimeout = "30s"
-	cfg.K9s.ReadOnly = true
-	cfg.K9s.Logger.TailCount = 500
-	cfg.K9s.Logger.BufferSize = 800
-	cfg.K9s.UI.UseFullGVRTitle = true
+	cfg.G1t.APIServerTimeout = "30s"
+	cfg.G1t.ReadOnly = true
+	cfg.G1t.Logger.TailCount = 500
+	cfg.G1t.Logger.BufferSize = 800
+	cfg.G1t.UI.UseFullGVRTitle = true
 	cfg.Validate()
 
 	// when
-	path := filepath.Join(os.TempDir(), "k9s.yaml")
+	path := filepath.Join(os.TempDir(), "g1t.yaml")
 	require.NoError(t, cfg.SaveFile(path))
 
 	// then
@@ -343,18 +343,18 @@ func TestConfigSaveFile(t *testing.T) {
 func TestConfigReset(t *testing.T) {
 	// given
 	cfg := config.NewConfig()
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
+	require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
 
 	// when
 	cfg.Reset()
 	cfg.Validate()
-	path := filepath.Join(os.TempDir(), "k9s.yaml")
+	path := filepath.Join(os.TempDir(), "g1t.yaml")
 	require.NoError(t, cfg.SaveFile(path))
 
 	// then
 	bb, err := os.ReadFile(path)
 	require.NoError(t, err)
-	ee, err := os.ReadFile("testdata/configs/k9s.yaml")
+	ee, err := os.ReadFile("testdata/configs/g1t.yaml")
 	require.NoError(t, err)
 	assert.Equal(t, string(ee), string(bb))
 }
@@ -370,10 +370,10 @@ func TestConfigLoadReadsTheG1tRoot(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	assert.InDelta(t, 5.0, c.K9s.RefreshRate, 0.001)
+	assert.InDelta(t, 5.0, c.G1t.RefreshRate, 0.001)
 }
 
-func TestConfigLoadRejectsTheK9sRoot(t *testing.T) {
+func TestConfigLoadRejectsTheLegacyRoot(t *testing.T) {
 	// given the root the config file carried before the g1t rename
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	require.NoError(t, os.WriteFile(path, []byte("k9s:\n  refreshRate: 5\n"), data.DefaultFileMod))
@@ -389,7 +389,7 @@ func TestConfigLoadRejectsTheK9sRoot(t *testing.T) {
 
 func TestConfigLoadKeepsIconsOffWhenTheDocumentOmitsNoIcons(t *testing.T) {
 	// given a config document that never names ui.noIcons
-	path := filepath.Join(t.TempDir(), "k9s.yaml")
+	path := filepath.Join(t.TempDir(), "g1t.yaml")
 	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  ui:\n    headless: true\n"), data.DefaultFileMod))
 	c := mountTestContexts(t)
 
@@ -398,12 +398,12 @@ func TestConfigLoadKeepsIconsOffWhenTheDocumentOmitsNoIcons(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	assert.True(t, c.K9s.IsNoIcons())
+	assert.True(t, c.G1t.IsNoIcons())
 }
 
 func TestConfigLoadHonoursAnExplicitNoIconsFalse(t *testing.T) {
 	// given a config document that opts into nerd-font icons
-	path := filepath.Join(t.TempDir(), "k9s.yaml")
+	path := filepath.Join(t.TempDir(), "g1t.yaml")
 	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  ui:\n    noIcons: false\n"), data.DefaultFileMod))
 	c := mountTestContexts(t)
 
@@ -412,7 +412,7 @@ func TestConfigLoadHonoursAnExplicitNoIconsFalse(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	assert.False(t, c.K9s.IsNoIcons())
+	assert.False(t, c.G1t.IsNoIcons())
 }
 
 func TestConfigLoadRepoOverrideMergesTheWorktreeDocument(t *testing.T) {
@@ -427,8 +427,8 @@ func TestConfigLoadRepoOverrideMergesTheWorktreeDocument(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	assert.InDelta(t, 7.0, c.K9s.RefreshRate, 0.001)
-	assert.True(t, c.K9s.ReadOnly)
+	assert.InDelta(t, 7.0, c.G1t.RefreshRate, 0.001)
+	assert.True(t, c.G1t.ReadOnly)
 }
 
 func TestConfigLoadRepoOverrideIgnoresAWorktreeWithoutTheDocument(t *testing.T) {
@@ -440,7 +440,7 @@ func TestConfigLoadRepoOverrideIgnoresAWorktreeWithoutTheDocument(t *testing.T) 
 
 	// then
 	require.NoError(t, err)
-	assert.InDelta(t, config.NewConfig().K9s.RefreshRate, c.K9s.RefreshRate, 0.001)
+	assert.InDelta(t, config.NewConfig().G1t.RefreshRate, c.G1t.RefreshRate, 0.001)
 }
 
 func TestConfigLoadRepoOverrideRejectsABadDocument(t *testing.T) {

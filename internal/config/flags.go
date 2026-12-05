@@ -14,7 +14,7 @@ const (
 	DefaultCommand = ""
 )
 
-// Flags represents K9s configuration flags.
+// Flags holds the command line overrides.
 type Flags struct {
 	RefreshRate   *float32
 	LogLevel      *string

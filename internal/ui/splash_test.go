@@ -26,7 +26,7 @@ func TestNewSplash(t *testing.T) {
 func TestSplash_RevisionTakesItsColorFromTheSkin(t *testing.T) {
 	// given a skin whose logo accent is not the terminal's palette red
 	styles := config.NewStyles()
-	styles.K9s.Body.LogoColor = "#123456"
+	styles.G1t.Body.LogoColor = "#123456"
 
 	// when
 	s := ui.NewSplash(styles, "v9.9.9")

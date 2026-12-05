@@ -36,10 +36,10 @@ func TestRootVersionString(t *testing.T) {
 
 func TestRootRegistersTheNoIconsFlag(t *testing.T) {
 	// given
-	oldNoIcons := *k9sFlags.NoIcons
+	oldNoIcons := *flags.NoIcons
 	t.Cleanup(func() {
 		require.NoError(t, rootCmd.Flags().Set("no-icons", "false"))
-		*k9sFlags.NoIcons = oldNoIcons
+		*flags.NoIcons = oldNoIcons
 	})
 
 	// when
@@ -47,6 +47,6 @@ func TestRootRegistersTheNoIconsFlag(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	require.NotNil(t, k9sFlags.NoIcons)
-	assert.True(t, *k9sFlags.NoIcons)
+	require.NotNil(t, flags.NoIcons)
+	assert.True(t, *flags.NoIcons)
 }

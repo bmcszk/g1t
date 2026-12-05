@@ -62,13 +62,13 @@ func (ts TextStyle) ToShortString() string {
 }
 
 type (
-	// Styles tracks K9s styling options.
+	// Styles holds every color a skin defines.
 	Styles struct {
-		K9s       Style `json:"k9s" yaml:"k9s"`
+		G1t       Style `json:"k9s" yaml:"k9s"`
 		listeners []StyleListener
 	}
 
-	// Style tracks K9s styles.
+	// Style groups the colors of one skin section.
 	Style struct {
 		Body   Body   `json:"body" yaml:"body"`
 		Prompt Prompt `json:"prompt" yaml:"prompt"`
@@ -214,7 +214,7 @@ type (
 		FgColor      Color `json:"fgColor" yaml:"fgColor"`
 		CPUColor     Color `json:"cpuColor" yaml:"cpuColor"`
 		MEMColor     Color `json:"memColor" yaml:"memColor"`
-		K9sRevColor  Color `json:"k9sRevColor" yaml:"k9sRevColor"`
+		G1tRevColor  Color `json:"k9sRevColor" yaml:"k9sRevColor"`
 	}
 
 	// Border tracks border styles.
@@ -456,7 +456,7 @@ func newInfo() Info {
 		FgColor:      colorOrange,
 		CPUColor:     "lawngreen",
 		MEMColor:     "darkturquoise",
-		K9sRevColor:  colorAqua,
+		G1tRevColor:  colorAqua,
 	}
 }
 
@@ -521,17 +521,17 @@ func NewStyles() *Styles {
 	}
 
 	return &Styles{
-		K9s: newStyle(),
+		G1t: newStyle(),
 	}
 }
 
 // Reset resets styles.
 func (s *Styles) Reset(invert bool) {
 	if err := yaml.Unmarshal(stockSkinTpl, s); err != nil {
-		s.K9s = newStyle()
+		s.G1t = newStyle()
 	}
 	if invert {
-		s.K9s.Invert()
+		s.G1t.Invert()
 	}
 }
 
@@ -573,17 +573,17 @@ func (s *Styles) fireStylesChanged() {
 
 // Body returns body styles.
 func (s *Styles) Body() Body {
-	return s.K9s.Body
+	return s.G1t.Body
 }
 
 // Prompt returns prompt styles.
 func (s *Styles) Prompt() Prompt {
-	return s.K9s.Prompt
+	return s.G1t.Prompt
 }
 
 // Frame returns frame styles.
 func (s *Styles) Frame() Frame {
-	return s.K9s.Frame
+	return s.G1t.Frame
 }
 
 // Crumb returns crumb styles.
@@ -598,27 +598,27 @@ func (s *Styles) Title() Title {
 
 // Charts returns charts styles.
 func (s *Styles) Charts() Charts {
-	return s.K9s.Views.Charts
+	return s.G1t.Views.Charts
 }
 
 // Dialog returns dialog styles.
 func (s *Styles) Dialog() Dialog {
-	return s.K9s.Dialog
+	return s.G1t.Dialog
 }
 
 // Table returns table styles.
 func (s *Styles) Table() Table {
-	return s.K9s.Views.Table
+	return s.G1t.Views.Table
 }
 
 // Xray returns xray styles.
 func (s *Styles) Xray() Xray {
-	return s.K9s.Views.Xray
+	return s.G1t.Views.Xray
 }
 
 // Views returns views styles.
 func (s *Styles) Views() Views {
-	return s.K9s.Views
+	return s.G1t.Views
 }
 
 // Invert inverts all colors in the Style.
@@ -734,7 +734,7 @@ func (i *Info) Invert() {
 	i.FgColor = i.FgColor.InvertColor()
 	i.CPUColor = i.CPUColor.InvertColor()
 	i.MEMColor = i.MEMColor.InvertColor()
-	i.K9sRevColor = i.K9sRevColor.InvertColor()
+	i.G1tRevColor = i.G1tRevColor.InvertColor()
 }
 
 // Invert inverts all colors in Views.
@@ -831,7 +831,7 @@ func (l *LogIndicator) Invert() {
 	l.ToggleOffColor = l.ToggleOffColor.InvertColor()
 }
 
-// Load K9s configuration from file.
+// Load reads and validates a skin file and applies its colors.
 func (s *Styles) Load(path string, invert bool) error {
 	bb, err := os.ReadFile(path)
 	if err != nil {
@@ -845,7 +845,7 @@ func (s *Styles) Load(path string, invert bool) error {
 	}
 
 	if invert {
-		s.K9s.Invert()
+		s.G1t.Invert()
 	}
 
 	return nil
@@ -857,7 +857,7 @@ func (s *Styles) Update() {
 	tview.Styles.ContrastBackgroundColor = s.BgColor()
 	tview.Styles.MoreContrastBackgroundColor = s.BgColor()
 	tview.Styles.PrimaryTextColor = s.FgColor()
-	tview.Styles.BorderColor = s.K9s.Frame.Border.FgColor.Color()
+	tview.Styles.BorderColor = s.G1t.Frame.Border.FgColor.Color()
 	tview.Styles.TitleColor = s.FgColor()
 	tview.Styles.GraphicsColor = s.FgColor()
 	tview.Styles.SecondaryTextColor = s.FgColor()

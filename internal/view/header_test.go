@@ -21,7 +21,7 @@ func newHeaderTestApp(t *testing.T) (*App, *ui.Flex, tcell.SimulationScreen) {
 	t.Helper()
 	config.AppContextsDir = t.TempDir()
 	a := NewApp(config.NewConfig())
-	a.Config.K9s.UI.Splashless = true
+	a.Config.G1t.UI.Splashless = true
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	a.layout(ctx)
@@ -117,11 +117,11 @@ func TestHeaderStylesPreserveLayoutAndVisibility(t *testing.T) {
 	a, main, screen := newHeaderTestApp(t)
 	drawHeaderTest(main, screen, 120, 20)
 	header := main.ItemAt(0)
-	a.Config.K9s.UI.Logo = "GLOBAL"
+	a.Config.G1t.UI.Logo = "GLOBAL"
 	a.ReloadStyles()
 	assert.Same(t, header, main.ItemAt(0))
 	assert.Contains(t, a.Logo().Logo().GetText(false), "GLOBAL")
-	ct, err := a.Config.K9s.ActivateContext("ct-1-1")
+	ct, err := a.Config.G1t.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 	ct.Logo = "CONTEXT"
 	a.ReloadStyles()

@@ -14,16 +14,16 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 )
 
-func newTestK9s(t *testing.T) *config.K9s {
+func newTestG1t(t *testing.T) *config.G1t {
 	t.Helper()
 	dir := t.TempDir()
-	require.NoError(t, copyTree("../../internal/config/data/testdata/data/k9s", dir))
+	require.NoError(t, copyTree("../../internal/config/data/testdata/data/g1t", dir))
 	config.AppContextsDir = dir
 
-	return config.NewK9s()
+	return config.NewG1t()
 }
 
-func TestK9sReload(t *testing.T) {
+func TestG1tReload(t *testing.T) {
 	uu := map[string]struct {
 		ct  string
 		err error
@@ -39,7 +39,7 @@ func TestK9sReload(t *testing.T) {
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			k := newTestK9s(t)
+			k := newTestG1t(t)
 			_, _ = k.ActivateContext(u.ct)
 
 			// when
@@ -53,15 +53,15 @@ func TestK9sReload(t *testing.T) {
 	}
 }
 
-func TestK9sLogoConcurrentMerge(t *testing.T) {
+func TestG1tLogoConcurrentMerge(t *testing.T) {
 	// given
-	k := newTestK9s(t)
+	k := newTestG1t(t)
 
 	// when
 	var wg sync.WaitGroup
 	wg.Go(func() {
 		for range 200 {
-			k.Merge(&config.K9s{UI: config.UI{Logo: "GLOBAL"}})
+			k.Merge(&config.G1t{UI: config.UI{Logo: "GLOBAL"}})
 		}
 	})
 	wg.Go(func() {
@@ -72,9 +72,9 @@ func TestK9sLogoConcurrentMerge(t *testing.T) {
 	wg.Wait()
 }
 
-func TestK9sLogoConcurrentReload(t *testing.T) {
+func TestG1tLogoConcurrentReload(t *testing.T) {
 	// given
-	k := newTestK9s(t)
+	k := newTestG1t(t)
 	k.UI.Logo = "GLOBAL"
 	_, err := k.ActivateContext("ct-1-1")
 	require.NoError(t, err)
@@ -94,17 +94,17 @@ func TestK9sLogoConcurrentReload(t *testing.T) {
 	wg.Wait()
 }
 
-func TestK9sMerge(t *testing.T) {
+func TestG1tMerge(t *testing.T) {
 	uu := map[string]struct {
-		k1, k2 *config.K9s
-		ek     *config.K9s
+		k1, k2 *config.G1t
+		ek     *config.G1t
 	}{
 		"no-opt": {
-			k1: config.NewK9s(),
-			ek: config.NewK9s(),
+			k1: config.NewG1t(),
+			ek: config.NewG1t(),
 		},
 		"override": {
-			k1: &config.K9s{
+			k1: &config.G1t{
 				LiveViewAutoRefresh: false,
 				ScreenDumpDir:       "",
 				RefreshRate:         0,
@@ -118,11 +118,11 @@ func TestK9sMerge(t *testing.T) {
 				Logger:              config.Logger{},
 				Thresholds:          nil,
 			},
-			k2: &config.K9s{
+			k2: &config.G1t{
 				LiveViewAutoRefresh: true,
 				MaxConnRetry:        100,
 			},
-			ek: &config.K9s{
+			ek: &config.G1t{
 				LiveViewAutoRefresh: true,
 				ScreenDumpDir:       "",
 				RefreshRate:         0,
@@ -153,7 +153,7 @@ func TestK9sMerge(t *testing.T) {
 
 func TestContextScreenDumpDir(t *testing.T) {
 	// given
-	k := newTestK9s(t)
+	k := newTestG1t(t)
 	_, err := k.ActivateContext("ct-1-1")
 	require.NoError(t, err)
 
@@ -166,7 +166,7 @@ func TestContextScreenDumpDir(t *testing.T) {
 
 func TestAppScreenDumpDir(t *testing.T) {
 	// given
-	k := newTestK9s(t)
+	k := newTestG1t(t)
 
 	// when
 	dir := k.AppScreenDumpDir()
@@ -175,9 +175,9 @@ func TestAppScreenDumpDir(t *testing.T) {
 	assert.Equal(t, config.AppDumpsDir, dir)
 }
 
-func TestK9sLogo(t *testing.T) {
+func TestG1tLogo(t *testing.T) {
 	// given
-	k := newTestK9s(t)
+	k := newTestG1t(t)
 	k.UI.Logo = "GLOBAL\nLOGO"
 	assert.Equal(t, "GLOBAL\nLOGO", k.Logo())
 
@@ -198,26 +198,26 @@ func TestK9sLogo(t *testing.T) {
 	assert.Empty(t, k.Logo())
 }
 
-func TestK9sNoIconsDefaultsOff(t *testing.T) {
+func TestG1tNoIconsDefaultsOff(t *testing.T) {
 	// when
-	k := config.NewK9s()
+	k := config.NewG1t()
 
 	// then
 	assert.True(t, k.IsNoIcons())
 }
 
-func TestK9sNoIconsConfigTurnsIconsOn(t *testing.T) {
+func TestG1tNoIconsConfigTurnsIconsOn(t *testing.T) {
 	// given
-	k := config.NewK9s()
+	k := config.NewG1t()
 	k.UI.NoIcons = false
 
 	// then
 	assert.False(t, k.IsNoIcons())
 }
 
-func TestK9sNoIconsFlagForcesIconsOff(t *testing.T) {
+func TestG1tNoIconsFlagForcesIconsOff(t *testing.T) {
 	// given
-	k := config.NewK9s()
+	k := config.NewG1t()
 	k.UI.NoIcons = false
 	flags := config.NewFlags()
 	*flags.NoIcons = true
@@ -229,9 +229,9 @@ func TestK9sNoIconsFlagForcesIconsOff(t *testing.T) {
 	assert.True(t, k.IsNoIcons())
 }
 
-func TestK9sNoIconsFlagLeavesTheConfigAlone(t *testing.T) {
+func TestG1tNoIconsFlagLeavesTheConfigAlone(t *testing.T) {
 	// given
-	k := config.NewK9s()
+	k := config.NewG1t()
 	k.UI.NoIcons = false
 	flags := config.NewFlags()
 

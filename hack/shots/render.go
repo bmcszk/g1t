@@ -94,10 +94,10 @@ func boot(c *capture, skins string) (*session, error) {
 // refresh off, so the frame is the view alone.
 func shootConfig(c *capture) *config.Config {
 	cfg := config.NewConfig()
-	cfg.K9s.UI.Splashless = true
-	cfg.K9s.UI.Reactive = false
-	cfg.K9s.UI.Skin = c.skin
-	cfg.K9s.UI.NoIcons = !c.icons
+	cfg.G1t.UI.Splashless = true
+	cfg.G1t.UI.Reactive = false
+	cfg.G1t.UI.Skin = c.skin
+	cfg.G1t.UI.NoIcons = !c.icons
 
 	return cfg
 }

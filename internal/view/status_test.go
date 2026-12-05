@@ -454,7 +454,7 @@ func TestStatus_HeaderDrawsTheNerdDirtyCount(t *testing.T) {
 	v, ok := NewStatus(statusCmd).(*Status)
 	require.True(t, ok)
 	a := newViewApp(t)
-	a.Config.K9s.UI.NoIcons = false
+	a.Config.G1t.UI.NoIcons = false
 
 	// when
 	require.NoError(t, a.inject(v, true))

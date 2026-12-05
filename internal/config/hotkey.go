@@ -22,7 +22,7 @@ type HotKeys struct {
 	HotKey map[string]HotKey `yaml:"hotKeys"`
 }
 
-// HotKey describes a K9s hotkey.
+// HotKey describes a hotkey entry.
 type HotKey struct {
 	ShortCut    string `yaml:"shortCut"`
 	Override    bool   `yaml:"override"`
@@ -38,8 +38,8 @@ func NewHotKeys() HotKeys {
 	}
 }
 
-// Load K9s plugins: the shipped defaults first, then the global file, then the context specific one, so a user file
-// only overrides the entries it names.
+// Load reads the shipped defaults first, then the global file, then the context specific one, so a user file only
+// overrides the entries it names.
 func (h HotKeys) Load(path string) error {
 	if err := h.loadDefault(); err != nil {
 		return err

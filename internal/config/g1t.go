@@ -30,8 +30,8 @@ var defaultGPUVendors = gpuVendors{
 	"intel":         "gpu.intel.com/i915",
 }
 
-// K9s tracks K9s configuration options.
-type K9s struct {
+// G1t tracks the application configuration.
+type G1t struct {
 	LiveViewAutoRefresh bool       `json:"liveViewAutoRefresh" yaml:"liveViewAutoRefresh"`
 	GPUVendors          gpuVendors `json:"gpuVendors" yaml:"gpuVendors"`
 	ScreenDumpDir       string     `json:"screenDumpDir" yaml:"screenDumpDir,omitempty"`
@@ -60,9 +60,9 @@ type K9s struct {
 	contextSwitch       bool
 }
 
-// NewK9s create a new K9s configuration.
-func NewK9s() *K9s {
-	return &K9s{
+// NewG1t returns a configuration holding the g1t defaults.
+func NewG1t() *G1t {
+	return &G1t{
 		// g1t v1 draws ASCII glyphs by default: a terminal without a nerd font must never see tofu.
 		UI:                 UI{NoIcons: true},
 		RefreshRate:        defaultRefreshRate,
@@ -76,22 +76,22 @@ func NewK9s() *K9s {
 	}
 }
 
-func (k *K9s) ToggleContextSwitch(b bool) {
+func (k *G1t) ToggleContextSwitch(b bool) {
 	k.mx.Lock()
 	defer k.mx.Unlock()
 
 	k.contextSwitch = b
 }
 
-func (k *K9s) getContextSwitch() bool {
+func (k *G1t) getContextSwitch() bool {
 	k.mx.Lock()
 	defer k.mx.Unlock()
 
 	return k.contextSwitch
 }
 
-// Save saves the k9s config to disk.
-func (k *K9s) Save(contextName string, force bool) error {
+// Save writes the active context configuration to disk.
+func (k *G1t) Save(contextName string, force bool) error {
 	path := filepath.Join(
 		AppContextsDir,
 		data.SanitizeFileName(contextName),
@@ -110,8 +110,8 @@ func (k *K9s) Save(contextName string, force bool) error {
 	return nil
 }
 
-// Merge merges k9s configs.
-func (k *K9s) Merge(k1 *K9s) {
+// Merge folds k1 into the receiver.
+func (k *G1t) Merge(k1 *G1t) {
 	if k1 == nil {
 		return
 	}
@@ -142,7 +142,7 @@ func (k *K9s) Merge(k1 *K9s) {
 }
 
 // AppScreenDumpDir fetch screen dumps dir.
-func (k *K9s) AppScreenDumpDir() string {
+func (k *G1t) AppScreenDumpDir() string {
 	d := k.ScreenDumpDir
 	if isStringSet(k.manualScreenDumpDir) {
 		d = *k.manualScreenDumpDir
@@ -156,11 +156,11 @@ func (k *K9s) AppScreenDumpDir() string {
 }
 
 // ContextScreenDumpDir fetch context specific screen dumps dir.
-func (k *K9s) ContextScreenDumpDir() string {
+func (k *G1t) ContextScreenDumpDir() string {
 	return filepath.Join(k.AppScreenDumpDir(), k.contextPath())
 }
 
-func (k *K9s) contextPath() string {
+func (k *G1t) contextPath() string {
 	if k.getActiveConfig() == nil {
 		return "na"
 	}
@@ -172,13 +172,13 @@ func (k *K9s) contextPath() string {
 }
 
 // Reset resets configuration and context.
-func (k *K9s) Reset() {
+func (k *G1t) Reset() {
 	k.setActiveConfig(nil)
 	k.setActiveContextName("")
 }
 
 // ActiveContextNamespace fetch the context active ns.
-func (k *K9s) ActiveContextNamespace() (string, error) {
+func (k *G1t) ActiveContextNamespace() (string, error) {
 	// If no context is set, return default namespace
 	if k.ActiveContextName() == "" {
 		return data.DefaultNamespace, nil
@@ -192,12 +192,12 @@ func (k *K9s) ActiveContextNamespace() (string, error) {
 }
 
 // ActiveContextName returns the active context name.
-func (k *K9s) ActiveContextName() string {
+func (k *G1t) ActiveContextName() string {
 	return k.getActiveContextName()
 }
 
 // ActiveContext returns the currently active context.
-func (k *K9s) ActiveContext() (*data.Context, error) {
+func (k *G1t) ActiveContext() (*data.Context, error) {
 	if cfg := k.getActiveConfig(); cfg != nil && cfg.Context != nil {
 		return cfg.Context, nil
 	}
@@ -210,28 +210,28 @@ func (k *K9s) ActiveContext() (*data.Context, error) {
 	return ct, err
 }
 
-func (k *K9s) setActiveConfig(c *data.Config) {
+func (k *G1t) setActiveConfig(c *data.Config) {
 	k.mx.Lock()
 	defer k.mx.Unlock()
 
 	k.activeConfig = c
 }
 
-func (k *K9s) getActiveConfig() *data.Config {
+func (k *G1t) getActiveConfig() *data.Config {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
 	return k.activeConfig
 }
 
-func (k *K9s) setActiveContextName(n string) {
+func (k *G1t) setActiveContextName(n string) {
 	k.mx.Lock()
 	defer k.mx.Unlock()
 
 	k.activeContextName = n
 }
 
-func (k *K9s) getActiveContextName() string {
+func (k *G1t) getActiveContextName() string {
 	k.mx.RLock()
 	defer k.mx.RUnlock()
 
@@ -239,7 +239,7 @@ func (k *K9s) getActiveContextName() string {
 }
 
 // ActivateContext initializes the active context if not present.
-func (k *K9s) ActivateContext(contextName string) (*data.Context, error) {
+func (k *G1t) ActivateContext(contextName string) (*data.Context, error) {
 	k.setActiveContextName(contextName)
 	cfg, err := k.dir.Load(contextName)
 	if err != nil {
@@ -258,7 +258,7 @@ func (k *K9s) ActivateContext(contextName string) (*data.Context, error) {
 }
 
 // Reload reloads the context config from disk.
-func (k *K9s) Reload() error {
+func (k *G1t) Reload() error {
 	// Switching context skipping reload...
 	if k.getContextSwitch() {
 		return nil
@@ -277,34 +277,34 @@ func (k *K9s) Reload() error {
 	return nil
 }
 
-// Override overrides k9s config from cli args.
-func (k *K9s) Override(k9sFlags *Flags) {
-	if k9sFlags.RefreshRate != nil && *k9sFlags.RefreshRate != DefaultRefreshRate {
-		k.manualRefreshRate = float32(*k9sFlags.RefreshRate)
+// Override applies the cli flags over the loaded configuration.
+func (k *G1t) Override(flags *Flags) {
+	if flags.RefreshRate != nil && *flags.RefreshRate != DefaultRefreshRate {
+		k.manualRefreshRate = float32(*flags.RefreshRate)
 	}
 
-	k.UI.manualHeadless = k9sFlags.Headless
-	k.UI.manualNoIcons = k9sFlags.NoIcons
-	k.UI.manualLogoless = k9sFlags.Logoless
-	k.UI.manualCrumbsless = k9sFlags.Crumbsless
-	k.UI.manualSplashless = k9sFlags.Splashless
-	k.UI.manualInvert = k9sFlags.Invert
-	if k9sFlags.ReadOnly != nil && *k9sFlags.ReadOnly {
-		k.manualReadOnly = k9sFlags.ReadOnly
+	k.UI.manualHeadless = flags.Headless
+	k.UI.manualNoIcons = flags.NoIcons
+	k.UI.manualLogoless = flags.Logoless
+	k.UI.manualCrumbsless = flags.Crumbsless
+	k.UI.manualSplashless = flags.Splashless
+	k.UI.manualInvert = flags.Invert
+	if flags.ReadOnly != nil && *flags.ReadOnly {
+		k.manualReadOnly = flags.ReadOnly
 	}
-	if k9sFlags.Write != nil && *k9sFlags.Write {
+	if flags.Write != nil && *flags.Write {
 		var falseVal bool
 		k.manualReadOnly = &falseVal
 	}
-	k.manualCommand = k9sFlags.Command
-	k.manualScreenDumpDir = k9sFlags.ScreenDumpDir
+	k.manualCommand = flags.Command
+	k.manualScreenDumpDir = flags.ScreenDumpDir
 	if isStringSet(k.manualScreenDumpDir) {
 		k.ScreenDumpDir = *k.manualScreenDumpDir
 	}
 }
 
 // IsHeadless returns headless setting.
-func (k *K9s) IsHeadless() bool {
+func (k *G1t) IsHeadless() bool {
 	if IsBoolSet(k.UI.manualHeadless) {
 		return true
 	}
@@ -313,7 +313,7 @@ func (k *K9s) IsHeadless() bool {
 }
 
 // IsNoIcons returns true when the ui must draw ASCII glyphs instead of nerd-font icons.
-func (k *K9s) IsNoIcons() bool {
+func (k *G1t) IsNoIcons() bool {
 	if IsBoolSet(k.UI.manualNoIcons) {
 		return true
 	}
@@ -322,7 +322,7 @@ func (k *K9s) IsNoIcons() bool {
 }
 
 // IsLogoless returns logoless setting.
-func (k *K9s) IsLogoless() bool {
+func (k *G1t) IsLogoless() bool {
 	if IsBoolSet(k.UI.manualLogoless) {
 		return true
 	}
@@ -331,7 +331,7 @@ func (k *K9s) IsLogoless() bool {
 }
 
 // IsCrumbsless returns crumbsless setting.
-func (k *K9s) IsCrumbsless() bool {
+func (k *G1t) IsCrumbsless() bool {
 	if IsBoolSet(k.UI.manualCrumbsless) {
 		return true
 	}
@@ -340,7 +340,7 @@ func (k *K9s) IsCrumbsless() bool {
 }
 
 // IsSplashless returns splashless setting.
-func (k *K9s) IsSplashless() bool {
+func (k *G1t) IsSplashless() bool {
 	if IsBoolSet(k.UI.manualSplashless) {
 		return true
 	}
@@ -349,7 +349,7 @@ func (k *K9s) IsSplashless() bool {
 }
 
 // IsInvert returns invert setting.
-func (k *K9s) IsInvert() bool {
+func (k *G1t) IsInvert() bool {
 	if IsBoolSet(k.UI.manualInvert) {
 		return true
 	}
@@ -358,7 +358,7 @@ func (k *K9s) IsInvert() bool {
 }
 
 // Logo returns the configured header logo ascii art.
-func (k *K9s) Logo() string {
+func (k *G1t) Logo() string {
 	if cfg := k.getActiveConfig(); cfg != nil {
 		if art := cfg.Logo(); strings.TrimSpace(art) != "" {
 			return art
@@ -374,7 +374,7 @@ func (k *K9s) Logo() string {
 }
 
 // GetRefreshRate returns the current refresh rate.
-func (k *K9s) GetRefreshRate() float32 {
+func (k *G1t) GetRefreshRate() float32 {
 	k.mx.Lock()
 	defer k.mx.Unlock()
 
@@ -395,12 +395,12 @@ func (k *K9s) GetRefreshRate() float32 {
 }
 
 // RefreshDuration returns the refresh rate as a time.Duration.
-func (k *K9s) RefreshDuration() time.Duration {
+func (k *G1t) RefreshDuration() time.Duration {
 	return time.Duration(k.GetRefreshRate() * float32(time.Second))
 }
 
 // IsReadOnly returns the readonly setting.
-func (k *K9s) IsReadOnly() bool {
+func (k *G1t) IsReadOnly() bool {
 	ro := k.ReadOnly
 	if cfg := k.getActiveConfig(); cfg != nil && cfg.Context.ReadOnly != nil {
 		ro = *cfg.Context.ReadOnly
@@ -413,7 +413,7 @@ func (k *K9s) IsReadOnly() bool {
 }
 
 // Validate the current configuration.
-func (k *K9s) Validate() {
+func (k *G1t) Validate() {
 	if k.RefreshRate <= 0 {
 		k.RefreshRate = defaultRefreshRate
 	}

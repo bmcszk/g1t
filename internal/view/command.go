@@ -88,7 +88,7 @@ func (c *Command) AliasesFor(gvr resource.GVR) []string {
 }
 
 // gitCommands is the static command table: every git address with the words that reach it. The short forms stay clear
-// of the k9s aliases still shipped in aliases.yaml (dp, sec, jo, cr, crb, ro, rb, np) and of the interpreter words.
+// of the k9s-era aliases still shipped in aliases.yaml (dp, sec, jo, cr, crb, ro, rb, np) and of the interpreter words.
 func gitCommands() []gitCommand {
 	return []gitCommand{
 		{gvr: commitCmd, names: []string{commitShortCmd, "c", "log"}},

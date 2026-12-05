@@ -118,7 +118,7 @@ func toAgeHuman(s string) string {
 	return humanDuration(time.Since(t))
 }
 
-// humanDuration renders a duration the way kubectl humanizes resource ages.
+// humanDuration renders d as a short age: seconds under two minutes, then minutes, hours, days and years.
 func humanDuration(d time.Duration) string {
 	if seconds := int(d.Seconds()); seconds < -1 {
 		return UnknownValue

@@ -120,7 +120,7 @@ func TestAsKey(t *testing.T) {
 	}
 }
 
-func TestK9sEnv(t *testing.T) {
+func TestDefaultEnv(t *testing.T) {
 	h := model1.Header{
 		{Name: "A"},
 		{Name: "B"},

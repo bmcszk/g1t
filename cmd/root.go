@@ -31,7 +31,7 @@ const (
 
 var (
 	version, commit, date, skipLatestRevCheck = "dev", "dev", "n/a", ""
-	k9sFlags                                  *config.Flags
+	flags                                     *config.Flags
 	initLocsErr                               error
 
 	rootCmd = &cobra.Command{
@@ -57,7 +57,7 @@ func init() {
 	rootCmd.SetVersionTemplate("g1t version {{.Version}}\n")
 	rootCmd.AddCommand(versionCmd(), infoCmd(), sequenceEditorCmd())
 	initLocsErr = config.InitLocs()
-	initK9sFlags()
+	initFlags()
 }
 
 // Execute root command.
@@ -72,12 +72,12 @@ func run(*cobra.Command, []string) error {
 		return initLocsErr
 	}
 	logFile, err := os.OpenFile(
-		*k9sFlags.LogFile,
+		*flags.LogFile,
 		os.O_CREATE|os.O_APPEND|os.O_WRONLY,
 		data.DefaultFileMod,
 	)
 	if err != nil {
-		return fmt.Errorf("log file %q init failed: %w", *k9sFlags.LogFile, err)
+		return fmt.Errorf("log file %q init failed: %w", *flags.LogFile, err)
 	}
 	defer func() {
 		if logFile != nil {
@@ -95,7 +95,7 @@ func run(*cobra.Command, []string) error {
 	}()
 
 	slog.SetDefault(slog.New(tint.NewTextHandler(logFile, &tint.Options{
-		Level:      parseLevel(*k9sFlags.LogLevel),
+		Level:      parseLevel(*flags.LogLevel),
 		TimeFormat: time.RFC3339,
 	})))
 
@@ -104,11 +104,11 @@ func run(*cobra.Command, []string) error {
 		slog.Warn("Fail to load global configuration", slogs.Error, err)
 	}
 	app := view.NewApp(cfg)
-	if app.Config.K9s.DefaultView != "" {
-		app.Config.SetActiveView(app.Config.K9s.DefaultView)
+	if app.Config.G1t.DefaultView != "" {
+		app.Config.SetActiveView(app.Config.G1t.DefaultView)
 	}
 
-	if err := app.Init(version, int(*k9sFlags.RefreshRate)); err != nil {
+	if err := app.Init(version, int(*flags.RefreshRate)); err != nil {
 		return err
 	}
 	if err := app.Run(); err != nil {
@@ -124,25 +124,25 @@ func run(*cobra.Command, []string) error {
 func loadConfiguration() (*config.Config, error) {
 	slog.Info("🐶 g1t starting up...")
 
-	k9sCfg := config.NewConfig()
+	cfg := config.NewConfig()
 	var errs error
 
-	if err := k9sCfg.Load(config.AppConfigFile, false); err != nil {
+	if err := cfg.Load(config.AppConfigFile, false); err != nil {
 		errs = errors.Join(errs, err)
 	}
-	k9sCfg.K9s.Override(k9sFlags)
+	cfg.G1t.Override(flags)
 	if skipLatestRevCheck != "" {
 		if b, err := strconv.ParseBool(skipLatestRevCheck); err == nil {
-			k9sCfg.K9s.SkipLatestRevCheck = b
+			cfg.G1t.SkipLatestRevCheck = b
 		}
 	}
 
-	if err := k9sCfg.Save(false); err != nil {
+	if err := cfg.Save(false); err != nil {
 		slog.Error("g1t config save failed", slogs.Error, err)
 		errs = errors.Join(errs, err)
 	}
 
-	return k9sCfg, errs
+	return cfg, errs
 }
 
 func parseLevel(level string) slog.Level {
@@ -158,76 +158,76 @@ func parseLevel(level string) slog.Level {
 	}
 }
 
-func initK9sFlags() {
-	k9sFlags = config.NewFlags()
+func initFlags() {
+	flags = config.NewFlags()
 	rootCmd.Flags().Float32VarP(
-		k9sFlags.RefreshRate,
+		flags.RefreshRate,
 		"refresh", "r",
 		config.DefaultRefreshRate,
 		"Specify the default refresh rate as a float (sec)",
 	)
 	rootCmd.Flags().StringVarP(
-		k9sFlags.LogLevel,
+		flags.LogLevel,
 		"logLevel", "l",
 		config.DefaultLogLevel,
 		"Specify a log level (error, warn, info, debug)",
 	)
 	rootCmd.Flags().StringVarP(
-		k9sFlags.LogFile,
+		flags.LogFile,
 		"logFile", "",
 		config.AppLogFile,
 		"Specify the log file",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Headless,
+		flags.Headless,
 		"headless",
 		false,
 		"Turn g1t header off",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.NoIcons,
+		flags.NoIcons,
 		"no-icons",
 		false,
 		"Turn nerd-font icons off and draw the ASCII fallbacks",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Logoless,
+		flags.Logoless,
 		"logoless",
 		false,
 		"Turn g1t logo off",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Crumbsless,
+		flags.Crumbsless,
 		"crumbsless",
 		false,
 		"Turn g1t crumbs off",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Splashless,
+		flags.Splashless,
 		"splashless",
 		false,
 		"Turn g1t splash screen off",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Invert,
+		flags.Invert,
 		"invert",
 		false,
 		"Invert skin (dark to light, light to dark), preserving colors",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.ReadOnly,
+		flags.ReadOnly,
 		"readonly",
 		false,
 		"Sets readOnly mode by overriding readOnly configuration setting",
 	)
 	rootCmd.Flags().BoolVar(
-		k9sFlags.Write,
+		flags.Write,
 		"write",
 		false,
 		"Sets write mode by overriding the readOnly configuration setting",
 	)
 	rootCmd.Flags().StringVar(
-		k9sFlags.ScreenDumpDir,
+		flags.ScreenDumpDir,
 		"screen-dump-dir",
 		"",
 		"Sets a path to a dir for a screen dumps",

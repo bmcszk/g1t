@@ -457,7 +457,7 @@ func (s *Status) loadState() {
 // header names the operation in progress with the steps that finish it, then the worktree and its change count. The
 // banner leads because the title is cut at the right edge, and the operation is the part the user must not miss.
 func (s *Status) header(dirty int) string {
-	noIcons := s.App().Config.K9s.IsNoIcons()
+	noIcons := s.App().Config.G1t.IsNoIcons()
 	if s.state.Kind == gitops.StateIdle {
 		return dirtyHeader(s.path, dirty, noIcons)
 	}

@@ -276,7 +276,7 @@ func (b *Branches) load() {
 		return
 	}
 	b.keepRows(events, rows)
-	b.GetTable().Extras = dirtyHeader(b.path, dirty, b.App().Config.K9s.IsNoIcons())
+	b.GetTable().Extras = dirtyHeader(b.path, dirty, b.App().Config.G1t.IsNoIcons())
 	b.model.Update(b.tableData(events))
 	b.draw()
 }

@@ -84,8 +84,8 @@ func (b *Browser) Init(ctx context.Context) error {
 		b.app.CmdBuff().Reset()
 	}
 	b.SetReadOnly(b.app.Config.IsReadOnly())
-	b.SetNoIcon(b.app.Config.K9s.IsNoIcons())
-	b.SetFullGVR(b.app.Config.K9s.UI.UseFullGVRTitle)
+	b.SetNoIcon(b.app.Config.G1t.IsNoIcons())
+	b.SetFullGVR(b.app.Config.G1t.UI.UseFullGVRTitle)
 
 	b.bindKeys(b.Actions())
 	for _, f := range b.bindKeysFn {
@@ -99,7 +99,7 @@ func (b *Browser) Init(ctx context.Context) error {
 	if row == 0 && b.GetRowCount() > 0 {
 		b.Select(1, 0)
 	}
-	b.GetModel().SetRefreshRate(b.App().Config.K9s.RefreshDuration())
+	b.GetModel().SetRefreshRate(b.App().Config.G1t.RefreshDuration())
 
 	b.CmdBuff().SetSuggestionFn(b.suggestFilter())
 

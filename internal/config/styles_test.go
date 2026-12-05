@@ -20,9 +20,9 @@ import (
 func TestNewStyle(t *testing.T) {
 	s := config.NewStyles()
 
-	assert.Equal(t, config.Color("black"), s.K9s.Body.BgColor)
-	assert.Equal(t, config.Color("cadetblue"), s.K9s.Body.FgColor)
-	assert.Equal(t, config.Color("lightskyblue"), s.K9s.Frame.Status.NewColor)
+	assert.Equal(t, config.Color("black"), s.G1t.Body.BgColor)
+	assert.Equal(t, config.Color("cadetblue"), s.G1t.Body.FgColor)
+	assert.Equal(t, config.Color("lightskyblue"), s.G1t.Frame.Status.NewColor)
 	assert.NotEmpty(t, s.Views().Graph.Lanes)
 	assert.NotEmpty(t, s.Views().Diff.AddColor)
 }
@@ -160,8 +160,8 @@ func TestG1tSkinInvertFlipsLuminance(t *testing.T) {
 			inverted := loadSkin(t, name, true)
 
 			// when every color of the skin is paired with its inverted twin
-			pairs := skinColors(&plain.K9s)
-			invertedColors := skinColors(&inverted.K9s)
+			pairs := skinColors(&plain.G1t)
+			invertedColors := skinColors(&inverted.G1t)
 			require.Len(t, invertedColors, len(pairs))
 			require.NotEmpty(t, pairs)
 

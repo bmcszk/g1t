@@ -68,7 +68,7 @@ func TestHelperInList(t *testing.T) {
 func TestEnsureDirPathNone(t *testing.T) {
 	const mod = 0o744
 
-	dir := filepath.Join(os.TempDir(), "k9s-test")
+	dir := filepath.Join(os.TempDir(), "g1t-test")
 	_ = os.Remove(dir)
 
 	path := filepath.Join(dir, "duh.yaml")
@@ -104,7 +104,7 @@ func TestSaveYAML(t *testing.T) {
 
 func TestEnsureDirPathNoOpt(t *testing.T) {
 	var mod os.FileMode = 0o744
-	dir := filepath.Join(os.TempDir(), "k9s-test")
+	dir := filepath.Join(os.TempDir(), "g1t-test")
 	require.NoError(t, os.RemoveAll(dir))
 	require.NoError(t, os.Mkdir(dir, mod))
 
@@ -128,7 +128,7 @@ func TestContextValidateReadsTheNodeShellGateFromTheG1tEnv(t *testing.T) {
 	assert.True(t, c.FeatureGates.NodeShell)
 }
 
-func TestContextValidateIgnoresTheK9sNodeShellGateEnv(t *testing.T) {
+func TestContextValidateIgnoresTheG1tNodeShellGateEnv(t *testing.T) {
 	// given
 	t.Setenv("K9S_FEATURE_GATE_NODE_SHELL", "true")
 	c := data.NewContext()

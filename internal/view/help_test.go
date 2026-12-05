@@ -317,7 +317,7 @@ func TestHelp_TitleTakesItsColorFromTheSkin(t *testing.T) {
 	a.Content.Push(v)
 	h := view.NewHelp(a)
 	require.NoError(t, h.Init(ctx))
-	a.Styles.K9s.Help.SectionColor = "#ff0000"
+	a.Styles.G1t.Help.SectionColor = "#ff0000"
 
 	// when
 	h.StylesChanged(a.Styles)

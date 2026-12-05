@@ -8,7 +8,7 @@ import (
 	"sync"
 )
 
-// Context tracks K9s context configuration.
+// Context tracks the per-context configuration.
 type Context struct {
 	ClusterName  string       `yaml:"cluster,omitempty"`
 	ReadOnly     *bool        `yaml:"readOnly,omitempty"`

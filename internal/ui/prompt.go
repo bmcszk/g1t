@@ -191,8 +191,8 @@ func (p *Prompt) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 // StylesChanged notifies skin changed.
 func (p *Prompt) StylesChanged(s *config.Styles) {
 	p.styles = s
-	p.SetBackgroundColor(s.K9s.Prompt.BgColor.Color())
-	p.SetTextColor(s.K9s.Prompt.FgColor.Color())
+	p.SetBackgroundColor(s.G1t.Prompt.BgColor.Color())
+	p.SetTextColor(s.G1t.Prompt.FgColor.Color())
 }
 
 // InCmdMode returns true if command is active, false otherwise.

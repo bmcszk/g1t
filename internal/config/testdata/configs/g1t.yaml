@@ -1,7 +1,7 @@
 g1t:
   liveViewAutoRefresh: true
   gpuVendors: {}
-  screenDumpDir: /tmp/k9s-test/screen-dumps
+  screenDumpDir: /tmp/g1t-test/screen-dumps
   refreshRate: 2
   apiServerTimeout: 10s
   maxConnRetry: 5

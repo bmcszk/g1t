@@ -25,15 +25,15 @@ func TestInitLogLoc(t *testing.T) {
 		e   string
 	}{
 		"log-env": {
-			dir: "/tmp/test/k9s/logs",
-			e:   "/tmp/test/k9s/logs/g1t.log",
+			dir: "/tmp/test/g1t/logs",
+			e:   "/tmp/test/g1t/logs/g1t.log",
 		},
 		"xdg-env": {
 			dir: "/tmp/test/xdg-state",
 			e:   "/tmp/test/xdg-state/g1t/g1t.log",
 		},
 		"cfg-env": {
-			dir: "/tmp/test/k9s-test",
+			dir: "/tmp/test/g1t-test",
 			e:   filepath.Join(tmp, "g1t.log"),
 		},
 	}
@@ -127,19 +127,19 @@ func openLogFile(path string) error {
 }
 
 func TestSkinFileFromName(t *testing.T) {
-	config.AppSkinsDir = "/tmp/k9s-test/skins"
-	defer require.NoError(t, os.RemoveAll("/tmp/k9s-test/skins"))
+	config.AppSkinsDir = "/tmp/g1t-test/skins"
+	defer require.NoError(t, os.RemoveAll("/tmp/g1t-test/skins"))
 
 	uu := map[string]struct {
 		n string
 		e string
 	}{
 		"empty": {
-			e: "/tmp/k9s-test/skins/stock.yaml",
+			e: "/tmp/g1t-test/skins/stock.yaml",
 		},
 		"happy": {
 			n: "fred-blee",
-			e: "/tmp/k9s-test/skins/fred-blee.yaml",
+			e: "/tmp/g1t-test/skins/fred-blee.yaml",
 		},
 	}
 

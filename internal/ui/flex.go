@@ -10,7 +10,7 @@ import (
 )
 
 // Flex is a flex layout whose items stay addressable by index; upstream tview
-// only appends (origin: derailed/tview Flex.ItemAt/AddItemAtIndex/RemoveItemAtIndex).
+// only appends (origin: tview Flex.ItemAt/AddItemAtIndex/RemoveItemAtIndex).
 type Flex struct {
 	*tview.Flex
 

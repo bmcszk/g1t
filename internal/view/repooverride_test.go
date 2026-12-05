@@ -24,14 +24,14 @@ func TestSwitchRepoMergesTheWorktreeOwnConfig(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	assert.InDelta(t, 9.0, a.Config.K9s.RefreshRate, 0.001)
+	assert.InDelta(t, 9.0, a.Config.G1t.RefreshRate, 0.001)
 }
 
 func TestSwitchRepoIgnoresAWorktreeWithoutItsOwnConfig(t *testing.T) {
 	// given a repository with no g1t.yml
 	dir := buildCommitRepo(t, 2)
 	a := newViewApp(t)
-	before := a.Config.K9s.RefreshRate
+	before := a.Config.G1t.RefreshRate
 	t.Chdir(dir)
 
 	// when
@@ -39,5 +39,5 @@ func TestSwitchRepoIgnoresAWorktreeWithoutItsOwnConfig(t *testing.T) {
 
 	// then
 	require.NoError(t, err)
-	assert.InDelta(t, before, a.Config.K9s.RefreshRate, 0.001)
+	assert.InDelta(t, before, a.Config.G1t.RefreshRate, 0.001)
 }

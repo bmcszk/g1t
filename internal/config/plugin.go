@@ -51,7 +51,7 @@ type PluginInput struct {
 	Options  []string        `yaml:"options"`
 }
 
-// Plugin describes a K9s plugin.
+// Plugin describes a plugin entry.
 type Plugin struct {
 	Scopes          []string      `yaml:"scopes"`
 	Args            []string      `yaml:"args"`

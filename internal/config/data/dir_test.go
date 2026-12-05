@@ -28,25 +28,25 @@ func TestDirLoad(t *testing.T) {
 		cfg *data.Config
 	}{
 		"happy-cl-1-ct-1": {
-			dir: "testdata/data/k9s/cl-1",
+			dir: "testdata/data/g1t/cl-1",
 			ct:  "ct-1-1",
 			cfg: mustLoadConfig("testdata/configs/ct-1-1.yaml"),
 		},
 
 		"happy-cl-1-ct2": {
-			dir: "testdata/data/k9s/cl-1",
+			dir: "testdata/data/g1t/cl-1",
 			ct:  "ct-1-2",
 			cfg: mustLoadConfig("testdata/configs/ct-1-2.yaml"),
 		},
 
 		"happy-cl-2": {
-			dir: "testdata/data/k9s/cl-2",
+			dir: "testdata/data/g1t/cl-2",
 			ct:  "ct-2-1",
 			cfg: mustLoadConfig("testdata/configs/ct-2-1.yaml"),
 		},
 
 		"toast": {
-			dir: "/tmp/data/k9s",
+			dir: "/tmp/data/g1t",
 			ct:  "ct-test-1",
 			cfg: mustLoadConfig("testdata/configs/def_ct.yaml"),
 		},

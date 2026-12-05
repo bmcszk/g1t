@@ -50,7 +50,7 @@ func (*Xray) SetLabelSelector(model.Matcher, bool) {}
 
 // Init initializes the view.
 func (x *Xray) Init(ctx context.Context) error {
-	x.envFn = x.k9sEnv
+	x.envFn = x.viewEnv
 	x.enterFn = enterCommitDiff
 
 	if err := x.Tree.Init(ctx); err != nil {
@@ -97,7 +97,7 @@ func (x *Xray) bindKeys() {
 	})
 }
 
-func (x *Xray) k9sEnv() Env {
+func (x *Xray) viewEnv() Env {
 	return Env{
 		"RESOURCE_NAME": string(x.gvr),
 	}

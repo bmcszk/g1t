@@ -2,7 +2,7 @@ g1t:
   liveViewAutoRefresh: true
   gpuVendors:
     bozo: bozo/gpu.com
-  screenDumpDir: /tmp/k9s-test/screen-dumps
+  screenDumpDir: /tmp/g1t-test/screen-dumps
   refreshRate: 100
   apiServerTimeout: 30s
   maxConnRetry: 5

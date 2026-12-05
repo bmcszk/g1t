@@ -55,7 +55,7 @@ func printLogo(c color.Paint) {
 	_, _ = fmt.Fprintln(out)
 }
 
-// getScreenDumpDirForInfo get default screen dump config dir or from config.K9sConfigFile configuration.
+// getScreenDumpDirForInfo returns the screen dump dir named by the config file, or the default when it names none.
 func getScreenDumpDirForInfo() string {
 	if config.AppConfigFile == "" {
 		return config.AppDumpsDir
@@ -72,9 +72,9 @@ func getScreenDumpDirForInfo() string {
 		slog.Error("Unable to unmarshal g1t config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
-	if cfg.K9s == nil {
+	if cfg.G1t == nil {
 		return config.AppDumpsDir
 	}
 
-	return cfg.K9s.AppScreenDumpDir()
+	return cfg.G1t.AppScreenDumpDir()
 }

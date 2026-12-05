@@ -3,7 +3,7 @@
 
 package data
 
-// FeatureGates represents K9s opt-in features.
+// FeatureGates holds the opt-in feature switches.
 type FeatureGates struct {
 	NodeShell bool `yaml:"nodeShell"`
 }

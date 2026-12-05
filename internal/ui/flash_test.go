@@ -38,7 +38,7 @@ func TestFlash(t *testing.T) {
 		for _, noIcons := range []bool{false, true} {
 			t.Run(k+"/"+variant(noIcons), func(t *testing.T) {
 				// given
-				a.Config.K9s.UI.NoIcons = noIcons
+				a.Config.G1t.UI.NoIcons = noIcons
 				e := u.nerd
 				if noIcons {
 					e = u.asc

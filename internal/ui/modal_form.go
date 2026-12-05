@@ -9,7 +9,7 @@ import (
 )
 
 // ModalForm is a centered dialog showing a message above a caller-supplied form
-// (origin: derailed/tview modal_form.go).
+// (origin: tview modal_form.go).
 type ModalForm struct {
 	*tview.Box
 

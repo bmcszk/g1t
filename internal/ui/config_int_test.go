@@ -39,7 +39,7 @@ func Test_activeConfig(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			cfg := u.cfg
 			if cfg.Config != nil {
-				_, err := cfg.Config.K9s.ActivateContext(ct)
+				_, err := cfg.Config.G1t.ActivateContext(ct)
 				require.NoError(t, err)
 			}
 			ct, ok := cfg.activeConfig()

@@ -89,7 +89,7 @@ func TestPulseStylesChanged_RepaintsFromTheNewSkin(t *testing.T) {
 	// given
 	v := newTestPulse(t, dao.RepoSummary{})
 	recolored := config.NewStyles()
-	recolored.K9s.Views.Charts.ResourceColors[model.SeriesDirty] = config.Colors{"goldenrod", "darkgoldenrod"}
+	recolored.G1t.Views.Charts.ResourceColors[model.SeriesDirty] = config.Colors{"goldenrod", "darkgoldenrod"}
 
 	// when
 	v.StylesChanged(recolored)

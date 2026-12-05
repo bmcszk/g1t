@@ -44,7 +44,7 @@ func NewApp(cfg *config.Config, _ string) *App {
 	a.views = map[string]tview.Primitive{
 		"menu":   NewMenu(a.Styles),
 		"logo":   NewLogo(a.Styles),
-		"prompt": NewPrompt(&a, a.Config.K9s.IsNoIcons(), a.Styles),
+		"prompt": NewPrompt(&a, a.Config.G1t.IsNoIcons(), a.Styles),
 		"crumbs": NewCrumbs(a.Styles),
 	}
 
@@ -58,7 +58,7 @@ func (a *App) Init() {
 	a.cmdBuff.AddListener(a)
 	a.Styles.AddListener(a)
 
-	a.SetRoot(a.Main, true).EnableMouse(a.Config.K9s.UI.EnableMouse)
+	a.SetRoot(a.Main, true).EnableMouse(a.Config.G1t.UI.EnableMouse)
 }
 
 // QueueUpdate queues up a ui action.
@@ -124,7 +124,7 @@ func (a *App) StylesChanged(s *config.Styles) {
 	a.Main.SetBackgroundColor(s.BgColor())
 	if f, ok := a.Main.GetPage("main").(*Flex); ok {
 		f.SetBackgroundColor(s.BgColor())
-		if !a.Config.K9s.IsHeadless() {
+		if !a.Config.G1t.IsHeadless() {
 			if h, ok := f.ItemAt(0).(*tview.Flex); ok {
 				h.SetBackgroundColor(s.BgColor())
 			} else {

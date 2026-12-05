@@ -68,10 +68,10 @@ type reloader interface {
 	reloadRows()
 }
 
-// NewApp returns a K9s app instance.
+// NewApp returns an app instance.
 func NewApp(cfg *config.Config) *App {
 	a := App{
-		App:           ui.NewApp(cfg, cfg.K9s.ActiveContextName()),
+		App:           ui.NewApp(cfg, cfg.G1t.ActiveContextName()),
 		cmdHistory:    model.NewHistory(model.MaxHistory),
 		filterHistory: model.NewHistory(model.MaxHistory),
 		Content:       NewPageStack(),
@@ -180,14 +180,14 @@ func (a *App) layout(ctx context.Context) {
 	main.SetDirection(tview.FlexRow)
 	main.AddItem(a.statusIndicator(), 1, 1, false)
 	main.AddItem(a.Content, 0, 10, true)
-	if !a.Config.K9s.IsCrumbsless() {
+	if !a.Config.G1t.IsCrumbsless() {
 		main.AddItem(a.Crumbs(), 1, 1, false)
 	}
 	main.AddItem(flash, 1, 1, false)
 
 	a.Main.AddPage("main", main, true, false)
-	a.toggleHeader(!a.Config.K9s.IsHeadless(), !a.Config.K9s.IsLogoless())
-	if !a.Config.K9s.IsSplashless() {
+	a.toggleHeader(!a.Config.G1t.IsHeadless(), !a.Config.G1t.IsLogoless())
+	if !a.Config.G1t.IsSplashless() {
 		a.Main.AddPage("splash", ui.NewSplash(a.Styles, a.version), true, true)
 	}
 }
@@ -525,7 +525,7 @@ func (a *App) Resume() {
 	var ctx context.Context
 	ctx, a.cancelFn = context.WithCancel(context.Background())
 
-	if a.Config.K9s.UI.Reactive {
+	if a.Config.G1t.UI.Reactive {
 		if err := a.ConfigWatcher(ctx, a); err != nil {
 			slog.Warn("ConfigWatcher failed", slogs.Error, err)
 		}
@@ -610,7 +610,7 @@ func (a *App) Run() error {
 	a.Resume()
 
 	go func() {
-		if !a.Config.K9s.IsSplashless() {
+		if !a.Config.G1t.IsSplashless() {
 			<-time.After(splashDelay)
 		}
 		a.QueueUpdateDraw(func() {
@@ -774,7 +774,7 @@ func (a *App) gotoHome() error {
 }
 
 func (a *App) quitCmd(evt *tcell.EventKey) *tcell.EventKey {
-	noExit := a.Config.K9s.NoExitOnCtrlC
+	noExit := a.Config.G1t.NoExitOnCtrlC
 	if a.InCmdMode() {
 		if isBailoutEvt(evt) && noExit {
 			return nil

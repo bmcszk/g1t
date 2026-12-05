@@ -48,8 +48,8 @@ func newRecordedApp(t *testing.T) *recordedApp {
 	dir := t.TempDir()
 	config.AppConfigDir, config.AppContextsDir = dir, dir
 	cfg := config.NewConfig()
-	cfg.K9s.UI.Splashless = true
-	cfg.K9s.UI.Reactive = false
+	cfg.G1t.UI.Splashless = true
+	cfg.G1t.UI.Reactive = false
 
 	a := NewApp(cfg)
 	require.NoError(t, a.Init("recorded", 1))

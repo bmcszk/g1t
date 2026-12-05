@@ -204,14 +204,14 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 					slog.Debug("ConfigWatcher file changed", slogs.FileName, evt.Name)
 					if evt.Name == config.AppConfigFile {
 						if err := c.Config.Load(evt.Name, false); err != nil {
-							slog.Error("K9s config reload failed", slogs.Error, err)
-							s.Flash().Warn("k9s config reload failed. Check k9s logs!")
-							s.Logo().Warn("K9s config reload failed!")
+							slog.Error("g1t config reload failed", slogs.Error, err)
+							s.Flash().Warn("g1t config reload failed. Check g1t logs!")
+							s.Logo().Warn("g1t config reload failed!")
 						}
 					} else {
-						if err := c.Config.K9s.Reload(); err != nil {
-							slog.Error("K9s context config reload failed", slogs.Error, err)
-							s.Flash().Warn("Context config reload failed. Check k9s logs!")
+						if err := c.Config.G1t.Reload(); err != nil {
+							slog.Error("g1t context config reload failed", slogs.Error, err)
+							s.Flash().Warn("Context config reload failed. Check g1t logs!")
 							s.Logo().Warn("Context config reload failed!")
 						}
 					}
@@ -250,7 +250,7 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 
 func (c *Configurator) activeSkin() (string, bool) {
 	var skin string
-	if c.Config == nil || c.Config.K9s == nil {
+	if c.Config == nil || c.Config.G1t == nil {
 		return skin, false
 	}
 
@@ -262,18 +262,18 @@ func (c *Configurator) activeSkin() (string, bool) {
 		}
 	}
 
-	if ct, err := c.Config.K9s.ActiveContext(); err == nil && ct.Skin != "" {
+	if ct, err := c.Config.G1t.ActiveContext(); err == nil && ct.Skin != "" {
 		if _, err := os.Stat(config.SkinFileFromName(ct.Skin)); err == nil {
 			skin = ct.Skin
 			slog.Debug("Loading context skin",
 				slogs.Skin, skin,
-				slogs.Context, c.Config.K9s.ActiveContextName(),
+				slogs.Context, c.Config.G1t.ActiveContextName(),
 			)
 			return skin, true
 		}
 	}
 
-	if sk := c.Config.K9s.UI.Skin; sk != "" {
+	if sk := c.Config.G1t.UI.Skin; sk != "" {
 		if _, err := os.Stat(config.SkinFileFromName(sk)); err == nil {
 			skin = sk
 			slog.Debug("Loading global skin", slogs.Skin, skin)
@@ -285,13 +285,13 @@ func (c *Configurator) activeSkin() (string, bool) {
 }
 
 func (c *Configurator) activeConfig() (contxt string, ok bool) {
-	if c.Config == nil || c.Config.K9s == nil {
+	if c.Config == nil || c.Config.G1t == nil {
 		return
 	}
-	if _, err := c.Config.K9s.ActiveContext(); err != nil {
+	if _, err := c.Config.G1t.ActiveContext(); err != nil {
 		return
 	}
-	contxt = c.Config.K9s.ActiveContextName()
+	contxt = c.Config.G1t.ActiveContextName()
 	ok = contxt != ""
 
 	return
@@ -299,9 +299,9 @@ func (c *Configurator) activeConfig() (contxt string, ok bool) {
 
 // RefreshStyles load for skin configuration changes.
 func (c *Configurator) RefreshStyles(s synchronizer) {
-	if c.Config != nil && c.Config.K9s != nil {
+	if c.Config != nil && c.Config.G1t != nil {
 		if l := s.Logo(); l != nil {
-			l.SetLogo(c.Config.K9s.Logo())
+			l.SetLogo(c.Config.G1t.Logo())
 		}
 	}
 	if c.Styles == nil {
@@ -312,7 +312,7 @@ func (c *Configurator) RefreshStyles(s synchronizer) {
 }
 
 func (c *Configurator) loadSkinFile(synchronizer) {
-	invert := c.Config.K9s.IsInvert()
+	invert := c.Config.G1t.IsInvert()
 	skin, ok := c.activeSkin()
 	if !ok {
 		slog.Debug("No custom skin found. Using stock skin")

@@ -39,7 +39,7 @@ func NewScreenDump(gvr resource.GVR) ResourceViewer {
 }
 
 func (s *ScreenDump) dirContext(ctx context.Context) context.Context {
-	dir := s.App().Config.K9s.ContextScreenDumpDir()
+	dir := s.App().Config.G1t.ContextScreenDumpDir()
 	if err := data.EnsureFullPath(dir, data.DefaultDirMod); err != nil {
 		s.App().Flash().Err(err)
 		return ctx

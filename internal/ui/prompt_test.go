@@ -146,7 +146,7 @@ func TestPromptStyleChanged(t *testing.T) {
 	app := ui.App{}
 	styles := config.NewStyles()
 	newStyles := config.NewStyles()
-	newStyles.K9s.Prompt.Border = config.PromptBorder{
+	newStyles.G1t.Prompt.Border = config.PromptBorder{
 		DefaultColor: "green",
 		CommandColor: "yellow",
 	}

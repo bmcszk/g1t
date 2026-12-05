@@ -10,7 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func Test_k9sOverrides(t *testing.T) {
+func Test_g1tOverrides(t *testing.T) {
 	var (
 		trueVal = true
 		cmd     = "po"
@@ -18,12 +18,12 @@ func Test_k9sOverrides(t *testing.T) {
 	)
 
 	uu := map[string]struct {
-		k                  *K9s
+		k                  *G1t
 		rate               float32
 		ro, hl, cl, sl, ll bool
 	}{
 		"plain": {
-			k: &K9s{
+			k: &G1t{
 				LiveViewAutoRefresh: false,
 				ScreenDumpDir:       "",
 				RefreshRate:         10.0,
@@ -37,7 +37,7 @@ func Test_k9sOverrides(t *testing.T) {
 			rate: 10.0,
 		},
 		"sub-second": {
-			k: &K9s{
+			k: &G1t{
 				LiveViewAutoRefresh: false,
 				ScreenDumpDir:       "",
 				RefreshRate:         0.5,
@@ -51,7 +51,7 @@ func Test_k9sOverrides(t *testing.T) {
 			rate: 2.0, // minimum enforced
 		},
 		"set": {
-			k: &K9s{
+			k: &G1t{
 				LiveViewAutoRefresh: false,
 				ScreenDumpDir:       "",
 				RefreshRate:         10.0,
@@ -75,7 +75,7 @@ func Test_k9sOverrides(t *testing.T) {
 			sl:   true,
 		},
 		"overrides": {
-			k: &K9s{
+			k: &G1t{
 				LiveViewAutoRefresh: false,
 				ScreenDumpDir:       "",
 				RefreshRate:         10.0,
@@ -126,11 +126,11 @@ func Test_screenDumpDirOverride(t *testing.T) {
 		e   string
 	}{
 		"empty": {
-			e: "/tmp/k9s-test/screen-dumps",
+			e: "/tmp/g1t-test/screen-dumps",
 		},
 		"override": {
-			dir: "/tmp/k9s-test/sd",
-			e:   "/tmp/k9s-test/sd",
+			dir: "/tmp/g1t-test/sd",
+			e:   "/tmp/g1t-test/sd",
 		},
 	}
 
@@ -138,10 +138,10 @@ func Test_screenDumpDirOverride(t *testing.T) {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
 			cfg := NewConfig()
-			require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
+			require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
 
-			cfg.K9s.manualScreenDumpDir = &u.dir
-			assert.Equal(t, u.e, cfg.K9s.AppScreenDumpDir())
+			cfg.G1t.manualScreenDumpDir = &u.dir
+			assert.Equal(t, u.e, cfg.G1t.AppScreenDumpDir())
 		})
 	}
 }

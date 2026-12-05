@@ -12,7 +12,7 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 )
 
-// LogoSmall K9s small log.
+// LogoSmall is the logo printed by the info command.
 var LogoSmall = []string{
 	` ____  __ ________       `,
 	`|    |/  /   __   \______`,
@@ -22,7 +22,7 @@ var LogoSmall = []string{
 	`         \/           \/ `,
 }
 
-// LogoBig K9s big logo for splash page.
+// LogoBig is the splash page logo.
 var LogoBig = []string{
 	` ____  __ ________        _______  ____     ___ `,
 	`|    |/  /   __   \______/   ___ \|    |   |   |`,

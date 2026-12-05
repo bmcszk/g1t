@@ -292,7 +292,7 @@ func (*Help) showGeneral() model.MenuHints {
 }
 
 func (h *Help) resetTitle() {
-	h.SetTitle(fmt.Sprintf(helpTitleFm, h.styles.K9s.Help.SectionColor, helpTitle))
+	h.SetTitle(fmt.Sprintf(helpTitleFm, h.styles.G1t.Help.SectionColor, helpTitle))
 }
 
 func (h *Help) addSpacer(c int) {
@@ -333,11 +333,11 @@ func (h *Help) addSection(c int, title string, hh model.MenuHints) {
 
 func (h *Help) updateStyle() {
 	var (
-		style   = tcell.StyleDefault.Background(h.styles.K9s.Help.BgColor.Color())
-		key     = style.Foreground(h.styles.K9s.Help.KeyColor.Color()).Bold(true)
-		numKey  = style.Foreground(h.app.Styles.K9s.Help.NumKeyColor.Color()).Bold(true)
-		info    = style.Foreground(h.app.Styles.K9s.Help.FgColor.Color())
-		heading = style.Foreground(h.app.Styles.K9s.Help.SectionColor.Color())
+		style   = tcell.StyleDefault.Background(h.styles.G1t.Help.BgColor.Color())
+		key     = style.Foreground(h.styles.G1t.Help.KeyColor.Color()).Bold(true)
+		numKey  = style.Foreground(h.app.Styles.G1t.Help.NumKeyColor.Color()).Bold(true)
+		info    = style.Foreground(h.app.Styles.G1t.Help.FgColor.Color())
+		heading = style.Foreground(h.app.Styles.G1t.Help.SectionColor.Color())
 	)
 	for col := range h.GetColumnCount() {
 		for row := range h.GetRowCount() {
@@ -374,7 +374,7 @@ func extractRef(c *tview.TableCell) string {
 
 func (h *Help) titleCell(title string) *tview.TableCell {
 	c := tview.NewTableCell(title)
-	c.SetTextColor(h.Styles().K9s.Help.SectionColor.Color())
+	c.SetTextColor(h.Styles().G1t.Help.SectionColor.Color())
 	c.SetAttributes(tcell.AttrBold)
 	c.SetExpansion(1)
 	c.SetAlign(tview.AlignLeft)

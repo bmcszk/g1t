@@ -13,10 +13,10 @@ import (
 var JSONValidator = json.NewValidator()
 
 const (
-	// DefaultDirMod default unix perms for k9s directory.
+	// DefaultDirMod default unix perms for the g1t directory.
 	DefaultDirMod os.FileMode = 0o744
 
-	// DefaultFileMod default unix perms for k9s files.
+	// DefaultFileMod default unix perms for g1t files.
 	DefaultFileMod os.FileMode = 0o600
 
 	// MainConfigFile track main configuration file.

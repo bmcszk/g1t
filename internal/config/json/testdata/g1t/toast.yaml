@@ -1,6 +1,6 @@
 g1t:
   liveViewAutoRefresh: false
-  screenDumpDir: /Users/fernand/.local/state/k9s/screen-dumps
+  screenDumpDir: /Users/fernand/.local/state/g1t/screen-dumps
   refreshRate: 2
   maxConnRetry: 5
   readOnly: false

@@ -59,7 +59,7 @@ func (t *Table) Init(ctx context.Context) (err error) {
 	ctx = context.WithValue(ctx, internal.KeyStyles, t.app.Styles)
 	ctx = context.WithValue(ctx, internal.KeyViewConfig, t.app.CustomView())
 	t.Table.Init(ctx)
-	if !t.app.Config.K9s.UI.Reactive {
+	if !t.app.Config.G1t.UI.Reactive {
 		if err := t.app.RefreshCustomViews(); err != nil {
 			slog.Warn("CustomViews load failed", slogs.Error, err)
 			t.app.Logo().Warn("Views load failed!")
@@ -70,7 +70,7 @@ func (t *Table) Init(ctx context.Context) (err error) {
 	}
 	t.SetInputCapture(t.keyboard)
 	t.bindKeys()
-	t.GetModel().SetRefreshRate(t.app.Config.K9s.RefreshDuration())
+	t.GetModel().SetRefreshRate(t.app.Config.G1t.RefreshDuration())
 	t.CmdBuff().AddListener(t)
 
 	return nil
@@ -232,7 +232,7 @@ func (t *Table) BufferActive(state bool, k model.BufferKind) {
 }
 
 func (t *Table) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	if path, err := saveTable(t.app.Config.K9s.ContextScreenDumpDir(), string(t.GVR()), t.Path, t.GetFilteredData()); err != nil {
+	if path, err := saveTable(t.app.Config.G1t.ContextScreenDumpDir(), string(t.GVR()), t.Path, t.GetFilteredData()); err != nil {
 		t.app.Flash().Err(err)
 	} else {
 		t.app.Flash().Infof("File saved successfully: %q", render.Truncate(filepath.Base(path), 50))

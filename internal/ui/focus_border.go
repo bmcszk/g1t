@@ -21,7 +21,7 @@ type focusWatch interface {
 	HasFocus() bool
 }
 
-// FocusBorder mirrors derailed/tview's Box.SetBorderFocusColor: target's border
+// FocusBorder mirrors tview's Box.SetBorderFocusColor: target's border
 // takes color while watch, usually target itself, holds focus.
 func FocusBorder(target borderTarget, watch focusWatch, color tcell.Color) {
 	base := tcell.StyleDefault.

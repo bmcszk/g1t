@@ -22,7 +22,7 @@ type UI struct {
 	// Headless toggles top header display.
 	Headless bool `json:"headless" yaml:"headless"`
 
-	// LogoLess toggles k9s logo.
+	// LogoLess toggles the g1t logo.
 	Logoless bool `json:"logoless" yaml:"logoless"`
 
 	// Crumbsless toggles nav crumb display.
@@ -40,7 +40,7 @@ type UI struct {
 	// Invert inverts all skin colors using Oklch lightness inversion.
 	Invert bool `json:"invert" yaml:"invert"`
 
-	// Skin reference the general k9s skin name.
+	// Skin names the skin to load when the context sets none.
 	// Can be overridden per context.
 	Skin string `json:"skin" yaml:"skin,omitempty"`
 
