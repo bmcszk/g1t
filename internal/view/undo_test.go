@@ -192,6 +192,29 @@ func TestApp_ZWhileTypingACommandLeavesTheHistoryAlone(t *testing.T) {
 	assert.NotContains(t, flashText(t, v), "undid")
 }
 
+func TestStatus_ZAfterAnotherWriterMovedHeadSaysTheStateMoved(t *testing.T) {
+	// given a commit this session made and a later one another writer landed
+	dir := buildStatusRepo(t)
+	t.Chdir(dir)
+	writeFile(t, dir, "README.md", "changed\n")
+	runGit(t, dir, "add", "README.md")
+	v := launchStatus(t)
+	v.deps = (&fakeAnswers{message: "readme change"}).deps()
+	press(t, v, ui.KeyC)
+	writeFile(t, dir, "later.txt", "later\n")
+	runGit(t, dir, "add", "later.txt")
+	runGit(t, dir, "commit", "-q", "-m", "later work")
+	later := revParse(t, dir, "HEAD")
+
+	// when z tries to take the recorded commit back
+	pressApp(t, v.App(), ui.KeyZ)
+
+	// then the flash says the state moved and nothing was rewritten
+	assert.Contains(t, flashText(t, v), "the state has moved since")
+	assert.Equal(t, later, revParse(t, dir, "HEAD"))
+	assert.Equal(t, "later work", subject(t, dir))
+}
+
 // pressApp runs the app-level binding for a key, which is what the input capture reaches before any view sees it.
 func pressApp(t *testing.T, a *App, key tcell.Key) {
 	t.Helper()
