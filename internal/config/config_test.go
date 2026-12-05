@@ -4,6 +4,7 @@
 package config_test
 
 import (
+	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -208,7 +209,7 @@ func TestConfigLoader(t *testing.T) {
 		},
 		"toast": {
 			f: "testdata/configs/k9s_toast.yaml",
-			err: `k9s config file "testdata/configs/k9s_toast.yaml" load failed:
+			err: `g1t config file "testdata/configs/k9s_toast.yaml" load failed:
 Additional property disablePodCounts is not allowed
 Additional property shellPods is not allowed
 Invalid type. Expected: boolean, given: string`,
@@ -358,10 +359,38 @@ func TestConfigReset(t *testing.T) {
 	assert.Equal(t, string(ee), string(bb))
 }
 
+func TestConfigLoadReadsTheG1tRoot(t *testing.T) {
+	// given
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  refreshRate: 5\n"), data.DefaultFileMod))
+	c := mountTestContexts(t)
+
+	// when
+	err := c.Load(path, false)
+
+	// then
+	require.NoError(t, err)
+	assert.InDelta(t, 5.0, c.K9s.RefreshRate, 0.001)
+}
+
+func TestConfigLoadRejectsTheK9sRoot(t *testing.T) {
+	// given the root the config file carried before the g1t rename
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("k9s:\n  refreshRate: 5\n"), data.DefaultFileMod))
+	c := mountTestContexts(t)
+
+	// when
+	err := c.Load(path, false)
+
+	// then
+	require.Error(t, err)
+	assert.Equal(t, fmt.Sprintf("g1t config file %q load failed:\nAdditional property k9s is not allowed\ng1t is required", path), err.Error())
+}
+
 func TestConfigLoadKeepsIconsOffWhenTheDocumentOmitsNoIcons(t *testing.T) {
 	// given a config document that never names ui.noIcons
 	path := filepath.Join(t.TempDir(), "k9s.yaml")
-	require.NoError(t, os.WriteFile(path, []byte("k9s:\n  ui:\n    headless: true\n"), data.DefaultFileMod))
+	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  ui:\n    headless: true\n"), data.DefaultFileMod))
 	c := mountTestContexts(t)
 
 	// when
@@ -375,7 +404,7 @@ func TestConfigLoadKeepsIconsOffWhenTheDocumentOmitsNoIcons(t *testing.T) {
 func TestConfigLoadHonoursAnExplicitNoIconsFalse(t *testing.T) {
 	// given a config document that opts into nerd-font icons
 	path := filepath.Join(t.TempDir(), "k9s.yaml")
-	require.NoError(t, os.WriteFile(path, []byte("k9s:\n  ui:\n    noIcons: false\n"), data.DefaultFileMod))
+	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  ui:\n    noIcons: false\n"), data.DefaultFileMod))
 	c := mountTestContexts(t)
 
 	// when

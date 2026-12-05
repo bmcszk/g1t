@@ -24,8 +24,8 @@ const (
 	// K9sEnvLogsDir represents k9s logs dir env var.
 	K9sEnvLogsDir = "K9S_LOGS_DIR"
 
-	// AppName tracks k9s app name.
-	AppName = "k9s"
+	// AppName tracks the g1t app name, which names the XDG config dir (~/.config/g1t).
+	AppName = "g1t"
 
 	K9sLogsFile = "k9s.log"
 )

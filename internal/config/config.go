@@ -20,7 +20,7 @@ import (
 
 // Config tracks K9s configuration options.
 type Config struct {
-	K9s *K9s `yaml:"k9s" json:"k9s"`
+	K9s *K9s `yaml:"g1t" json:"g1t"`
 }
 
 // NewConfig creates a new default config.
@@ -180,8 +180,8 @@ func (c *Config) Load(path string, force bool) error {
 		return err
 	}
 	var errs error
-	if err := data.JSONValidator.Validate(json.K9sSchema, bb); err != nil {
-		errs = errors.Join(errs, fmt.Errorf("k9s config file %q load failed:\n%w", path, err))
+	if err := data.JSONValidator.Validate(json.G1tSchema, bb); err != nil {
+		errs = errors.Join(errs, fmt.Errorf("g1t config file %q load failed:\n%w", path, err))
 	}
 
 	var cfg Config
@@ -194,15 +194,15 @@ func (c *Config) Load(path string, force bool) error {
 	return errs
 }
 
-// noIconsSetting keeps icons off unless the document names ui.noIcons itself, which a transplanted k9s config
-// may not, so a missing key must not switch nerd-font glyphs on behind a terminal that cannot draw them.
+// noIconsSetting keeps icons off unless the document names ui.noIcons itself, which a transplanted config may not, so a
+// missing key must not switch nerd-font glyphs on behind a terminal that cannot draw them.
 func noIconsSetting(bb []byte) bool {
 	var doc struct {
 		K9s struct {
 			UI struct {
 				NoIcons *bool `yaml:"noIcons"`
 			} `yaml:"ui"`
-		} `yaml:"k9s"`
+		} `yaml:"g1t"`
 	}
 	if err := yaml.Unmarshal(bb, &doc); err != nil || doc.K9s.UI.NoIcons == nil {
 		return true

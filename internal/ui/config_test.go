@@ -27,7 +27,7 @@ func TestSkinnedConfig(t *testing.T) {
 	// given a config dir holding the black-and-wtf skin and a config file selecting it
 	initConfigDir(t)
 	installSkin(t, "black-and-wtf")
-	writeConfigFile(t, "k9s:\n  ui:\n    skin: black-and-wtf\n    logo: CUSTOM\n")
+	writeConfigFile(t, "g1t:\n  ui:\n    skin: black-and-wtf\n    logo: CUSTOM\n")
 
 	var cfg ui.Configurator
 	cfg.Config = config.NewConfig()
@@ -56,7 +56,7 @@ func TestSkinnedConfig(t *testing.T) {
 func TestRefreshStylesLogo(t *testing.T) {
 	// given a config file with a global logo
 	initConfigDir(t)
-	writeConfigFile(t, "k9s:\n  ui:\n    logo: GLOBAL\n")
+	writeConfigFile(t, "g1t:\n  ui:\n    logo: GLOBAL\n")
 	cfg, s := newLoadedConfigurator(t)
 
 	// when the configurator refreshes its styles
@@ -69,12 +69,12 @@ func TestRefreshStylesLogo(t *testing.T) {
 func TestRefreshStylesPicksUpReloadedLogo(t *testing.T) {
 	// given a configurator that has drawn the first logo
 	initConfigDir(t)
-	writeConfigFile(t, "k9s:\n  ui:\n    logo: GLOBAL\n")
+	writeConfigFile(t, "g1t:\n  ui:\n    logo: GLOBAL\n")
 	cfg, s := newLoadedConfigurator(t)
 	cfg.RefreshStyles(s)
 
 	// when the config file changes and is reloaded
-	writeConfigFile(t, "k9s:\n  ui:\n    logo: RENAMED\n")
+	writeConfigFile(t, "g1t:\n  ui:\n    logo: RENAMED\n")
 	require.NoError(t, cfg.Config.Load(config.AppConfigFile, false))
 	cfg.RefreshStyles(s)
 
@@ -88,7 +88,7 @@ func TestRefreshStylesPicksUpReloadedLogo(t *testing.T) {
 func TestRefreshStylesBlankLogoFallsBackToStockArt(t *testing.T) {
 	// given a config whose logo is only whitespace
 	initConfigDir(t)
-	writeConfigFile(t, "k9s:\n  ui:\n    logo: \" \\n\\t\"\n")
+	writeConfigFile(t, "g1t:\n  ui:\n    logo: \" \\n\\t\"\n")
 	cfg, s := newLoadedConfigurator(t)
 
 	// when the configurator refreshes its styles
@@ -147,14 +147,14 @@ func (synchronizer) QueueUpdate(f func())     { f() }
 func TestConfigWatcher_AsksTheAppToReReadWhatItHolds(t *testing.T) {
 	// given a configurator watching the config file
 	initConfigDir(t)
-	writeConfigFile(t, "k9s:\n  ui:\n    logo: GLOBAL\n")
+	writeConfigFile(t, "g1t:\n  ui:\n    logo: GLOBAL\n")
 	cfg, s := newLoadedConfigurator(t)
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	require.NoError(t, cfg.ConfigWatcher(ctx, s))
 
 	// when the config file changes
-	writeConfigFile(t, "k9s:\n  ui:\n    logo: RENAMED\n")
+	writeConfigFile(t, "g1t:\n  ui:\n    logo: RENAMED\n")
 
 	// then the app is told to re-read what it holds from the config dir
 	require.Eventually(t, func() bool { return s.changes.Load() > 0 }, 2*time.Second, 20*time.Millisecond)
@@ -164,7 +164,7 @@ func TestSkinsDirWatcher_ReloadsTheActiveSkinOnEdit(t *testing.T) {
 	// given a reactive configurator whose active skin is a file in the skins dir
 	initConfigDir(t)
 	writeSkinFile(t, "default", skinWithForeground("#111111"))
-	writeConfigFile(t, "k9s:\n  ui:\n    skin: default\n    reactive: true\n")
+	writeConfigFile(t, "g1t:\n  ui:\n    skin: default\n    reactive: true\n")
 	cfg, s := newLoadedConfigurator(t)
 	cfg.RefreshStyles(s)
 	require.True(t, cfg.HasSkin())

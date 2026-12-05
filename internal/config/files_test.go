@@ -29,7 +29,7 @@ func TestInitLogLoc(t *testing.T) {
 		},
 		"xdg-env": {
 			dir: "/tmp/test/xdg-state",
-			e:   "/tmp/test/xdg-state/k9s/k9s.log",
+			e:   "/tmp/test/xdg-state/g1t/k9s.log",
 		},
 		"cfg-env": {
 			dir: "/tmp/test/k9s-test",

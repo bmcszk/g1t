@@ -36,8 +36,8 @@ const (
 	// HotkeysSchema describes hotkeys schema.
 	HotkeysSchema = "hotkeys.json"
 
-	// K9sSchema describes k9s config schema.
-	K9sSchema = "k9s.json"
+	// G1tSchema describes the main g1t config schema.
+	G1tSchema = "g1t.json"
 
 	// ContextSchema describes context config schema.
 	ContextSchema = "context.json"
@@ -65,8 +65,8 @@ var (
 	//go:embed schemas/views.json
 	viewsSchema string
 
-	//go:embed schemas/k9s.json
-	k9sSchema string
+	//go:embed schemas/g1t.json
+	g1tSchema string
 
 	//go:embed schemas/context.json
 	contextSchema string
@@ -91,7 +91,7 @@ type Validator struct {
 func NewValidator() *Validator {
 	v := Validator{
 		schemas: map[string]gojsonschema.JSONLoader{
-			K9sSchema:         gojsonschema.NewStringLoader(k9sSchema),
+			G1tSchema:         gojsonschema.NewStringLoader(g1tSchema),
 			ContextSchema:     gojsonschema.NewStringLoader(contextSchema),
 			AliasesSchema:     gojsonschema.NewStringLoader(aliasSchema),
 			ViewsSchema:       gojsonschema.NewStringLoader(viewsSchema),

@@ -24,10 +24,10 @@ func Test_initXDGLocs(t *testing.T) {
 	require.NoError(t, os.Unsetenv("XDG_STATE_HOME"))
 	require.NoError(t, os.Unsetenv("XDG_DATA_HOME"))
 
-	require.NoError(t, os.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "k9s-xdg", "config")))
-	require.NoError(t, os.Setenv("XDG_CACHE_HOME", filepath.Join(tmp, "k9s-xdg", "cache")))
-	require.NoError(t, os.Setenv("XDG_STATE_HOME", filepath.Join(tmp, "k9s-xdg", "state")))
-	require.NoError(t, os.Setenv("XDG_DATA_HOME", filepath.Join(tmp, "k9s-xdg", "data")))
+	require.NoError(t, os.Setenv("XDG_CONFIG_HOME", filepath.Join(tmp, "g1t-xdg", "config")))
+	require.NoError(t, os.Setenv("XDG_CACHE_HOME", filepath.Join(tmp, "g1t-xdg", "cache")))
+	require.NoError(t, os.Setenv("XDG_STATE_HOME", filepath.Join(tmp, "g1t-xdg", "state")))
+	require.NoError(t, os.Setenv("XDG_DATA_HOME", filepath.Join(tmp, "g1t-xdg", "data")))
 	xdg.Reload()
 
 	uu := map[string]struct {
@@ -42,15 +42,15 @@ func Test_initXDGLocs(t *testing.T) {
 		hkFile             string
 	}{
 		"check-env": {
-			configDir:          filepath.Join(tmp, "k9s-xdg", "config", "k9s"),
-			configFile:         filepath.Join(tmp, "k9s-xdg", "config", "k9s", data.MainConfigFile),
-			benchmarksDir:      filepath.Join(tmp, "k9s-xdg", "state", "k9s", "benchmarks"),
-			contextsDir:        filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters"),
-			contextHotkeysFile: filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "ct-1-1", "hotkeys.yaml"),
-			contextConfig:      filepath.Join(tmp, "k9s-xdg", "data", "k9s", "clusters", "ct-1-1", data.MainConfigFile),
-			dumpsDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9s", "screen-dumps", "ct-1-1"),
-			benchDir:           filepath.Join(tmp, "k9s-xdg", "state", "k9s", "benchmarks", "ct-1-1"),
-			hkFile:             filepath.Join(tmp, "k9s-xdg", "config", "k9s", "hotkeys.yaml"),
+			configDir:          filepath.Join(tmp, "g1t-xdg", "config", "g1t"),
+			configFile:         filepath.Join(tmp, "g1t-xdg", "config", "g1t", data.MainConfigFile),
+			benchmarksDir:      filepath.Join(tmp, "g1t-xdg", "state", "g1t", "benchmarks"),
+			contextsDir:        filepath.Join(tmp, "g1t-xdg", "data", "g1t", "clusters"),
+			contextHotkeysFile: filepath.Join(tmp, "g1t-xdg", "data", "g1t", "clusters", "ct-1-1", "hotkeys.yaml"),
+			contextConfig:      filepath.Join(tmp, "g1t-xdg", "data", "g1t", "clusters", "ct-1-1", data.MainConfigFile),
+			dumpsDir:           filepath.Join(tmp, "g1t-xdg", "state", "g1t", "screen-dumps", "ct-1-1"),
+			benchDir:           filepath.Join(tmp, "g1t-xdg", "state", "g1t", "benchmarks", "ct-1-1"),
+			hkFile:             filepath.Join(tmp, "g1t-xdg", "config", "g1t", "hotkeys.yaml"),
 		},
 	}
 

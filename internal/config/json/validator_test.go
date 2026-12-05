@@ -127,16 +127,16 @@ func TestValidateSkin(t *testing.T) {
 	}
 }
 
-func TestValidateK9s(t *testing.T) {
+func TestValidateG1t(t *testing.T) {
 	uu := map[string]struct {
 		f   string
 		err string
 	}{
 		"happy": {
-			f: "testdata/k9s/cool.yaml",
+			f: "testdata/g1t/cool.yaml",
 		},
 		"toast": {
-			f:   "testdata/k9s/toast.yaml",
+			f:   "testdata/g1t/toast.yaml",
 			err: `Additional property shellPods is not allowed`,
 		},
 	}
@@ -147,7 +147,7 @@ func TestValidateK9s(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			bb, err := os.ReadFile(u.f)
 			require.NoError(t, err)
-			if err := v.Validate(json.K9sSchema, bb); err != nil {
+			if err := v.Validate(json.G1tSchema, bb); err != nil {
 				assert.Equal(t, u.err, err.Error())
 			}
 		})
