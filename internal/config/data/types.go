@@ -21,4 +21,7 @@ const (
 
 	// MainConfigFile track main configuration file.
 	MainConfigFile = "config.yaml"
+
+	// RepoConfigFile tracks the per-repository config a worktree may carry at its root.
+	RepoConfigFile = "g1t.yml"
 )

@@ -414,3 +414,46 @@ func TestConfigLoadHonoursAnExplicitNoIconsFalse(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, c.K9s.IsNoIcons())
 }
+
+func TestConfigLoadRepoOverrideMergesTheWorktreeDocument(t *testing.T) {
+	// given a worktree holding its own g1t.yml
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "g1t.yml"),
+		[]byte("g1t:\n  refreshRate: 7\n  readOnly: true\n"), data.DefaultFileMod))
+	c := config.NewConfig()
+
+	// when
+	err := c.LoadRepoOverride(dir)
+
+	// then
+	require.NoError(t, err)
+	assert.InDelta(t, 7.0, c.K9s.RefreshRate, 0.001)
+	assert.True(t, c.K9s.ReadOnly)
+}
+
+func TestConfigLoadRepoOverrideIgnoresAWorktreeWithoutTheDocument(t *testing.T) {
+	// given a worktree with no g1t.yml
+	c := config.NewConfig()
+
+	// when
+	err := c.LoadRepoOverride(t.TempDir())
+
+	// then
+	require.NoError(t, err)
+	assert.InDelta(t, config.NewConfig().K9s.RefreshRate, c.K9s.RefreshRate, 0.001)
+}
+
+func TestConfigLoadRepoOverrideRejectsABadDocument(t *testing.T) {
+	// given a worktree document the schema rejects
+	dir := t.TempDir()
+	path := filepath.Join(dir, "g1t.yml")
+	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  shellPods:\n    image: busybox\n"), data.DefaultFileMod))
+	c := config.NewConfig()
+
+	// when
+	err := c.LoadRepoOverride(dir)
+
+	// then
+	require.Error(t, err)
+	assert.Equal(t, fmt.Sprintf("g1t config file %q load failed:\nAdditional property shellPods is not allowed", path), err.Error())
+}

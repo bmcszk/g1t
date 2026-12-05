@@ -336,14 +336,24 @@ func (a *App) switchRepo(path string) error {
 	a.repoMx.Lock()
 	a.repoPath = repo.Path
 	a.repoMx.Unlock()
+	a.forgetRepoFacts()
+	if a.Config != nil {
+		if err := a.Config.LoadRepoOverride(repo.Path); err != nil {
+			slog.Warn("Repo config load failed", slogs.Path, repo.Path, slogs.Error, err)
+		}
+	}
+
+	return nil
+}
+
+// forgetRepoFacts drops what was read from the previous worktree.
+func (a *App) forgetRepoFacts() {
 	a.catalogMx.Lock()
 	a.catalog = nil
 	a.catalogMx.Unlock()
 	a.historyMx.Lock()
 	a.history = nil
 	a.historyMx.Unlock()
-
-	return nil
 }
 
 func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {

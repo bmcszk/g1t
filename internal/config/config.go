@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
 
 	"gopkg.in/yaml.v3"
 
@@ -168,13 +169,32 @@ func (c *Config) Merge(c1 *Config) {
 	c.K9s.Merge(c1.K9s)
 }
 
-// Load loads K9s configuration from file.
+// Load loads the global g1t configuration from file.
 func (c *Config) Load(path string, force bool) error {
 	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
 		if err := c.Save(force); err != nil {
 			return err
 		}
 	}
+
+	return c.loadFile(path)
+}
+
+// LoadRepoOverride merges the worktree's own g1t.yml over the global config, so one repository can carry its own
+// view/skin/threshold settings. A worktree without the file is not an error.
+func (c *Config) LoadRepoOverride(dir string) error {
+	if dir == "" {
+		return nil
+	}
+	path := filepath.Join(dir, data.RepoConfigFile)
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	return c.loadFile(path)
+}
+
+func (c *Config) loadFile(path string) error {
 	bb, err := os.ReadFile(path)
 	if err != nil {
 		return err
@@ -186,7 +206,7 @@ func (c *Config) Load(path string, force bool) error {
 
 	var cfg Config
 	if err := yaml.Unmarshal(bb, &cfg); err != nil {
-		errs = errors.Join(errs, fmt.Errorf("main config.yaml load failed: %w", err))
+		errs = errors.Join(errs, fmt.Errorf("%s load failed: %w", path, err))
 	}
 	c.Merge(&cfg)
 	c.K9s.UI.NoIcons = noIconsSetting(bb)
