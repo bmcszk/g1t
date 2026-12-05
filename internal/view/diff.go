@@ -11,6 +11,7 @@ import (
 	"github.com/gdamore/tcell/v2"
 
 	"github.com/bmcszk/g1t/internal/git"
+	"github.com/bmcszk/g1t/internal/gitops"
 	"github.com/bmcszk/g1t/internal/gitpipe"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
@@ -35,21 +36,25 @@ const (
 
 var diffContextSteps = []int{-1, 1, 3, 5, 10, 20}
 
-// Diff represents one commit's patch or one path's worktree patch, one patch line per row.
+// Diff represents one commit's patch or one path's worktree patch, one patch line per row. A row is also the unit of
+// staging: space stages the picked rows, and SelectedLines is the contract the patch transformer consumes.
 type Diff struct {
 	ResourceViewer
+	writeSeam
 
 	model    *model.Table
 	path     string
 	loadPath string
 
-	rev    string
-	file   string
-	opts   gitpipe.DiffOpts
-	toggle model.ViewerToggleOpts
-	chunk  int
+	rev      string
+	file     string
+	opts     gitpipe.DiffOpts
+	toggle   model.ViewerToggleOpts
+	chunk    int
+	lineMode bool
 
 	rows    []render.DiffRes
+	lines   []gitpipe.DiffLine
 	hunks   []string
 	pending []render.DiffRes
 	gen     int
@@ -88,6 +93,10 @@ func (d *Diff) Init(ctx context.Context) error {
 	}
 	d.loadPath = d.App().RepoPath()
 	d.path = d.loadPath
+	d.app = d.App()
+	d.worktree = func() (string, error) { return worktreeOf(d.App(), &d.path, d.loadPath) }
+	d.reload = d.load
+	d.deps = d.dialogs()
 	d.GetTable().SetModel(d.model)
 	d.GetTable().SetSortCol(colOrdinal, true)
 
@@ -100,18 +109,244 @@ func (d *Diff) Start() {
 	d.load()
 }
 
-// bindKeys wires the hunk walk and the diff knobs; enter, space, and v stay free for the line staging slice.
+// bindKeys wires the hunk walk, the staging keys, and the diff knobs; enter stays free for the line-edit slice.
 func (d *Diff) bindKeys(aa *ui.KeyActions) {
 	aa.Delete(tcell.KeyEnter, ui.KeySpace, ui.KeyV)
 	aa.Bulk(ui.KeyMap{
 		tcell.KeyLeft:      ui.NewKeyAction("Prev Hunk", d.prevHunkCmd, true),
 		tcell.KeyRight:     ui.NewKeyAction("Next Hunk", d.nextHunkCmd, true),
+		ui.KeySpace:        ui.NewKeyAction("Stage/Unstage", d.stageCmd, true),
+		ui.KeyV:            ui.NewKeyAction("Range Select", d.spanMarkCmd, true),
+		ui.KeyA:            ui.NewKeyAction("Hunk/Line Mode", d.toggleLineModeCmd, true),
 		ui.KeyLeftBracket:  ui.NewKeyAction("Less Context", d.lessContextCmd, true),
 		ui.KeyRightBracket: ui.NewKeyAction("More Context", d.moreContextCmd, true),
 		ui.KeyW:            ui.NewKeyAction("Word Diff", d.wordDiffCmd, true),
 		ui.KeyShiftW:       ui.NewKeyAction("Ignore Whitespace", d.ignoreSpaceCmd, true),
 		ui.KeyT:            ui.NewKeyAction("Staged/Unstaged", d.stagedCmd, true),
 	})
+}
+
+// spanMarkCmd extends the marks from the cursor to the nearest mark, which is what v does in lazygit.
+func (d *Diff) spanMarkCmd(*tcell.EventKey) *tcell.EventKey {
+	d.GetTable().SpanMark()
+	d.GetTable().Refresh()
+
+	return nil
+}
+
+// toggleLineModeCmd flips between picking whole hunks and picking single changed lines.
+func (d *Diff) toggleLineModeCmd(*tcell.EventKey) *tcell.EventKey {
+	d.lineMode = !d.lineMode
+	mode := "Hunk"
+	if d.lineMode {
+		mode = "Line"
+	}
+	d.App().Flash().Infof("%s mode", mode)
+
+	return nil
+}
+
+// SelectedLines returns the patch lines the user picked: the marked rows, or the row under the cursor when nothing is
+// marked. A hunk and the lines it holds yield the same references, because a hunk always carries every line of itself.
+func (d *Diff) SelectedLines() []gitpipe.DiffLineRef {
+	picked := d.pickedRows()
+	stream := d.streamRefs()
+	if len(picked) == 0 || len(stream) == 0 {
+		return nil
+	}
+	hunks := d.pickedHunks(picked)
+
+	refs := make([]gitpipe.DiffLineRef, 0, len(stream))
+	for _, line := range stream {
+		if !line.changed || !d.covers(line, picked, hunks) {
+			continue
+		}
+		refs = append(refs, line.ref)
+	}
+
+	return refs
+}
+
+// covers reports whether the selection includes one changed line: its own row or the line it pairs with in line mode,
+// its whole hunk in hunk mode.
+func (d *Diff) covers(line diffStreamLine, picked map[int]struct{}, hunks map[string]struct{}) bool {
+	if !d.lineMode {
+		_, ok := hunks[line.hunkKey]
+
+		return ok
+	}
+	if _, ok := picked[line.row]; ok {
+		return true
+	}
+	_, paired := picked[line.pairRow]
+
+	return paired
+}
+
+// pickedRows names the table rows the selection covers: every marked row, or the row under the cursor when none is.
+func (d *Diff) pickedRows() map[int]struct{} {
+	ids := make(map[string]struct{}, len(d.rows))
+	for _, id := range d.GetTable().MarkedItems() {
+		ids[id] = struct{}{}
+	}
+	if len(ids) == 0 {
+		if id, ok := d.GetTable().GetRowID(d.GetTable().GetSelectedRowIndex()); ok {
+			ids[id] = struct{}{}
+		}
+	}
+	picked := make(map[int]struct{}, len(ids))
+	for i, row := range d.rows {
+		if _, ok := ids[row.ID]; ok {
+			picked[i] = struct{}{}
+		}
+	}
+
+	return picked
+}
+
+// pickedHunks names the hunks the picked rows sit in, which is what hunk mode stages. A picked hunk header picks the
+// hunk it opens, so a cursor parked on the header covers the same lines as one parked on a body row.
+func (d *Diff) pickedHunks(picked map[int]struct{}) map[string]struct{} {
+	keys := make(map[string]struct{}, len(picked))
+	file, hunk := "", -1
+	for row, res := range d.rows {
+		switch {
+		case res.Kind == gitpipe.DiffFileHdr.String() && strings.HasPrefix(res.Text, diffFileHdrText):
+			file, hunk = blockPath(res.Text), -1
+		case res.Kind == gitpipe.DiffHunkHdr.String():
+			hunk++
+		}
+		if hunk < 0 {
+			continue
+		}
+		if _, ok := picked[row]; ok {
+			keys[fmt.Sprintf("%s#%d", file, hunk)] = struct{}{}
+		}
+	}
+
+	return keys
+}
+
+// diffStreamLine is one patch line of the painted stream and the table row that shows it. pairRow is the row of the
+// line this one replaces, so picking either half of a change picks the change.
+type diffStreamLine struct {
+	ref     gitpipe.DiffLineRef
+	row     int
+	pairRow int
+	hunkKey string
+	changed bool
+	added   bool
+}
+
+// streamRefs numbers the painted patch the way the transformer reads it: per file, per hunk, from zero.
+func (d *Diff) streamRefs() []diffStreamLine {
+	stream := make([]diffStreamLine, 0, len(d.rows))
+	file, hunk, line := "", -1, 0
+	for row, res := range d.rows {
+		switch {
+		case res.Kind == gitpipe.DiffFileHdr.String() && strings.HasPrefix(res.Text, diffFileHdrText):
+			file, hunk, line = blockPath(res.Text), -1, 0
+			continue
+		case res.Kind == gitpipe.DiffHunkHdr.String():
+			hunk, line = hunk+1, 0
+			continue
+		case hunk < 0 || !isPatchChange(res.Kind):
+			continue
+		}
+		stream = append(stream, diffStreamLine{
+			ref:     gitpipe.DiffLineRef{File: file, HunkIdx: hunk, LineIdx: line},
+			row:     row,
+			pairRow: -1,
+			hunkKey: fmt.Sprintf("%s#%d", file, hunk),
+			changed: res.Kind != gitpipe.DiffContext.String(),
+			added:   res.Kind == gitpipe.DiffAdd.String(),
+		})
+		line++
+	}
+	pairChanges(stream)
+
+	return stream
+}
+
+// pairChanges links each deletion with the addition at its position inside the same run of changes, which is how git
+// prints a rewrite: every deletion first, then every addition.
+func pairChanges(stream []diffStreamLine) {
+	for at := 0; at < len(stream); {
+		if !stream[at].changed {
+			at++
+			continue
+		}
+		start, dels := at, 0
+		for at < len(stream) && stream[at].changed && !stream[at].added {
+			at++
+			dels++
+		}
+		for adds := 0; adds < dels && at < len(stream) && stream[at].changed && stream[at].added; adds++ {
+			stream[start+adds].pairRow, stream[at].pairRow = stream[at].row, stream[start+adds].row
+			at++
+		}
+		if dels == 0 {
+			at++
+		}
+	}
+}
+
+func isPatchChange(kind string) bool {
+	switch kind {
+	case gitpipe.DiffContext.String(), gitpipe.DiffAdd.String(), gitpipe.DiffDel.String():
+		return true
+	default:
+		return false
+	}
+}
+
+// stageCmd stages the picked rows, or takes them back out when the view shows the staged side.
+func (d *Diff) stageCmd(*tcell.EventKey) *tcell.EventKey {
+	if d.file == "" {
+		d.App().Flash().Info("Only a worktree diff has a stageable side")
+		return nil
+	}
+	refs := d.SelectedLines()
+	if len(refs) == 0 {
+		d.App().Flash().Info("No changed line to stage here")
+		return nil
+	}
+	patch, err := d.selectionPatch(refs)
+	if err != nil {
+		d.App().Flash().Err(err)
+		return nil
+	}
+	d.write(func(ctx context.Context, ops *gitops.Ops) error {
+		if d.toggle[diffStagedOpt] {
+			return unstageSelected(ctx, ops, patch)
+		}
+		if err := stageSelected(ctx, ops, patch); err != nil {
+			return err
+		}
+		d.App().Flash().Infof("Staged %d line(s) of %s", len(refs), d.file)
+
+		return nil
+	})
+
+	return nil
+}
+
+// selectionPatch builds the sub-patch out of the stream the view painted, so git judges whether the index still matches
+// it and its stderr reaches the user unchanged.
+func (d *Diff) selectionPatch(refs []gitpipe.DiffLineRef) (string, error) {
+	return gitpipe.PatchFor(d.lines, refs)
+}
+
+func stageSelected(ctx context.Context, ops *gitops.Ops, patch string) error {
+	_, err := ops.StageSelection(ctx, patch)
+
+	return err
+}
+
+func unstageSelected(ctx context.Context, ops *gitops.Ops, patch string) error {
+	_, err := ops.UnstageSelection(ctx, patch)
+
+	return err
 }
 
 func (d *Diff) prevHunkCmd(*tcell.EventKey) *tcell.EventKey {
@@ -252,7 +487,7 @@ func (d *Diff) read(req diffRequest, gen int) {
 		d.report(gen, "No diff to show; pick a commit or a change")
 		return
 	}
-	rows, err := d.readRows(req)
+	rows, lines, err := d.readRows(req)
 	if err != nil {
 		onEventLoop(d.App(), func() { d.App().Flash().Err(err) })
 		return
@@ -261,7 +496,7 @@ func (d *Diff) read(req diffRequest, gen int) {
 		d.report(gen, "No diff for "+req.subject())
 		return
 	}
-	d.paint(rows, gen)
+	d.paint(rows, lines, gen)
 }
 
 // report clears the table for a load that produced nothing, dropping it if a newer load has since started.
@@ -278,12 +513,12 @@ func (d *Diff) report(gen int, msg string) {
 
 // paint hands the rows to the event loop one chunk at a time: each chunk queues the next only once it is painted, so a
 // big patch costs the loop one chunk per draw instead of one giant paint.
-func (d *Diff) paint(rows []render.DiffRes, gen int) {
+func (d *Diff) paint(rows []render.DiffRes, lines []gitpipe.DiffLine, gen int) {
 	onEventLoop(d.App(), func() {
 		if gen != d.gen {
 			return
 		}
-		d.pending = rows
+		d.pending, d.lines = rows, lines
 		d.appendChunk(gen)
 	})
 }
@@ -363,12 +598,25 @@ func diffHeader() model1.Header {
 	return append(render.NewDiff(nil).Header(""), model1.HeaderColumn{Name: colOrdinal, Attrs: model1.Attrs{Hide: true}})
 }
 
-func (d *Diff) readRows(req diffRequest) ([]render.DiffRes, error) {
+// readRows returns the rows to paint together with the patch lines they came from, which is what a staging selection is
+// resolved against so a stale painting fails loudly instead of staging lines the user cannot see.
+func (d *Diff) readRows(req diffRequest) ([]render.DiffRes, []gitpipe.DiffLine, error) {
 	if req.rev != "" {
-		return d.commitRows(context.Background(), req)
-	}
+		rows, err := d.commitRows(context.Background(), req)
 
-	return d.fileRows(context.Background(), req)
+		return rows, nil, err
+	}
+	repo, err := d.repo()
+	if err != nil {
+		return nil, nil, err
+	}
+	lines, err := worktreeLines(context.Background(), repo, req)
+	if err != nil {
+		return nil, nil, err
+	}
+	block := blockOf(lines, req.file)
+
+	return patchRows(block), block, nil
 }
 
 // commitRows lays a commit out the way `git show --stat` does: the message, the diffstat, then the patch. gitpipe's
@@ -388,19 +636,6 @@ func (d *Diff) commitRows(ctx context.Context, req diffRequest) ([]render.DiffRe
 	}
 
 	return append(showRows(&show), patchRows(lines)...), nil
-}
-
-func (d *Diff) fileRows(ctx context.Context, req diffRequest) ([]render.DiffRes, error) {
-	repo, err := d.repo()
-	if err != nil {
-		return nil, err
-	}
-	lines, err := worktreeLines(ctx, repo, req)
-	if err != nil {
-		return nil, err
-	}
-
-	return patchRows(blockOf(lines, req.file)), nil
 }
 
 // worktreeLines reads the whole worktree patch: gitpipe's staged and worktree sources take no path, so the view keeps
@@ -452,12 +687,13 @@ func patchRows(lines []gitpipe.DiffLine) []render.DiffRes {
 	return rows
 }
 
-// blockOf keeps the patch blocks that name one path.
+// blockOf keeps the patch block that names one path. Only a `diff --git` row opens a block: the rows under it describe
+// that block even when they carry no path of their own.
 func blockOf(lines []gitpipe.DiffLine, path string) []gitpipe.DiffLine {
 	var kept []gitpipe.DiffLine
 	keep := false
 	for _, line := range lines {
-		if line.Kind == gitpipe.DiffFileHdr {
+		if strings.HasPrefix(line.Text, diffFileHdrText) {
 			keep = blockPath(line.Text) == path
 		}
 		if keep {

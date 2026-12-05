@@ -303,7 +303,7 @@ func TestDiff_EnterOnAStatusRowOpensTheFileDiff(t *testing.T) {
 	assert.Contains(t, diffRowTexts(diff), "+unstaged")
 }
 
-func TestDiff_LeavesTheStagingKeysUnbound(t *testing.T) {
+func TestDiff_LeavesTheLineEditKeyUnbound(t *testing.T) {
 	// given
 	f := buildDiffRepo(t)
 	t.Chdir(f.dir)
@@ -311,10 +311,14 @@ func TestDiff_LeavesTheStagingKeysUnbound(t *testing.T) {
 	// when
 	v := launchDiffCommit(t, f.second)
 
-	// then
-	for _, key := range []tcell.Key{tcell.KeyEnter, ui.KeySpace, ui.KeyV} {
+	// then space, v, and a belong to staging (t4_1), while enter stays free for the line-edit slice
+	for _, key := range []tcell.Key{tcell.KeyEnter} {
 		_, bound := v.GetTable().Actions().Get(key)
-		assert.Falsef(t, bound, "key %v belongs to the line staging wave", key)
+		assert.Falsef(t, bound, "key %v belongs to the line editing slice", key)
+	}
+	for _, key := range []tcell.Key{ui.KeySpace, ui.KeyV, ui.KeyA} {
+		_, bound := v.GetTable().Actions().Get(key)
+		assert.Truef(t, bound, "key %v stages the selection", key)
 	}
 }
 

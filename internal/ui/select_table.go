@@ -156,6 +156,40 @@ func (s *SelectTable) ToggleMark() {
 	}
 }
 
+// ToggleMarkAt marks or unmarks one row by its index, which is how a caller outside the movement keys picks rows.
+func (s *SelectTable) ToggleMarkAt(row int) {
+	if id, ok := s.GetRowID(row); ok && id != "" {
+		s.ToggleMarkItem(id)
+	}
+}
+
+// ToggleMarkItem marks or unmarks one row by the identity the model gave it.
+func (s *SelectTable) ToggleMarkItem(item string) {
+	if item == "" {
+		return
+	}
+	if _, ok := s.marks[item]; ok {
+		delete(s.marks, item)
+		return
+	}
+	s.marks[item] = struct{}{}
+}
+
+// MarkedItems reports every marked row identity in the order the table holds them.
+func (s *SelectTable) MarkedItems() []string {
+	if len(s.marks) == 0 {
+		return nil
+	}
+	marked := make([]string, 0, len(s.marks))
+	for row := 1; row < s.GetRowCount(); row++ {
+		if id, ok := s.GetRowID(row); ok && s.IsMarked(id) {
+			marked = append(marked, id)
+		}
+	}
+
+	return marked
+}
+
 // SpanMark toggles marked row.
 func (s *SelectTable) SpanMark() {
 	selIndex, prev := s.GetSelectedRowIndex(), -1
