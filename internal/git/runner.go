@@ -75,6 +75,25 @@ func (c *Command) Run(ctx context.Context) error {
 	return err
 }
 
+// RunAttached runs the command on the caller's own standard streams, which a child that takes over the terminal needs:
+// git hands the screen to its sequence editor, and that editor cannot draw into a captured buffer.
+func (c *Command) RunAttached(ctx context.Context) error {
+	cmd, err := c.prepare(ctx)
+	if err != nil {
+		return err
+	}
+	var stderr bytes.Buffer
+	cmd.Stdin, cmd.Stdout = os.Stdin, os.Stdout
+	cmd.Stderr = io.MultiWriter(os.Stderr, &stderr)
+
+	run, err := startProcess(ctx, cmd)
+	if err != nil {
+		return fmt.Errorf("%s: %w", c.line(), err)
+	}
+
+	return c.failure(run.wait(), stderr.String(), ctx)
+}
+
 // Stream is a running command whose output arrives line by line. Both Lines and Errors must be drained while the
 // command runs; a caller that stops reading before it exits must Close.
 type Stream struct {

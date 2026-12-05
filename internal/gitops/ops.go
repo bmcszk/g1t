@@ -51,6 +51,10 @@ const (
 	OpTagPush            OpKind = "tag-push"
 	OpResetHard          OpKind = "reset-hard"
 	OpStashBranch        OpKind = "stash-branch"
+	OpRebase             OpKind = "rebase"
+	OpMerge              OpKind = "merge"
+	OpCherryPick         OpKind = "cherry-pick"
+	OpRevert             OpKind = "revert"
 )
 
 var (
@@ -81,11 +85,17 @@ type Acker func(title, body, phrase string) bool
 // Editor opens path and returns once the user closed it.
 type Editor func(path string) error
 
-// Deps are the seams the views inject; a nil Confirmer or Acker declines every question.
+// Suspend hands the terminal to a program that needs it and returns once it exited, which is how git's child
+// sequence editor gets the screen while the TUI stands aside.
+type Suspend func(run func() error) error
+
+// Deps are the seams the views inject; a nil Confirmer or Acker declines every question, and a nil Suspend runs the
+// program inline.
 type Deps struct {
 	Confirm Confirmer
 	Ack     Acker
 	Editor  Editor
+	Suspend Suspend
 }
 
 // Snapshot is the commit and tree one op started or ended at.
@@ -286,21 +296,25 @@ func (o *Ops) writable(kind OpKind) error {
 // cleanState refuses the op while porcelain reports unmerged paths, which is how a merge, rebase, or cherry-pick in
 // progress shows up without reading the git directory.
 func (o *Ops) cleanState(ctx context.Context, kind OpKind) error {
-	out, err := o.repo.Command("status").PorcelainV2().Output(ctx)
+	status, err := o.status(ctx)
 	if err != nil {
 		return err
 	}
-	status, err := git.ParseStatus(string(out))
-	if err != nil {
-		return err
-	}
-	for i := range status.Changes {
-		if status.Changes[i].Kind == git.ChangeUnmerged {
-			return fmt.Errorf("%s: %w", kind, ErrOpInProgress)
-		}
+	if hasUnmerged(&status) {
+		return fmt.Errorf("%s: %w", kind, ErrOpInProgress)
 	}
 
 	return nil
+}
+
+// status reads the worktree state the way git reports it: porcelain v2, never the git directory.
+func (o *Ops) status(ctx context.Context) (git.Status, error) {
+	out, err := o.repo.Command("status").PorcelainV2().Output(ctx)
+	if err != nil {
+		return git.Status{}, err
+	}
+
+	return git.ParseStatus(string(out))
 }
 
 func (o *Ops) ask(title, body string) bool {

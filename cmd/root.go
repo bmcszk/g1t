@@ -54,7 +54,7 @@ func init() {
 	})
 
 	rootCmd.SetVersionTemplate("g1t version {{.Version}}\n")
-	rootCmd.AddCommand(versionCmd(), infoCmd())
+	rootCmd.AddCommand(versionCmd(), infoCmd(), sequenceEditorCmd())
 	initK9sFlags()
 }
 

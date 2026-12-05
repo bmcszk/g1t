@@ -47,11 +47,13 @@ type prompt struct {
 // harness is one throwaway repository, its bare origin, and the answers the injected dialogs give.
 type harness struct {
 	repo
-	bare    string
-	confirm bool
-	ack     bool
-	prompts []prompt
-	editor  func(path string) error
+	bare      string
+	confirm   bool
+	ack       bool
+	prompts   []prompt
+	editor    func(path string) error
+	suspend   func(run func() error) error
+	suspended int
 }
 
 func newHarness(t *testing.T) *harness {
@@ -97,6 +99,7 @@ func (h *harness) ops() *gitops.Ops {
 
 			return h.editor(path)
 		},
+		Suspend: h.suspend,
 	})
 }
 
