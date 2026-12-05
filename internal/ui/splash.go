@@ -12,24 +12,24 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 )
 
-// LogoSmall is the logo printed by the info command.
+// LogoSmall is the g1t wordmark printed by the info command and shown in the header.
 var LogoSmall = []string{
-	` ____  __ ________       `,
-	`|    |/  /   __   \______`,
-	`|       /\____    /  ___/`,
-	`|    \   \  /    /\___  \`,
-	`|____|\__ \/____//____  /`,
-	`         \/           \/ `,
+	`            _      | `,
+	`  __ _     /|     _|_`,
+	` / _' |     |      | `,
+	`| (_| |     |      | `,
+	` \__, |    _|_     |_`,
+	` |___/               `,
 }
 
-// LogoBig is the splash page logo.
+// LogoBig is the splash page wordmark: the same letterforms, set roomier.
 var LogoBig = []string{
-	` ____  __ ________        _______  ____     ___ `,
-	`|    |/  /   __   \______/   ___ \|    |   |   |`,
-	`|       /\____    /  ___/    \  \/|    |   |   |`,
-	`|    \   \  /    /\___  \     \___|    |___|   |`,
-	`|____|\__ \/____//____  /\______  /_______ \___|`,
-	`         \/           \/        \/        \/    `,
+	`                 _           | `,
+	`  __ _          /|          _|_`,
+	` / _' |          |           | `,
+	`| (_| |          |           | `,
+	` \__, |         _|_          |_`,
+	` |___/                         `,
 }
 
 // Splash represents a splash screen.

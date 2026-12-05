@@ -4,6 +4,7 @@
 package ui_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/rivo/tview"
@@ -12,6 +13,29 @@ import (
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/ui"
 )
+
+// expectedBigArt is the roomier splash lockup of the same g1t wordmark (g1t-lkuv, 2026-12-05).
+const (
+	expectedBigArt = `                 _           |
+  __ _          /|          _|_
+ / _' |          |           |
+| (_| |          |           |
+ \__, |         _|_          |_
+ |___/`
+	expectedBigWidth = 31
+)
+
+func TestSplash_LogoDrawsTheG1tWordmark(t *testing.T) {
+	// given
+	styles := config.NewStyles()
+
+	// when
+	s := ui.NewSplash(styles, "v9.9.9")
+
+	// then
+	art := strings.Join(paddedArt(expectedBigArt, expectedBigWidth), "\n[#ffa500::b]")
+	assert.Equal(t, "\n\n[#ffa500::b]"+art+"\n", s.GetItem(0).(*tview.TextView).GetText(false))
+}
 
 func TestNewSplash(t *testing.T) {
 	s := ui.NewSplash(config.NewStyles(), "bozo")
