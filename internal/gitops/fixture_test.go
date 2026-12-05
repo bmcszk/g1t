@@ -281,3 +281,40 @@ func fakeGit(t *testing.T, version string) {
 	t.Setenv("G1T_REAL_GIT", realGit)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
+
+// sideHistory builds a side branch of two commits that rewrite one file, and returns their object names oldest first.
+// main is left where it was, so a pick of both lands on the base commit alone.
+func (h *harness) sideHistory() (one, two string) {
+	h.t.Helper()
+
+	h.git("checkout", "-q", "-b", "side")
+	h.write("a.txt", "one\n")
+	h.commitAll("one commit")
+	one = h.head()
+	h.write("a.txt", "two\n")
+	h.commitAll("two commit")
+	two = h.head()
+	h.git("checkout", "-q", "main")
+
+	return one, two
+}
+
+// threeCommitSide builds a side branch of three commits that add one file each, so the middle one can be skipped
+// without a conflict, and returns their object names oldest first.
+func (h *harness) threeCommitSide() (first, second, third string) {
+	h.t.Helper()
+
+	h.git("checkout", "-q", "-b", "side")
+	h.write("a.txt", "first\n")
+	h.commitAll("first commit")
+	first = h.head()
+	h.write("b.txt", "second\n")
+	h.commitAll("second commit")
+	second = h.head()
+	h.write("c.txt", "third\n")
+	h.commitAll("third commit")
+	third = h.head()
+	h.git("checkout", "-q", "main")
+
+	return first, second, third
+}

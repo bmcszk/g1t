@@ -49,6 +49,8 @@ const (
 	OpTagCreate          OpKind = "tag-create"
 	OpTagDelete          OpKind = "tag-delete"
 	OpTagPush            OpKind = "tag-push"
+	OpResetSoft          OpKind = "reset-soft"
+	OpResetMixed         OpKind = "reset-mixed"
 	OpResetHard          OpKind = "reset-hard"
 	OpStashBranch        OpKind = "stash-branch"
 	OpRebase             OpKind = "rebase"

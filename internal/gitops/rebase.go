@@ -48,6 +48,14 @@ var stateRefs = map[StateKind]string{
 	StateRevert:     "REVERT_HEAD",
 }
 
+// stateOps maps the open operation onto the write op the journal and the read-only gate know it by.
+var stateOps = map[StateKind]OpKind{
+	StateRebase:     OpRebase,
+	StateMerge:      OpMerge,
+	StateCherryPick: OpCherryPick,
+	StateRevert:     OpRevert,
+}
+
 // stateCommands is the one command table behind the in-progress menu: a kind maps a step onto the git arguments.
 var stateCommands = map[StateKind]map[OpStep][]string{
 	StateRebase: {
@@ -197,7 +205,7 @@ func (o *Ops) RebaseStart(ctx context.Context, base string, opts RebaseOptions) 
 	if err := o.requireNoOperation(ctx, StateRebase); err != nil {
 		return OpState{}, err
 	}
-	if err := o.requireCleanWorktree(ctx, StateRebase); err != nil {
+	if err := o.requireCleanWorktree(ctx, OpRebase); err != nil {
 		return OpState{}, err
 	}
 
@@ -286,7 +294,7 @@ func (o *Ops) requireNoOperation(ctx context.Context, kind StateKind) error {
 }
 
 // requireCleanWorktree refuses a history rewrite over uncommitted work, which a conflict would lose track of.
-func (o *Ops) requireCleanWorktree(ctx context.Context, kind StateKind) error {
+func (o *Ops) requireCleanWorktree(ctx context.Context, kind OpKind) error {
 	status, err := o.status(ctx)
 	if err != nil {
 		return err
