@@ -85,7 +85,7 @@ k9s:
       delColor: *del
       contextColor: *comment
     charts:
-      bgColor: background
+      bgColor: *background
       defaultDialColors:
         - *blue
         - *red
@@ -95,7 +95,7 @@ k9s:
     table:
       fgColor: *foreground
       bgColor: *background
-      cursorFgColor: "#fff"
+      cursorFgColor: "#ffffff"
       cursorBgColor: *current_line
       header:
         fgColor: *foreground

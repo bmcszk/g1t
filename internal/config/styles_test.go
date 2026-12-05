@@ -4,9 +4,12 @@
 package config_test
 
 import (
+	"reflect"
+	"sort"
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/lucasb-eyer/go-colorful"
 	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -113,4 +116,87 @@ Invalid type. Expected: object, given: array`,
 			assert.Equal(t, tcell.ColorBlack.TrueColor(), tview.Styles.PrimitiveBackgroundColor)
 		})
 	}
+}
+
+func TestG1tSkinInvertFlipsLuminance(t *testing.T) {
+	for _, name := range g1tSkins() {
+		t.Run(name, func(t *testing.T) {
+			// given the same shipped skin loaded plain and inverted
+			plain := loadSkin(t, name, false)
+			inverted := loadSkin(t, name, true)
+
+			// when every color of the skin is paired with its inverted twin
+			pairs := skinColors(&plain.K9s)
+			invertedColors := skinColors(&inverted.K9s)
+			require.Len(t, invertedColors, len(pairs))
+			require.NotEmpty(t, pairs)
+
+			// then every color moved, and each one crossed to the other half of the lightness range
+			for i, c := range pairs {
+				if !isInvertible(c) {
+					continue
+				}
+				inv := invertedColors[i]
+				assert.NotEqual(t, c.String(), inv.String(), "color %q did not move", c)
+				assert.NotEqual(t, isLight(t, c), isLight(t, inv), "lightness of %q stayed on the same side", c)
+			}
+		})
+	}
+}
+
+func loadSkin(t *testing.T, name string, invert bool) *config.Styles {
+	t.Helper()
+	s := config.NewStyles()
+	require.NoError(t, s.Load("../../skins/"+name+".yaml", invert))
+
+	return s
+}
+
+func skinColors(s *config.Style) []config.Color {
+	var cc []config.Color
+	collectSkinColors(reflect.ValueOf(s).Elem(), &cc)
+
+	return cc
+}
+
+func collectSkinColors(v reflect.Value, out *[]config.Color) {
+	switch v.Kind() {
+	case reflect.Struct:
+		for i := range v.NumField() {
+			collectSkinColors(v.Field(i), out)
+		}
+	case reflect.Slice:
+		for i := range v.Len() {
+			collectSkinColors(v.Index(i), out)
+		}
+	case reflect.Map:
+		keys := v.MapKeys()
+		sort.Slice(keys, func(i, j int) bool { return keys[i].String() < keys[j].String() })
+		for _, k := range keys {
+			collectSkinColors(v.MapIndex(k), out)
+		}
+	case reflect.String:
+		if c, ok := v.Interface().(config.Color); ok {
+			*out = append(*out, c)
+		}
+	}
+}
+
+func isInvertible(c config.Color) bool {
+	return c != config.DefaultColor && c != config.TransparentColor && c != ""
+}
+
+func isLight(t *testing.T, c config.Color) bool {
+	t.Helper()
+
+	return lightness(t, c) >= 0.5
+}
+
+func lightness(t *testing.T, c config.Color) float64 {
+	t.Helper()
+	col, err := colorful.Hex(c.String())
+	require.NoError(t, err)
+	l, _, _ := col.OkLch()
+
+	return l
 }

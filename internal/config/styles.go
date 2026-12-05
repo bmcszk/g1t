@@ -734,11 +734,25 @@ func (i *Info) Invert() {
 // Invert inverts all colors in Views.
 func (v *Views) Invert() {
 	v.Table.Invert()
+	v.Graph.Invert()
+	v.Diff.Invert()
 	v.Xray.Invert()
 	v.Charts.Invert()
 	v.Yaml.Invert()
 	v.Picker.Invert()
 	v.Log.Invert()
+}
+
+// Invert inverts all colors in Graph.
+func (g *Graph) Invert() {
+	g.Lanes = g.Lanes.Invert()
+}
+
+// Invert inverts all colors in Diff.
+func (d *Diff) Invert() {
+	d.AddColor = d.AddColor.InvertColor()
+	d.DelColor = d.DelColor.InvertColor()
+	d.ContextColor = d.ContextColor.InvertColor()
 }
 
 // Invert inverts all colors in Table.
