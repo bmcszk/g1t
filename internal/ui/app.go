@@ -44,7 +44,7 @@ func NewApp(cfg *config.Config, _ string) *App {
 	a.views = map[string]tview.Primitive{
 		"menu":   NewMenu(a.Styles),
 		"logo":   NewLogo(a.Styles),
-		"prompt": NewPrompt(&a, a.Config.K9s.UI.NoIcons, a.Styles),
+		"prompt": NewPrompt(&a, a.Config.K9s.IsNoIcons(), a.Styles),
 		"crumbs": NewCrumbs(a.Styles),
 	}
 

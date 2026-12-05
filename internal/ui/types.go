@@ -13,11 +13,6 @@ import (
 	"github.com/bmcszk/g1t/internal/model1"
 )
 
-const (
-	unlockedIC = "[RW]"
-	lockedIC   = "[R]"
-)
-
 // Namespaceable tracks namespaces.
 type Namespaceable interface {
 	// ClusterWide returns true if the model represents resource in all namespaces.

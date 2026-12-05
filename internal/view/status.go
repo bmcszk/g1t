@@ -13,6 +13,7 @@ import (
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/gitops"
+	"github.com/bmcszk/g1t/internal/icons"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
@@ -22,8 +23,6 @@ import (
 
 const (
 	statusCmd resource.GVR = "git/status"
-
-	statusDirtyMarker = "●"
 
 	// conflictPreview caps one picker row, which the selection dialog draws on a single line.
 	conflictPreview = 40
@@ -454,21 +453,22 @@ func (s *Status) loadState() {
 // header names the operation in progress with the steps that finish it, then the worktree and its change count. The
 // banner leads because the title is cut at the right edge, and the operation is the part the user must not miss.
 func (s *Status) header(dirty int) string {
+	noIcons := s.App().Config.K9s.IsNoIcons()
 	if s.state.Kind == gitops.StateIdle {
-		return dirtyHeader(s.path, dirty)
+		return dirtyHeader(s.path, dirty, noIcons)
 	}
 
-	return fmt.Sprintf("%s %s %s: %s", statusDirtyMarker, strings.ToUpper(string(s.state.Kind)),
-		strings.Join(gitops.Labels(s.state.Kind), " / "), dirtyHeader(s.path, dirty))
+	return fmt.Sprintf("%s %s %s: %s", icons.Glyph(icons.Warn, noIcons), strings.ToUpper(string(s.state.Kind)),
+		strings.Join(gitops.Labels(s.state.Kind), " / "), dirtyHeader(s.path, dirty, noIcons))
 }
 
 // dirtyHeader marks the worktree path with the number of changed paths while the tree is dirty.
-func dirtyHeader(path string, dirty int) string {
+func dirtyHeader(path string, dirty int, noIcons bool) string {
 	if dirty == 0 {
 		return path
 	}
 
-	return fmt.Sprintf("%s %s%d", path, statusDirtyMarker, dirty)
+	return fmt.Sprintf("%s %s%d", path, icons.Glyph(icons.Dirty, noIcons), dirty)
 }
 
 func statusEvents(rows []dao.StatusRow) (*model1.RowEvents, error) {

@@ -25,26 +25,26 @@ func TestCmdNew(t *testing.T) {
 			mode:   ':',
 			noIcon: true,
 			kind:   model.CommandBuffer,
-			e:      " > [::b]blee",
+			e:      ">> [::b]blee",
 		},
 
 		"cmd-ic": {
 			mode: ':',
 			kind: model.CommandBuffer,
-			e:    "🐶> [::b]blee",
+			e:    "\uea85> [::b]blee",
 		},
 
 		"search": {
 			mode:   '/',
 			kind:   model.FilterBuffer,
 			noIcon: true,
-			e:      " / [::b]blee",
+			e:      "// [::b]blee",
 		},
 
 		"search-ic": {
 			mode: '/',
 			kind: model.FilterBuffer,
-			e:    "🐩/ [::b]blee",
+			e:    "\uea6d/ [::b]blee",
 		},
 	}
 
@@ -72,7 +72,7 @@ func TestCmdUpdate(t *testing.T) {
 	m.SetText("blee", "", true)
 	m.Add('!')
 
-	assert.Equal(t, "\x00\x00 [::b]blee!", v.GetText(false))
+	assert.Equal(t, "\x00 [::b]blee!", v.GetText(false))
 	assert.False(t, v.InCmdMode())
 }
 

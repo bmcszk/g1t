@@ -11,13 +11,8 @@ import (
 	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/icons"
 	"github.com/bmcszk/g1t/internal/model"
-)
-
-const (
-	emoHappy = "😎"
-	emoDoh   = "😗"
-	emoRed   = "😡"
 )
 
 // Flash represents a flash message indicator.
@@ -86,17 +81,13 @@ func (f *Flash) SetMessage(m model.LevelMessage) {
 }
 
 func (f *Flash) flashEmoji(l model.FlashLevel) string {
-	if f.app.Config.K9s.UI.NoIcons {
-		return ""
-	}
-	//nolint:exhaustive
 	switch l {
 	case model.FlashWarn:
-		return emoDoh
+		return icons.Glyph(icons.Warn, f.app.Config.K9s.IsNoIcons())
 	case model.FlashErr:
-		return emoRed
+		return icons.Glyph(icons.Error, f.app.Config.K9s.IsNoIcons())
 	default:
-		return emoHappy
+		return icons.Glyph(icons.Info, f.app.Config.K9s.IsNoIcons())
 	}
 }
 

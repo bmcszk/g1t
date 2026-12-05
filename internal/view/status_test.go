@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/gitops"
+	"github.com/bmcszk/g1t/internal/icons"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
@@ -50,7 +51,7 @@ func TestStatus_HeaderCarriesTheDirtyCount(t *testing.T) {
 	v := launchStatus(t)
 
 	// then
-	assert.Contains(t, v.GetTable().GetTitle(), "●2")
+	assert.Contains(t, v.GetTable().GetTitle(), icons.Glyph(icons.Dirty, true)+"2")
 }
 
 func TestStatus_HeaderIsPlainOnACleanTree(t *testing.T) {
@@ -63,7 +64,7 @@ func TestStatus_HeaderIsPlainOnACleanTree(t *testing.T) {
 
 	// then
 	assert.Contains(t, v.GetTable().GetTitle(), "git/status")
-	assert.NotContains(t, v.GetTable().GetTitle(), "●")
+	assert.NotContains(t, v.GetTable().GetTitle(), icons.Glyph(icons.Dirty, true)+"2")
 }
 
 func TestStatus_SpaceStagesTheSelectedPath(t *testing.T) {
@@ -442,4 +443,22 @@ func stashCount(t *testing.T, dir string) int {
 	t.Helper()
 
 	return len(strings.Fields(runGit(t, dir, "stash", "list", "--format=%gd")))
+}
+
+func TestStatus_HeaderDrawsTheNerdDirtyCount(t *testing.T) {
+	// given
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "README.md", "changed\n")
+	writeFile(t, dir, "notes.txt", "scratch\n")
+	t.Chdir(dir)
+	v, ok := NewStatus(statusCmd).(*Status)
+	require.True(t, ok)
+	a := newViewApp(t)
+	a.Config.K9s.UI.NoIcons = false
+
+	// when
+	require.NoError(t, a.inject(v, true))
+
+	// then
+	assert.Contains(t, v.GetTable().GetTitle(), "\uea712")
 }

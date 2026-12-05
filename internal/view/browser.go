@@ -84,7 +84,7 @@ func (b *Browser) Init(ctx context.Context) error {
 		b.app.CmdBuff().Reset()
 	}
 	b.SetReadOnly(b.app.Config.IsReadOnly())
-	b.SetNoIcon(b.app.Config.K9s.UI.NoIcons)
+	b.SetNoIcon(b.app.Config.K9s.IsNoIcons())
 	b.SetFullGVR(b.app.Config.K9s.UI.UseFullGVRTitle)
 
 	b.bindKeys(b.Actions())

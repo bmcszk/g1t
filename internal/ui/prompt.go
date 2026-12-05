@@ -12,11 +12,12 @@ import (
 	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/icons"
 	"github.com/bmcszk/g1t/internal/model"
 )
 
 const (
-	defaultPrompt = "%c%c [::b]%s"
+	defaultPrompt = "%s%c [::b]%s"
 )
 
 var (
@@ -81,7 +82,7 @@ type Prompt struct {
 
 	app     *App
 	noIcons bool
-	icon    rune
+	icon    string
 	prefix  rune
 	styles  *config.Styles
 	model   PromptModel
@@ -272,19 +273,14 @@ func (p *Prompt) BufferActive(activate bool, kind model.BufferKind) {
 	p.Clear()
 }
 
-func (p *Prompt) prefixesFor(k model.BufferKind) (ic, prefix rune) {
-	defer func() {
-		if p.noIcons {
-			ic = ' '
-		}
-	}()
-
-	//nolint:exhaustive
+func (p *Prompt) prefixesFor(k model.BufferKind) (icon string, prefix rune) {
 	switch k {
 	case model.CommandBuffer:
-		return '🐶', '>'
+		return icons.Glyph(icons.Cmd, p.noIcons), '>'
+	case model.FilterBuffer:
+		return icons.Glyph(icons.Search, p.noIcons), '/'
 	default:
-		return '🐩', '/'
+		return "", '>'
 	}
 }
 

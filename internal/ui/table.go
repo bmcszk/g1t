@@ -15,6 +15,7 @@ import (
 	"github.com/bmcszk/g1t/internal"
 	"github.com/bmcszk/g1t/internal/config"
 	cfgdata "github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/icons"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
@@ -720,12 +721,9 @@ func (t *Table) styleTitle() string {
 
 // ROIndicator returns an icon showing whether the session is in readonly mode or not.
 func ROIndicator(ro, noIC bool) string {
-	switch {
-	case noIC:
-		return ""
-	case ro:
-		return lockedIC
-	default:
-		return unlockedIC
+	if ro {
+		return icons.Glyph(icons.Lock, noIC)
 	}
+
+	return icons.Glyph(icons.Unlock, noIC)
 }

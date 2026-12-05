@@ -132,3 +132,25 @@ func makeContext() context.Context {
 
 	return ctx
 }
+
+func TestROIndicator_FollowsTheNoIconsToggle(t *testing.T) {
+	uu := map[string]struct {
+		ro, noIC bool
+		e        string
+	}{
+		"read-only-nerd":   {ro: true, e: "\uea75"},
+		"read-only-ascii":  {ro: true, noIC: true, e: "[R]"},
+		"read-write-nerd":  {e: "\ueb74"},
+		"read-write-ascii": {noIC: true, e: "[RW]"},
+	}
+
+	for name, u := range uu {
+		t.Run(name, func(t *testing.T) {
+			// when
+			got := ui.ROIndicator(u.ro, u.noIC)
+
+			// then
+			assert.Equal(t, u.e, got)
+		})
+	}
+}

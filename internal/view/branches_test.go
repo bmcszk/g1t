@@ -13,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bmcszk/g1t/internal/icons"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
@@ -45,7 +46,7 @@ func TestBranches_HeaderCarriesTheDirtyCount(t *testing.T) {
 	v := launchBranches(t)
 
 	// then
-	assert.Contains(t, v.GetTable().GetTitle(), "●1")
+	assert.Contains(t, v.GetTable().GetTitle(), icons.Glyph(icons.Dirty, true)+"1")
 }
 
 func TestBranches_SpaceChecksOutTheSelectedBranch(t *testing.T) {
