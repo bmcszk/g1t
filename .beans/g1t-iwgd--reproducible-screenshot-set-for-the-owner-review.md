@@ -1,11 +1,11 @@
 ---
 # g1t-iwgd
 title: Reproducible screenshot set for the owner review
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-05T14:15:27Z
-updated_at: 2026-12-05T14:15:27Z
+updated_at: 2026-12-05T14:54:42Z
 parent: g1t-c0ke
 ---
 
@@ -35,3 +35,11 @@ brainer pass owed — inherited from the Polish and beauty feature triage (batch
 Estimate: 4h human dev
 Measurement: two identical reproducible runs; the set renders in the README
 Do not touch: production behavior — the shots tool + at most a tiny capture hook (recorded)
+
+## Summary of Changes
+Four commits on feat/screenshots (stacked on the readme tip): hack/shots renders the screenshot set from a pinned fixture via the t3_8 SimulationScreen harness — 20 committed captures (5 g1t skins × commits/status/diff + icons on/off + graph lanes + pulse + xray) via stdlib PNG over the screen's cell colors (no new deps); determinism proven (two identical runs from scratch, hashes equal); the completeness/icon-pair/prefix-clock tests RED-first; one recorded production hook (tchart.SetClock — the chart axis clock needed pinning for determinism); the README screenshot section now references the 13 real image links.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 24 ok lines; golangci 0 issues.
+- Push verified: git ls-remote origin feat/screenshots == local HEAD (b0ef83c).
+Residual: the OWNER REVIEW of the set is the remaining f5 gate (a human call on 'more beautiful than k9s').
