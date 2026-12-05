@@ -1,11 +1,11 @@
 ---
 # g1t-36sy
 title: 'Skins: port engine, ship 5 skins, hot reload'
-status: draft
+status: todo
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-04T13:53:57Z
+updated_at: 2026-12-05T08:27:26Z
 parent: g1t-c0ke
 blocked_by:
     - g1t-smzl

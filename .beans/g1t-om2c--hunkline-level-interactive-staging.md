@@ -1,11 +1,11 @@
 ---
 # g1t-om2c
 title: Hunk/line-level interactive staging
-status: todo
+status: completed
 type: task
 priority: normal
 created_at: 2026-12-04T12:06:26Z
-updated_at: 2026-12-05T01:01:37Z
+updated_at: 2026-12-05T02:01:35Z
 parent: g1t-62st
 blocked_by:
     - g1t-b9a9
@@ -54,3 +54,14 @@ brainer pass via pi_launch RPC, model _brainer — 9 batches over the full ledge
 - Fuzz corpus = four named cases: selection splitting a hunk with zero context; binary file; \ No newline at end of file on a selected line; CRLF file.
 - AC 2 = git write-tree hash before stage == after unstage. E edit-hunk DROPPED to v1.x (parity nice-to-have #13) — 16h holds.
 - 8a68's conflict picker consumes the same PatchFor(selection) API — one transformer.
+
+## Summary of Changes
+Five commits on feat/hunk-staging (stacked on the views-E2E tip): gitpipe PatchFor(selection) — the sub-patch transformer (@@ header rewrite from kept lines, unselected ± → context, non-adjacent selections → multiple hunks, ≥3 context, verbatim git-apply stderr on failure; 15 tests); gitops Stage/UnstagePatch ops; the diff view's SelectedLines() contract + keys (a hunk↔line toggle, v as SpanMark alias, space staging) with no second selection model; the real-app recording TestRecordedScript_StageOneHunk reusing the t3_8 harness.
+
+## Proof of Work
+- Parent-side gate re-runs (this pass): go build/vet green; repo-wide 20 ok lines; golangci 0 issues; TestPatchFor suite 15 pass.
+- AC goldens: 3-hunk file, hunk 2 fully + 2 of 4 lines in hunk 3 → commit → `git show --unified=0` golden + remainder golden (worker log); AC 2 write-tree hash equality before stage == after unstage.
+- Fuzz corpus: zero-context split, binary file, no-newline marker, CRLF — all four as tests.
+- Push verified: git ls-remote origin feat/hunk-staging == local HEAD (a5e4d7c).
+- Honest pins: E edit-hunk dropped (unbound + pinned for the taker); -U0 deletion hunks cannot apply mid-file (git property, both halves pinned — a "force context-3 staging read" follow-up is a product decision left to the parent); partial-line staging pairs deletions+additions by position (git's rewrite convention).
+Residual: none for this bean.
