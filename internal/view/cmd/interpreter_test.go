@@ -404,11 +404,17 @@ func TestXRayCmd(t *testing.T) {
 			res: "po",
 		},
 
-		"happy+ns": {
+		"happy+path": {
 			cmd: "xray po ns1",
 			ok:  true,
 			res: "po",
 			ns:  "ns1",
+		},
+
+		"path-keeps-its-case": {
+			cmd: "xray README.md",
+			ok:  true,
+			res: "README.md",
 		},
 
 		"toast": {

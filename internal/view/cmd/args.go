@@ -72,10 +72,11 @@ func newArgs(p *Interpreter, aa []string) args {
 				}
 
 			case p.IsXrayCmd():
+				// The xray topic and its path keep their case: revisions and paths are case-sensitive.
 				if _, ok := arguments[topicKey]; ok {
-					arguments[nsKey] = strings.ToLower(a)
+					arguments[nsKey] = a
 				} else {
-					arguments[topicKey] = strings.ToLower(a)
+					arguments[topicKey] = a
 				}
 
 			default:

@@ -234,6 +234,13 @@ func (c *Interpreter) DirArg() (string, bool) {
 	return d, ok && d != ""
 }
 
+// TopicArg returns the topic is present.
+func (c *Interpreter) TopicArg() (string, bool) {
+	t, ok := c.args[topicKey]
+
+	return t, ok && t != ""
+}
+
 // CowArg returns the cow message.
 func (c *Interpreter) CowArg() (string, bool) {
 	if !c.IsCowCmd() {
@@ -258,27 +265,22 @@ func (c *Interpreter) RBACArgs() (subject, verb string, ok bool) {
 	return
 }
 
-// XrayArgs return the gvr and ns if any.
-func (c *Interpreter) XrayArgs() (cmd, namespace string, ok bool) {
+// XrayArgs return the topic and path if any; the tree takes one argument, which stays in its own case because a
+// path is case-sensitive.
+func (c *Interpreter) XrayArgs() (topic, path string, ok bool) {
 	if !c.IsXrayCmd() {
 		return
 	}
-	gvr, ok1 := c.args[topicKey]
-	if !ok1 {
+	topic, hasTopic := c.args[topicKey]
+	if !hasTopic || topic == "" {
 		return
 	}
-
-	ns, ok2 := c.args[nsKey]
-	switch {
-	case ok1 && ok2:
-		cmd, namespace, ok = gvr, ns, true
-	case ok1 && !ok2:
-		cmd, namespace, ok = gvr, "", true
-	default:
-		return
+	path, hasPath := c.args[nsKey]
+	if !hasPath || path == "" {
+		return topic, "", true
 	}
 
-	return
+	return topic, path, true
 }
 
 // FilterArg returns the current filter if any.

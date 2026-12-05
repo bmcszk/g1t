@@ -16,12 +16,27 @@ import (
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const (
 	pulseTestWidth  = 100
 	pulseTestHeight = 30
 )
+
+func TestPulseCmd_OpensTheRepoHealthView(t *testing.T) {
+	// given
+	t.Chdir(buildCommitRepo(t, 1))
+	a := newViewApp(t)
+
+	// when
+	err := a.command.run(cmd.NewInterpreter("pulse"), "", true, true)
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, a.Content.Current())
+	assert.Equal(t, pulseTitle, a.Content.Current().Name())
+}
 
 func TestPulseInit_ChartsEveryRepoHealthSeriesInOrder(t *testing.T) {
 	// given

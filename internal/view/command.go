@@ -100,6 +100,7 @@ func gitCommands() []gitCommand {
 		{gvr: treeCmd, names: []string{treeShortCmd, "tr"}},
 		{gvr: blobCmd, names: []string{blobShortCmd, "bl"}},
 		{gvr: diffCmd, names: []string{diffShortCmd}},
+		{gvr: pulseCmd, names: []string{"pulse", "pu"}},
 	}
 }
 
@@ -189,8 +190,18 @@ func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 	return c.exec(p, aliasCmd, v, false, pushCmd)
 }
 
-func (*Command) xrayCmd(*cmd.Interpreter, bool) error {
-	return errors.New("xray is not available yet")
+// xrayCmd opens the commit DAG, or one path's commit history when the argument names a tracked path.
+func (c *Command) xrayCmd(p *cmd.Interpreter, pushCmd bool) error {
+	arg, ok := p.TopicArg()
+	if !ok {
+		arg = ""
+	}
+	v := NewXray(xrayGVR)
+	if arg != "" {
+		v.SetInstance(arg)
+	}
+
+	return c.exec(p, xrayGVR, v, false, pushCmd)
 }
 
 // Run execs the command by showing associated display.

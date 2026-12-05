@@ -60,12 +60,50 @@ func (a *GitCommits) List(ctx context.Context, ns string) ([]any, error) {
 	return anyRows(rows), nil
 }
 
-func loadCommits(ctx context.Context, repo git.Repo, limit int) ([]CommitRow, error) {
-	if limit <= 0 {
-		limit = defaultCommitLimit
+// ListPath returns the commits that touched one path, newest first; a path history reads this instead of paging the
+// whole log.
+func (a *GitCommits) ListPath(ctx context.Context, ns, path string) ([]CommitRow, error) {
+	repo, err := worktreeRepo(ns, gitCommitsGVR)
+	if err != nil {
+		return nil, err
 	}
 
-	args := []string{"log", "--max-count=" + strconv.Itoa(limit), "--format=" + commitFormat, headRef}
+	rows, err := loadPathCommits(ctx, repo, path, a.limit)
+	if err != nil {
+		return nil, fmt.Errorf("%s %s: %w", gitCommitsGVR, path, err)
+	}
+
+	return rows, nil
+}
+
+func loadCommits(ctx context.Context, repo git.Repo, limit int) ([]CommitRow, error) {
+	args := []string{"log", "--max-count=" + strconv.Itoa(pageSize(limit)), "--format=" + commitFormat, headRef}
+
+	return runCommitLog(ctx, repo, args)
+}
+
+func loadPathCommits(ctx context.Context, repo git.Repo, path string, limit int) ([]CommitRow, error) {
+	args := []string{
+		"log",
+		"--max-count=" + strconv.Itoa(pageSize(limit)),
+		"--format=" + commitFormat,
+		headRef,
+		"--",
+		path,
+	}
+
+	return runCommitLog(ctx, repo, args)
+}
+
+func pageSize(limit int) int {
+	if limit <= 0 {
+		return defaultCommitLimit
+	}
+
+	return limit
+}
+
+func runCommitLog(ctx context.Context, repo git.Repo, args []string) ([]CommitRow, error) {
 	out, err := repo.Command(args...).Output(ctx)
 	if err != nil {
 		return nil, err
