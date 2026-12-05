@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -139,9 +140,9 @@ func (s synchronizer) ConfigChanged() { s.changes.Add(1) }
 func (synchronizer) Flash() *model.Flash {
 	return model.NewFlash(100 * time.Millisecond)
 }
-func (s synchronizer) Logo() *ui.Logo       { return s.logo }
-func (synchronizer) QueueUpdateDraw(func()) {}
-func (synchronizer) QueueUpdate(func())     {}
+func (s synchronizer) Logo() *ui.Logo         { return s.logo }
+func (synchronizer) QueueUpdateDraw(f func()) { f() }
+func (synchronizer) QueueUpdate(f func())     { f() }
 
 func TestConfigWatcher_AsksTheAppToReReadWhatItHolds(t *testing.T) {
 	// given a configurator watching the config file
@@ -157,4 +158,36 @@ func TestConfigWatcher_AsksTheAppToReReadWhatItHolds(t *testing.T) {
 
 	// then the app is told to re-read what it holds from the config dir
 	require.Eventually(t, func() bool { return s.changes.Load() > 0 }, 2*time.Second, 20*time.Millisecond)
+}
+
+func TestSkinsDirWatcher_ReloadsTheActiveSkinOnEdit(t *testing.T) {
+	// given a reactive configurator whose active skin is a file in the skins dir
+	initConfigDir(t)
+	writeSkinFile(t, "default", skinWithForeground("#111111"))
+	writeConfigFile(t, "k9s:\n  ui:\n    skin: default\n    reactive: true\n")
+	cfg, s := newLoadedConfigurator(t)
+	cfg.RefreshStyles(s)
+	require.True(t, cfg.HasSkin())
+	require.Equal(t, tcell.NewHexColor(0x111111), tview.Styles.PrimaryTextColor)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	require.NoError(t, cfg.SkinsDirWatcher(ctx, s))
+
+	// when the active skin file is edited
+	writeSkinFile(t, "default", skinWithForeground("#222222"))
+
+	// then the terminal styles take the new color with no restart
+	require.Eventually(t,
+		func() bool { return tview.Styles.PrimaryTextColor == tcell.NewHexColor(0x222222) },
+		time.Second, 10*time.Millisecond,
+	)
+}
+
+func skinWithForeground(c string) string {
+	return "k9s:\n  body:\n    fgColor: \"" + c + "\"\n    bgColor: \"#000000\"\n"
+}
+
+func writeSkinFile(t *testing.T, name, content string) {
+	t.Helper()
+	require.NoError(t, os.WriteFile(filepath.Join(config.AppSkinsDir, name+".yaml"), []byte(content), data.DefaultFileMod))
 }
