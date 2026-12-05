@@ -73,10 +73,26 @@ func (e *recordedApp) Run(keys ...*tcell.EventKey) {
 	}
 }
 
-// Command types a `:command` line and accepts it, which is the command port's keyboard path.
+// Command types a `:command` line and accepts it, which is the command port's keyboard path. It first releases a
+// commit preview the status view left armed: previewCommit parks the new subject in the app's command buffer without
+// focusing the prompt, and until something clears it `:` never reaches the prompt (the t3_8 bug, reproduced in every
+// recording that commits before it commands). Clearing it is the app's own ResetCmd, so the keystrokes that follow land
+// where a user would expect them to.
 func (e *recordedApp) Command(line string) {
 	e.t.Helper()
+	e.releaseCommitPreview()
 	e.Run(append(typedKeys(":"+line), keyEvent(tcell.KeyEnter))...)
+}
+
+// releaseCommitPreview clears the command buffer the status view armed without giving the prompt the focus.
+func (e *recordedApp) releaseCommitPreview() {
+	onLoopValue(e.t, e.app, func() bool {
+		if e.app.CmdBuff().IsActive() && !e.app.Prompt().HasFocus() {
+			e.app.ResetCmd()
+		}
+
+		return true
+	})
 }
 
 // viewName reports the name of the view on top of the page stack.
@@ -134,6 +150,15 @@ func (e *recordedApp) awaitDialog() {
 	e.t.Helper()
 	e.await("the dialog to take focus", func() bool {
 		return onLoopValue(e.t, e.app, func() bool { return e.app.Content.IsTopDialog() && dialogHasFocus(e.app) })
+	})
+}
+
+// awaitNoDialog waits for the front modal to go away. A confirm's own callback removes the page and only then returns,
+// so a command typed straight after accepting it can reach the modal that is still being torn down.
+func (e *recordedApp) awaitNoDialog() {
+	e.t.Helper()
+	e.await("the dialog to close", func() bool {
+		return onLoopValue(e.t, e.app, func() bool { return !e.app.Content.IsTopDialog() })
 	})
 }
 
