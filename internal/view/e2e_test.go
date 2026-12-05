@@ -230,11 +230,11 @@ func TestRecordedScript_StageOneHunk(t *testing.T) {
 	dir := buildRecordedRepo(t)
 	t.Chdir(dir)
 	t.Setenv("GIT_EDITOR", fixedMessageEditor(t, recordedCommitMessage))
-	writeFile(t, dir, "a.txt", numberedLines(20))
+	writeFile(t, dir, "a.txt", numberedFile(20))
 	writeFile(t, dir, "b.txt", "second\n")
 	runGit(t, dir, "add", "-A")
 	runGit(t, dir, "commit", "-q", "-m", "numbered base")
-	writeFile(t, dir, "a.txt", replaceFileLines(numberedLines(20), map[int]string{3: "L03", 17: "L17"}))
+	writeFile(t, dir, "a.txt", replaceFileLines(numberedFile(20), map[int]string{3: "L03", 17: "L17"}))
 	e := newRecordedApp(t)
 
 	// when the session opens the file diff from the status row and stages the second hunk

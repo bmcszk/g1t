@@ -5,7 +5,6 @@ package view
 
 import (
 	"context"
-	"fmt"
 	"strings"
 	"testing"
 
@@ -317,10 +316,10 @@ func buildStageRepo(t *testing.T, changes map[int]string) string {
 	} {
 		runGit(t, dir, args...)
 	}
-	writeFile(t, dir, stageFile, numberedLines(40))
+	writeFile(t, dir, stageFile, numberedFile(40))
 	runGit(t, dir, "add", stageFile)
 	runGit(t, dir, "commit", "-q", "-m", "numbered base")
-	writeFile(t, dir, stageFile, replaceFileLines(numberedLines(40), changes))
+	writeFile(t, dir, stageFile, replaceFileLines(numberedFile(40), changes))
 
 	return dir
 }
@@ -423,13 +422,4 @@ func indexTree(t *testing.T, dir string) string {
 	t.Helper()
 
 	return strings.TrimSpace(runGit(t, dir, "write-tree"))
-}
-
-func numberedLines(count int) string {
-	var out strings.Builder
-	for i := 1; i <= count; i++ {
-		fmt.Fprintf(&out, "line%02d\n", i)
-	}
-
-	return out.String()
 }
