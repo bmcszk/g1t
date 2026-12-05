@@ -138,6 +138,13 @@
                 "defaultChartColors": {
                   "type": "array",
                   "items": {"type": "string"}
+                },
+                "resourceColors": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {"type": "string"}
+                  }
                 }
               }
             },

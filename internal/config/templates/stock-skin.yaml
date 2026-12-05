@@ -104,6 +104,24 @@ k9s:
         mem:
         - yellow
         - goldenrod
+        dirty:
+        - orangered
+        - firebrick
+        ahead:
+        - palegreen
+        - seagreen
+        behind:
+        - goldenrod
+        - darkgoldenrod
+        stashes:
+        - mediumpurple
+        - plum
+        unpushed:
+        - aquamarine
+        - cadetblue
+        commits/7d:
+        - dodgerblue
+        - steelblue
     yaml:
       keyColor: steelblue
       valueColor: papayawhip

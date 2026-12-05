@@ -78,6 +78,40 @@ func TestG1tSkinsSetGitViewKeys(t *testing.T) {
 	}
 }
 
+func TestNewStyles_NamesEveryPulseSeriesColor(t *testing.T) {
+	// given
+	s := config.NewStyles()
+
+	// when
+	colors := s.Charts().ResourceColors
+
+	// then
+	for _, series := range pulseSeriesNames() {
+		assert.NotEmptyf(t, colors[series], "series %q", series)
+	}
+}
+
+func TestG1tSkins_CarryEveryPulseSeriesColor(t *testing.T) {
+	for _, name := range g1tSkins() {
+		// given
+		s := config.NewStyles()
+		require.NoError(t, s.Load("../../skins/"+name+".yaml", false))
+
+		// when
+		colors := s.Charts().ResourceColors
+
+		// then
+		for _, series := range pulseSeriesNames() {
+			assert.NotEmptyf(t, colors[series], "skin %q series %q", name, series)
+		}
+	}
+}
+
+// pulseSeriesNames are the skin keys the pulse view reads, in chart order.
+func pulseSeriesNames() []string {
+	return []string{"dirty", "ahead", "behind", "stashes", "unpushed", "commits/7d"}
+}
+
 func g1tSkins() []string {
 	return []string{"default", "dracula", "gruvbox-dark", "nord", "tokyonight"}
 }

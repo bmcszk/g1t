@@ -104,6 +104,25 @@ k9s:
       defaultChartColors:
         - *green
         - *red
+      resourceColors:
+        dirty:
+          - *orange
+          - *red
+        ahead:
+          - *green
+          - *cyan
+        behind:
+          - *yellow
+          - *orange
+        stashes:
+          - *magenta
+          - *blue
+        unpushed:
+          - *cyan
+          - *green
+        commits/7d:
+          - *blue
+          - *magenta
     table:
       fgColor: *foreground
       bgColor: *background
