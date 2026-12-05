@@ -124,3 +124,56 @@ func TestCommit_ColorerHighlightsHeadBranchAndTagRows(t *testing.T) {
 	assert.Equal(t, tcell.ColorGreen, colors["branch"])
 	assert.Equal(t, model1.StdColor, colors["bare"])
 }
+
+func TestCommit_AssignsEachLaneOfAFourLaneDAGItsOwnIndex(t *testing.T) {
+	// given a fixture DAG that needs four lanes
+	page := []render.CommitRes{
+		{SHA: "a", Parents: []string{"b", "c"}},
+		{SHA: "b", Parents: []string{"d", "e"}},
+		{SHA: "c", Parents: []string{"f", "g"}},
+		{SHA: "d"},
+		{SHA: "f"},
+		{SHA: "e"},
+		{SHA: "g"},
+	}
+
+	// when
+	c := render.NewCommit(page)
+
+	// then
+	lanes := map[int]string{}
+	for _, res := range page {
+		lanes[c.Lane(res.SHA)] = res.SHA
+	}
+	assert.Len(t, lanes, 4)
+}
+
+func TestCommit_KeepsEveryLaneIndexAcrossARefresh(t *testing.T) {
+	// given the same page rendered twice, the way a refresh reloads it
+	page := []render.CommitRes{
+		{SHA: "a", Parents: []string{"b", "c"}},
+		{SHA: "b", Parents: []string{"d", "e"}},
+		{SHA: "c", Parents: []string{"f", "g"}},
+		{SHA: "d"},
+		{SHA: "f"},
+		{SHA: "e"},
+		{SHA: "g"},
+	}
+	first := render.NewCommit(page)
+
+	// when
+	second := render.NewCommit(page)
+
+	// then
+	for _, res := range page {
+		assert.Equal(t, first.Lane(res.SHA), second.Lane(res.SHA), "commit %s moved lane", res.SHA)
+	}
+}
+
+func TestCommit_CommitOutsideTheGraphSitsOnLaneZero(t *testing.T) {
+	// when
+	c := render.NewCommit(nil)
+
+	// then
+	assert.Equal(t, 0, c.Lane("unknown"))
+}

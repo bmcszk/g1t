@@ -32,6 +32,9 @@ type (
 	// DecorateFunc represents a row decorator.
 	DecorateFunc func(*model1.TableData)
 
+	// FieldColorerFunc colors one rendered field, or returns ColorDefault to keep the row color.
+	FieldColorerFunc func(model1.Row, int) tcell.Color
+
 	// SelectedRowFunc a table selection callback.
 	SelectedRowFunc func(r int)
 )
@@ -50,6 +53,7 @@ type Table struct {
 	styles         *config.Styles
 	viewSetting    *config.ViewSetting
 	colorerFn      model1.ColorerFunc
+	fieldColorerFn FieldColorerFunc
 	decorateFn     DecorateFunc
 	wide           bool
 	toast          bool
@@ -417,6 +421,20 @@ func (t *Table) SetColorerFn(f model1.ColorerFunc) {
 	t.colorerFn = f
 }
 
+// SetFieldColorer specifies the per-field colorer, which paints a single column over the row color.
+func (t *Table) SetFieldColorer(f FieldColorerFunc) {
+	t.fieldColorerFn = f
+}
+
+// FieldColor returns the color the field colorer picked for a column, or ColorDefault when the row color stands.
+func (t *Table) FieldColor(row model1.Row, col int) tcell.Color {
+	if t.fieldColorerFn == nil {
+		return tcell.ColorDefault
+	}
+
+	return t.fieldColorerFn(row, col)
+}
+
 // SetSortCol sets in sort column index and order.
 func (t *Table) SetSortCol(name string, asc bool) {
 	t.setSortCol(model1.SortColumn{Name: name, ASC: asc})
@@ -534,7 +552,7 @@ func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads 
 		cell := tview.NewTableCell(field)
 		cell.SetExpansion(1)
 		cell.SetAlign(h[c].Align)
-		fgColor := color(ns, h, re)
+		fgColor := t.fieldColorOf(re, c, color(ns, h, re))
 		cell.SetTextColor(fgColor)
 		if marked {
 			cell.SetTextColor(t.styles.Table().MarkColor.Color())
@@ -545,6 +563,14 @@ func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads 
 		t.SetCell(r, col, cell)
 		col++
 	}
+}
+
+func (t *Table) fieldColorOf(re *model1.RowEvent, col int, rowColor tcell.Color) tcell.Color {
+	if fc := t.FieldColor(re.Row, col); fc != tcell.ColorDefault {
+		return fc
+	}
+
+	return rowColor
 }
 
 // SortColCmd designates a sorted column.

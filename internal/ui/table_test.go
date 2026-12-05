@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/bmcszk/g1t/internal"
@@ -153,4 +154,35 @@ func TestROIndicator_FollowsTheNoIconsToggle(t *testing.T) {
 			assert.Equal(t, u.e, got)
 		})
 	}
+}
+
+func TestTable_FieldColorerPaintsOnlyTheColumnItNames(t *testing.T) {
+	// given a table whose field colorer paints column 0
+	tv := ui.NewTable("git/commits")
+	tv.SetFieldColorer(func(_ model1.Row, col int) tcell.Color {
+		if col == 0 {
+			return tcell.ColorRed
+		}
+
+		return tcell.ColorDefault
+	})
+
+	// when
+	field := tv.FieldColor(model1.Row{Fields: model1.Fields{"*", "ae3f1c9"}}, 0)
+	other := tv.FieldColor(model1.Row{Fields: model1.Fields{"*", "ae3f1c9"}}, 1)
+
+	// then
+	assert.Equal(t, tcell.ColorRed, field)
+	assert.Equal(t, tcell.ColorDefault, other)
+}
+
+func TestTable_NoFieldColorerLeavesEveryColumnOnTheRowColor(t *testing.T) {
+	// given a table without a field colorer
+
+	// when
+	tv := ui.NewTable("git/commits")
+	color := tv.FieldColor(model1.Row{Fields: model1.Fields{"*"}}, 0)
+
+	// then
+	assert.Equal(t, tcell.ColorDefault, color)
 }

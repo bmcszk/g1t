@@ -370,3 +370,43 @@ func TestCommits_EnterWithoutADiffSeamReportsItInsteadOfPanicking(t *testing.T) 
 	// when
 	assert.NotPanics(t, func() { v.enterCmd(nil) })
 }
+
+func TestCommits_PaintsTheGraphCellFromTheLanePalette(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	cell := v.GetTable().GetCell(1, 0)
+
+	// then
+	lanes := v.App().Styles.Views().Graph.Lanes.Colors()
+	require.NotEmpty(t, lanes)
+	require.NotNil(t, cell)
+	fg, _, _ := cell.Style.Decompose()
+	assert.Equal(t, lanes[0], fg)
+}
+
+func TestCommits_KeepsTheLaneColorAcrossARefresh(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 5)
+	t.Chdir(dir)
+	v := launchCommits(t)
+	before := make(map[string]tcell.Color)
+	for row := 1; row < v.GetTable().GetRowCount(); row++ {
+		c := v.GetTable().GetCell(row, 0)
+		fg, _, _ := c.Style.Decompose()
+		before[v.GetTable().GetCell(row, 1).Text] = fg
+	}
+
+	// when
+	v.load()
+
+	// then
+	for row := 1; row < v.GetTable().GetRowCount(); row++ {
+		c := v.GetTable().GetCell(row, 0)
+		fg, _, _ := c.Style.Decompose()
+		assert.Equal(t, before[v.GetTable().GetCell(row, 1).Text], fg, "cell %d changed color", row)
+	}
+}

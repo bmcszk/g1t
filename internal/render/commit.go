@@ -56,6 +56,14 @@ func NewCommit(page []CommitRes) *Commit {
 	return &Commit{graph: NewGraph(nodes), refs: refs}
 }
 
+// GraphColumn is the index of the graph column, which a colorer paints per lane.
+const GraphColumn = 0
+
+// Lane returns the lane the commit sits in, which a colorer keys on to paint the graph column.
+func (c *Commit) Lane(sha string) int {
+	return c.graph.Cell(sha).Lane
+}
+
 // Header returns a header row.
 func (Commit) Header(string) model1.Header {
 	return defaultCommitHeader

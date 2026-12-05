@@ -10,6 +10,7 @@ import (
 
 	"github.com/gdamore/tcell/v2"
 
+	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/gitops"
@@ -335,7 +336,8 @@ func (c *Commits) load() {
 		c.App().Flash().Err(err)
 		return
 	}
-	c.GetTable().SetColorerFn(render.NewCommit(page).ColorerFunc())
+	c.GetTable().SetColorerFn(commitRenderer(page).ColorerFunc())
+	c.GetTable().SetFieldColorer(laneColorer(page, c.App().Styles.Views().Graph.Lanes))
 	c.model.Update(c.tableData(events))
 	c.draw()
 }
@@ -380,6 +382,25 @@ func (c *Commits) tableData(events *model1.RowEvents) *model1.TableData {
 // reorder the page away from `git log` and break the graph lanes drawn from it.
 func commitHeader() model1.Header {
 	return append(render.NewCommit(nil).Header(""), model1.HeaderColumn{Name: colOrdinal, Attrs: model1.Attrs{Hide: true}})
+}
+
+// commitRenderer builds the page renderer; the graph column reads its lane index off it.
+func commitRenderer(page []render.CommitRes) *render.Commit {
+	return render.NewCommit(page)
+}
+
+// laneColorer paints the graph column from the skin's lane palette, so a reloaded skin recolors without a re-render.
+func laneColorer(page []render.CommitRes, lanes config.Colors) ui.FieldColorerFunc {
+	c := render.NewCommit(page)
+	palette := lanes.Colors()
+
+	return func(row model1.Row, col int) tcell.Color {
+		if col != render.GraphColumn || len(palette) == 0 {
+			return tcell.ColorDefault
+		}
+
+		return palette[c.Lane(row.ID)%len(palette)]
+	}
 }
 
 func commitPage(rows []dao.CommitRow) []render.CommitRes {
