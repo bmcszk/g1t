@@ -283,6 +283,9 @@ func (c *Commits) sequenceEditorCommand() string {
 }
 
 func (c *Commits) enterCmd(*tcell.EventKey) *tcell.EventKey {
+	if gitJump(c.GetTable()) {
+		return nil
+	}
 	c.enter()
 
 	return nil

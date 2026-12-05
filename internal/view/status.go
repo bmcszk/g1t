@@ -151,6 +151,9 @@ func (s *Status) amendCmd(*tcell.EventKey) *tcell.EventKey {
 
 // diffCmd opens the patch of the selected path, on the side its row sits on.
 func (s *Status) diffCmd(*tcell.EventKey) *tcell.EventKey {
+	if gitJump(s.GetTable()) {
+		return nil
+	}
 	row, ok := s.selected()
 	if !ok {
 		return nil

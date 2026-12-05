@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 // TestChainContext verifies context chaining preserves existing values and adds field selector.
@@ -79,5 +81,74 @@ func TestChainContext(t *testing.T) {
 			resultCtx := chainedFn(context.Background())
 			tt.checkContext(t, resultCtx)
 		})
+	}
+}
+
+func TestJumpRowNamesACommitRow(t *testing.T) {
+	// given a commits view on a commit row
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	row := jumpRow(v.GetTable())
+
+	// then
+	assert.Equal(t, commitSHA(t, dir, "HEAD"), row["id"])
+	assert.Equal(t, "2026-01-02 00:00", row["date"])
+	assert.Equal(t, "G1t Test", row["author"])
+	assert.Empty(t, row["path"])
+	assert.Empty(t, row["branch"])
+}
+
+func TestJumpRowNamesAStatusRow(t *testing.T) {
+	// given a status view on one changed path
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "a.txt", "two\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+
+	// when
+	row := jumpRow(v.GetTable())
+
+	// then
+	assert.Equal(t, "a.txt", row["path"])
+}
+
+func TestJumpRuleTemplatesACommitRowToTheSHATarget(t *testing.T) {
+	// given the shipped commits jump rule and a commit row
+	jumps := config.NewCustomJumps()
+	require.NoError(t, jumps.Load("../../jumps/commits.yaml"))
+	rule, ok := jumps.GetRule(string(commitCmd))
+	require.True(t, ok)
+	sha := "4f2a1c9beef4c1d5a1f0e6b3c9d8a7e6f5b4c3d2"
+
+	// when
+	got, err := applyTemplate(rule.FieldSelector, gitJumpRow(sha))
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, sha, got)
+}
+
+func TestJumpRuleTemplatesTheDocumentedRowKeys(t *testing.T) {
+	// given the row shape the sample jumps.yaml documents
+	row := gitJumpRow("4f2a1c9beef")
+
+	// when
+	got, err := applyTemplate("{{.branch}}:{{.path}} {{.author}} {{.date}}", row)
+
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "main:internal/view/commits.go G1t Test 2026-01-02T00:00:00Z", got)
+}
+
+func gitJumpRow(sha string) map[string]any {
+	return map[string]any{
+		"id":     sha,
+		"path":   "internal/view/commits.go",
+		"branch": "main",
+		"author": "G1t Test",
+		"date":   "2026-01-02T00:00:00Z",
 	}
 }

@@ -1,0 +1,5 @@
+# A status row templates to the file it changed; HEAD names the revision to read it at.
+jumps:
+  git/status:
+    targetGVR: git/blame
+    fieldSelector: "HEAD:{{.path}}"

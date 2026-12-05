@@ -5,6 +5,7 @@ package view
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
@@ -33,6 +34,50 @@ func chainContext(existingCtxFn ContextFunc, fieldSelector string) ContextFunc {
 	}
 }
 
+// viewerFor builds the viewer a jump opens: the registered one for that resource, or a plain browser.
+func viewerFor(gvr resource.GVR) ResourceViewer {
+	if mv, ok := customViewers[gvr]; ok && mv.viewerFn != nil {
+		return mv.viewerFn(gvr)
+	}
+
+	return NewBrowser(gvr)
+}
+
+// gitJump opens the view a git jump rule names for the selected row, and reports whether a rule fired at all. The rule's
+// field selector templates the instance the target view opens, so a commits rule hands a tree its SHA.
+func gitJump(t *Table) bool {
+	rule, ok := t.App().CustomJumps().GetRule(string(t.GVR()))
+	if !ok {
+		return false
+	}
+	instance, err := applyTemplate(rule.FieldSelector, jumpRow(t))
+	if err != nil {
+		t.App().Flash().Errf("Custom jump failed: %s", err)
+		return true
+	}
+	v := viewerFor(resource.GVR(rule.TargetGVR))
+	v.SetInstance(instance)
+	if err := t.App().inject(v, false); err != nil {
+		t.App().Flash().Errf("Custom jump failed: %s", err)
+	}
+
+	return true
+}
+
+// jumpRow names the selected row the way a jumps.yaml template reads it: id is the row identity, path/branch/author/date
+// come from the row's cells. A key the view does not carry stays empty, so a template over it renders blank rather than
+// failing.
+func jumpRow(t *Table) map[string]any {
+	env := t.EnvFn()()
+	jr := map[string]any{"id": t.GetSelectedItem(), "path": "", "branch": "", "author": "", "date": ""}
+	for _, k := range []string{"path", "author", "date"} {
+		jr[k] = env["COL-"+strings.ToUpper(k)]
+	}
+	jr["branch"] = cmp.Or(env["COL-BRANCH"], env["COL-NAME"])
+
+	return jr
+}
+
 // customJump handles custom jumps between resources based on user configuration.
 func customJump(app *App, _ resource.GVR, sourcePath string, rule *config.JumpRule) error {
 	sourceObj, err := fetchResourceObject(app, sourcePath)
@@ -46,12 +91,7 @@ func customJump(app *App, _ resource.GVR, sourcePath string, rule *config.JumpRu
 		return err
 	}
 
-	var v ResourceViewer
-	if mv, ok := customViewers[targetGVR]; ok && mv.viewerFn != nil {
-		v = mv.viewerFn(targetGVR)
-	} else {
-		v = NewBrowser(targetGVR)
-	}
+	v := viewerFor(targetGVR)
 
 	var labelStr string
 	if rule.LabelSelector != "" {

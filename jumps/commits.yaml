@@ -1,0 +1,7 @@
+# A jump rule names the view a row jumps to (targetGVR) and, as a Go template, the instance that view opens.
+# A git view hands the template its row as: id (the row identity: a commit SHA, a branch name or a path),
+# path, branch, author, date. A key the view does not know is empty, so a template over it renders blank.
+jumps:
+  git/commits:
+    targetGVR: git/tree
+    fieldSelector: "{{.id}}"

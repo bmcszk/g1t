@@ -265,3 +265,20 @@ func TestValidateSkinViewsTypes(t *testing.T) {
 		})
 	}
 }
+
+func TestValidateJumpsDir(t *testing.T) {
+	jumpDir := "../../../jumps"
+	ee, err := os.ReadDir(jumpDir)
+	require.NoError(t, err)
+	p := json.NewValidator()
+	for _, e := range ee {
+		if e.IsDir() {
+			continue
+		}
+		ext := filepath.Ext(e.Name())
+		assert.Equal(t, ".yaml", ext, "expected yaml file: %q", e.Name())
+		bb, err := os.ReadFile(filepath.Join(jumpDir, e.Name()))
+		require.NoError(t, err)
+		require.NoError(t, p.Validate(json.JumpsSchema, bb), e.Name())
+	}
+}
