@@ -185,7 +185,7 @@ func (p *Pulse) makeChart(slot pulseSlot) Graphable {
 	styles := p.app.Styles.Charts()
 	paintChart(chart, slot.label, &styles)
 	chart.SetInputCapture(p.keyboard)
-	p.AddItem(chart, slot.column, slot.row, 1, 1, 0, 0, false)
+	p.AddItem(chart, slot.row, slot.column, 1, 1, 0, 0, false)
 
 	return chart
 }
