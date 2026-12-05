@@ -21,9 +21,9 @@ import (
 )
 
 const (
-	helpCmdName  resource.GVR = "help"
-	helpTitle                 = "Help"
-	helpTitleFmt              = " [aqua::b]%s "
+	helpCmdName = resource.GVR("help")
+	helpTitle   = "Help"
+	helpTitleFm = " [%s::b]%s "
 )
 
 // HelpFunc processes menu hints.
@@ -61,7 +61,6 @@ func (h *Help) Init(ctx context.Context) error {
 		return err
 	}
 	h.SetSelectable(false, false)
-	h.resetTitle()
 	h.SetBorder(true)
 	h.SetBorderPadding(0, 0, 1, 1)
 	h.bindKeys()
@@ -81,6 +80,7 @@ func (*Help) InCmdMode() bool {
 func (h *Help) StylesChanged(s *config.Styles) {
 	h.styles = s
 	h.SetBackgroundColor(s.BgColor())
+	h.resetTitle()
 	h.updateStyle()
 }
 
@@ -284,7 +284,7 @@ func (*Help) showGeneral() model.MenuHints {
 }
 
 func (h *Help) resetTitle() {
-	h.SetTitle(fmt.Sprintf(helpTitleFmt, helpTitle))
+	h.SetTitle(fmt.Sprintf(helpTitleFm, h.styles.K9s.Help.SectionColor, helpTitle))
 }
 
 func (h *Help) addSpacer(c int) {

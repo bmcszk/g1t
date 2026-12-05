@@ -307,3 +307,23 @@ func TestHelp_ListsTheHotKeysBoundInTheView(t *testing.T) {
 	assert.Equal(t, "View Status", hot["<f5>"])
 	assert.NotContains(t, hot, "View Commit")
 }
+
+func TestHelp_TitleTakesItsColorFromTheSkin(t *testing.T) {
+	// given
+	ctx := makeCtx(t)
+	a := ctx.Value(internal.KeyApp).(*view.App)
+	v := view.NewStatus("git/status")
+	require.NoError(t, v.Init(ctx))
+	a.Content.Push(v)
+	h := view.NewHelp(a)
+	require.NoError(t, h.Init(ctx))
+	a.Styles.K9s.Help.SectionColor = "#ff0000"
+
+	// when
+	h.StylesChanged(a.Styles)
+
+	// then
+	title := h.GetTitle()
+	assert.Contains(t, title, "#ff0000")
+	assert.NotContains(t, title, "aqua")
+}

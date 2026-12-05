@@ -6,6 +6,7 @@ package ui_test
 import (
 	"testing"
 
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/bmcszk/g1t/internal/config"
@@ -20,4 +21,18 @@ func TestNewSplash(t *testing.T) {
 	assert.Equal(t, 0, y)
 	assert.Equal(t, 15, w)
 	assert.Equal(t, 10, h)
+}
+
+func TestSplash_RevisionTakesItsColorFromTheSkin(t *testing.T) {
+	// given a skin whose logo accent is not the terminal's palette red
+	styles := config.NewStyles()
+	styles.K9s.Body.LogoColor = "#123456"
+
+	// when
+	s := ui.NewSplash(styles, "v9.9.9")
+
+	// then
+	rev := s.GetItem(1).(*tview.TextView).GetText(false)
+	assert.Contains(t, rev, "#123456")
+	assert.NotContains(t, rev, "[red")
 }
