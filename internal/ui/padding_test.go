@@ -75,7 +75,8 @@ func TestMaxColumn(t *testing.T) {
 				),
 			),
 			"A",
-			MaxyPad{32, 6},
+			// 28 runes + the two screen cells the emoji occupies: a byte count would pad a wide rune too far.
+			MaxyPad{30, 6},
 		},
 	}
 
@@ -147,4 +148,38 @@ func BenchmarkMaxColumn(b *testing.B) {
 	for range b.N {
 		ComputeMaxColumns(pads, "A", table)
 	}
+}
+
+func TestComputeMaxColumns_MeasuresATaggedCellByItsVisibleWidth(t *testing.T) {
+	// given the same three glyphs, once tag-painted and once plain
+	painted := model1.NewTableDataWithRows(
+		"test",
+		model1.Header{model1.HeaderColumn{Name: "GRAPH"}},
+		model1.NewRowEventsWithEvts(
+			model1.RowEvent{Row: model1.Row{Fields: model1.Fields{"[#1e90ff]*[#ff8700]|[#00d7ff]|"}}},
+		),
+	)
+	plain := model1.NewTableDataWithRows(
+		"test",
+		model1.Header{model1.HeaderColumn{Name: "GRAPH"}},
+		model1.NewRowEventsWithEvts(
+			model1.RowEvent{Row: model1.Row{Fields: model1.Fields{"*||"}}},
+		),
+	)
+	paintedPads, plainPads := make(MaxyPad, 1), make(MaxyPad, 1)
+
+	// when
+	ComputeMaxColumns(paintedPads, "", painted)
+	ComputeMaxColumns(plainPads, "", plain)
+
+	// then
+	assert.Equal(t, plainPads, paintedPads)
+}
+
+func TestPad_MeasuresATaggedValueByItsVisibleWidth(t *testing.T) {
+	// when
+	padded := Pad("[#1e90ff]*[#ff8700]|", 3)
+
+	// then
+	assert.Equal(t, "[#1e90ff]*[#ff8700]| ", padded)
 }

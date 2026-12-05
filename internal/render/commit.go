@@ -42,6 +42,7 @@ type Commit struct {
 
 	graph *Graph
 	refs  map[string][]string
+	lanes []string
 }
 
 // NewCommit returns a renderer over one page of commits, newest first.
@@ -56,12 +57,14 @@ func NewCommit(page []CommitRes) *Commit {
 	return &Commit{graph: NewGraph(nodes), refs: refs}
 }
 
-// GraphColumn is the index of the graph column, which a colorer paints per lane.
-const GraphColumn = 0
-
 // Lane returns the lane the commit sits in, which a colorer keys on to paint the graph column.
 func (c *Commit) Lane(sha string) int {
 	return c.graph.Cell(sha).Lane
+}
+
+// SetLanePalette colors the graph column per lane; each glyph takes its own lane's color.
+func (c *Commit) SetLanePalette(lanes []string) {
+	c.lanes = lanes
 }
 
 // Header returns a header row.
@@ -78,7 +81,7 @@ func (c *Commit) Render(o resource.Object, _ string, r *model1.Row) error {
 	r.ID = res.SHA
 	r.Age = res.Date
 	r.Fields = append(r.Fields,
-		c.graph.Cell(res.SHA).Glyphs,
+		c.graph.Paint(res.SHA, c.lanes),
 		shortenSHA(res.SHA),
 		res.Subject,
 		strings.Join(res.Refs, refsSeparator),

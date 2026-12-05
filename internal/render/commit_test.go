@@ -177,3 +177,35 @@ func TestCommit_CommitOutsideTheGraphSitsOnLaneZero(t *testing.T) {
 	// then
 	assert.Equal(t, 0, c.Lane("unknown"))
 }
+
+func TestCommit_PaintsEachGraphGlyphFromTheLanePalette(t *testing.T) {
+	// given a merge row and a two-entry palette
+	page := []render.CommitRes{
+		{SHA: "a", Parents: []string{"b", "c"}},
+		{SHA: "b", Parents: []string{"d"}},
+		{SHA: "c", Parents: []string{"d"}},
+		{SHA: "d"},
+	}
+	c := render.NewCommit(page)
+	c.SetLanePalette([]string{"#111111", "#222222"})
+	row := model1.NewRow(0)
+
+	// when
+	require.NoError(t, c.Render(page[0], "/repo", &row))
+
+	// then
+	assert.Equal(t, "[#111111]*[#222222]|", row.Fields[0])
+}
+
+func TestCommit_LeavesTheGraphPlainWithoutAPalette(t *testing.T) {
+	// given
+	page := []render.CommitRes{{SHA: "a", Parents: []string{"b", "c"}}}
+	c := render.NewCommit(page)
+	row := model1.NewRow(0)
+
+	// when
+	require.NoError(t, c.Render(page[0], "/repo", &row))
+
+	// then
+	assert.Equal(t, "*|", row.Fields[0])
+}

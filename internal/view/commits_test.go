@@ -40,7 +40,7 @@ func TestCommits_ShowsTheLogColumns(t *testing.T) {
 	row := commitsRow(t, v, "commit two")
 
 	// then
-	assert.Equal(t, "*", strings.TrimSpace(row[0]))
+	assert.Equal(t, "[#1e90ff]*", strings.TrimSpace(row[0]))
 	assert.Len(t, strings.TrimSpace(row[1]), 7)
 	assert.Equal(t, "commit two", strings.TrimSpace(row[2]))
 	assert.Equal(t, "HEAD -> main", strings.TrimSpace(row[3]))
@@ -381,11 +381,9 @@ func TestCommits_PaintsTheGraphCellFromTheLanePalette(t *testing.T) {
 	cell := v.GetTable().GetCell(1, 0)
 
 	// then
-	lanes := v.App().Styles.Views().Graph.Lanes.Colors()
-	require.NotEmpty(t, lanes)
+	require.NotEmpty(t, v.App().Styles.Views().Graph.Lanes)
 	require.NotNil(t, cell)
-	fg, _, _ := cell.Style.Decompose()
-	assert.Equal(t, lanes[0], fg)
+	assert.Equal(t, "["+v.App().Styles.Views().Graph.Lanes[0].String()+"]*", strings.TrimSpace(cell.Text))
 }
 
 func TestCommits_KeepsTheLaneColorAcrossARefresh(t *testing.T) {

@@ -46,6 +46,22 @@ func (g *Graph) Cell(sha string) GraphCell {
 	return g.cells[sha]
 }
 
+// Paint tags each glyph of the commit's graph column with the palette color of the lane it draws, so passing
+// lanes keep their own color on a merge row. An empty palette leaves the glyphs untagged.
+func (g *Graph) Paint(sha string, palette []string) string {
+	cell, ok := g.cells[sha]
+	if !ok || len(palette) == 0 {
+		return cell.Glyphs
+	}
+
+	var b strings.Builder
+	for i, glyph := range cell.Glyphs {
+		b.WriteString("[" + palette[i%len(palette)] + "]" + string(glyph))
+	}
+
+	return b.String()
+}
+
 // laneSet tracks which commit each open lane is drawn towards; an empty target is a free lane.
 type laneSet struct {
 	targets []string

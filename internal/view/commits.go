@@ -331,13 +331,13 @@ func (c *Commits) load() {
 		return
 	}
 	page := commitPage(rows)
-	events, err := commitEvents(page)
+	lanes := c.App().Styles.Views().Graph.Lanes
+	events, err := commitEvents(page, lanes)
 	if err != nil {
 		c.App().Flash().Err(err)
 		return
 	}
-	c.GetTable().SetColorerFn(commitRenderer(page).ColorerFunc())
-	c.GetTable().SetFieldColorer(laneColorer(page, c.App().Styles.Views().Graph.Lanes))
+	c.GetTable().SetColorerFn(commitRenderer(page, lanes).ColorerFunc())
 	c.model.Update(c.tableData(events))
 	c.draw()
 }
@@ -384,23 +384,22 @@ func commitHeader() model1.Header {
 	return append(render.NewCommit(nil).Header(""), model1.HeaderColumn{Name: colOrdinal, Attrs: model1.Attrs{Hide: true}})
 }
 
-// commitRenderer builds the page renderer; the graph column reads its lane index off it.
-func commitRenderer(page []render.CommitRes) *render.Commit {
-	return render.NewCommit(page)
+// commitRenderer builds the page renderer with the skin's lane palette behind the graph column.
+func commitRenderer(page []render.CommitRes, lanes config.Colors) *render.Commit {
+	c := render.NewCommit(page)
+	c.SetLanePalette(laneHexes(lanes))
+
+	return c
 }
 
-// laneColorer paints the graph column from the skin's lane palette, so a reloaded skin recolors without a re-render.
-func laneColorer(page []render.CommitRes, lanes config.Colors) ui.FieldColorerFunc {
-	c := render.NewCommit(page)
-	palette := lanes.Colors()
-
-	return func(row model1.Row, col int) tcell.Color {
-		if col != render.GraphColumn || len(palette) == 0 {
-			return tcell.ColorDefault
-		}
-
-		return palette[c.Lane(row.ID)%len(palette)]
+// laneHexes converts a skin's lane colors to the tview tags the graph column carries.
+func laneHexes(lanes config.Colors) []string {
+	hexes := make([]string, 0, len(lanes))
+	for _, lane := range lanes {
+		hexes = append(hexes, lane.String())
 	}
+
+	return hexes
 }
 
 func commitPage(rows []dao.CommitRow) []render.CommitRes {
@@ -419,13 +418,13 @@ func commitPage(rows []dao.CommitRow) []render.CommitRes {
 	return page
 }
 
-func commitEvents(page []render.CommitRes) (*model1.RowEvents, error) {
+func commitEvents(page []render.CommitRes, lanes config.Colors) (*model1.RowEvents, error) {
 	oo := make([]resource.Object, 0, len(page))
 	for _, res := range page {
 		oo = append(oo, res)
 	}
 	rendered := make(model1.Rows, len(oo))
-	if err := model1.Hydrate("", oo, rendered, render.NewCommit(page)); err != nil {
+	if err := model1.Hydrate("", oo, rendered, commitRenderer(page, lanes)); err != nil {
 		return nil, fmt.Errorf("render commits: %w", err)
 	}
 	ee := make([]model1.RowEvent, 0, len(rendered))
