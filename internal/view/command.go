@@ -4,18 +4,15 @@
 package view
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"regexp"
 	"runtime/debug"
 	"strings"
 	"sync"
 
 	"github.com/bmcszk/g1t/internal/dao"
-	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
@@ -56,6 +53,8 @@ const (
 	// outsideRepoHome is where a bare start lands outside a repository: no git view can read anything there, and the
 	// help screen still renders.
 	outsideRepoHome = string(helpCmdName)
+
+	friendlyNoRepoMsg = "not a git repository, showing help"
 )
 
 // gitCommand is one line of the static command table: an address and the words that reach it.
@@ -200,6 +199,9 @@ func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 
 // xrayCmd opens the commit DAG, or one path's commit history when the argument names a tracked path.
 func (c *Command) xrayCmd(p *cmd.Interpreter, pushCmd bool) error {
+	if c.app.RepoPath() == "" {
+		return c.landOutsideARepo()
+	}
 	arg, ok := p.TopicArg()
 	if !ok {
 		arg = ""
@@ -223,6 +225,10 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 	}
 	if comd != nil {
 		p.Merge(comd)
+	}
+
+	if gvr.IsGit() && c.app.RepoPath() == "" {
+		return c.landOutsideARepo()
 	}
 
 	if gvr.IsGit() {
@@ -297,26 +303,27 @@ func (c *Command) switchNamespace(p *cmd.Interpreter, gvr resource.GVR) error {
 	return nil
 }
 
-// homeCmd picks the view a bare start lands on: the repository history when the session sits in a repo, the
-// directory browser otherwise.
+// homeCmd picks the view a bare start lands on: the repository history when the session reads a repo, the help screen
+// otherwise. The session's repo answer comes first, so a non-repo session never builds a git view.
 func (c *Command) homeCmd() string {
-	if c.inRepo() {
+	if c.app.RepoPath() != "" {
 		return commitShortCmd
 	}
-	c.app.Flash().Warn("not a git repository, showing help")
+	c.warnOutsideRepo()
 
 	return outsideRepoHome
 }
 
-// inRepo reports whether the working directory sits inside a worktree.
-func (*Command) inRepo() bool {
-	wd, err := os.Getwd()
-	if err != nil {
-		return false
-	}
-	_, err = git.OpenWorktree(context.Background(), wd)
+// warnOutsideRepo flashes the one message a non-repo session gets; sitting outside a repository is a normal state.
+func (c *Command) warnOutsideRepo() {
+	c.app.Flash().Warn(friendlyNoRepoMsg)
+}
 
-	return err == nil
+// landOutsideARepo shows that message and opens the help screen, so no git view loader resolves an empty worktree.
+func (c *Command) landOutsideARepo() error {
+	c.warnOutsideRepo()
+
+	return c.app.inject(NewHelp(c.app), true)
 }
 
 // defaultCmd opens the session home view; being inside a repository is the one thing that outranks the
