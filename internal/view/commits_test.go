@@ -280,8 +280,13 @@ func commitRowColor(t *testing.T, screen tcell.SimulationScreen, subject string)
 }
 
 func screenLine(screen tcell.SimulationScreen, y int) string {
+	return drawnLine(screen, y, fixtureWidth)
+}
+
+// drawnLine is one screen row as the terminal shows it, over the given number of columns.
+func drawnLine(screen tcell.SimulationScreen, y, width int) string {
 	var line strings.Builder
-	for x := range fixtureWidth {
+	for x := range width {
 		r, _, _, _ := screen.GetContent(x, y)
 		line.WriteRune(r)
 	}
@@ -547,11 +552,70 @@ func TestCommits_WideningTheViewportRestoresTheFullSubject(t *testing.T) {
 	assert.Equal(t, longSubject, strings.TrimRight(subjectCell(t, v), " "))
 }
 
+func TestCommits_AShortRowCarriesNoMarkerInACutSubjectColumn(t *testing.T) {
+	// given a repo whose newest subject overflows a narrow subject column and whose older subjects do not
+	dir := buildLongSubjectRepo(t)
+	t.Chdir(dir)
+	a := newViewAppWith(t, func(c *config.Config) { c.G1t.UI.EllipsisColor = config.NewColor(ellipsisHex) })
+	v := launchCommitsIn(t, a)
+	table := v.GetTable()
+
+	short := []commitRow{{subject: "commit one", row: commitsRowOf(t, v, "commit one")},
+		{subject: "commit zero", row: commitsRowOf(t, v, "commit zero")}}
+	overflowRow := commitsRowOf(t, v, longSubject[:16])
+
+	// when the viewport is narrow enough that the subject column is the one it cuts
+	table.SetRect(0, 0, narrowSubjectWidth, fixtureHeight)
+	screen := drawTable(t, table, narrowSubjectWidth)
+
+	// then a subject the cut column still holds whole is neither cut nor marked
+	for _, r := range short {
+		assert.Equal(t, r.subject, strings.TrimRight(table.GetCell(r.row, subjectCol).Text, " "))
+		assert.NotContains(t, drawnRowLine(t, screen, table, r.row, narrowSubjectWidth), ellipsisMark)
+	}
+	// and the header over the same column fits the room it gets, so it carries no marker either
+	assert.NotContains(t, table.GetCell(0, subjectCol).Text, ellipsisMark)
+	// while the subject wider than the room ends with exactly one marker, tagged in its own color
+	overflow := table.GetCell(overflowRow, subjectCol).Text
+	assert.True(t, strings.HasSuffix(overflow, "["+ellipsisHex+"::]"+ellipsisMark), overflow)
+	assert.Equal(t, 1, strings.Count(overflow, ellipsisMark), overflow)
+}
+
+func TestCommits_TheNextDrawOfTheSameWidthLeavesTheSameRowsMarked(t *testing.T) {
+	// given a narrow viewport whose subject column is cut, drawn once
+	dir := buildLongSubjectRepo(t)
+	t.Chdir(dir)
+	v := launchCommitsIn(t, newViewApp(t))
+	table := v.GetTable()
+	short := []commitRow{{subject: "commit one", row: commitsRowOf(t, v, "commit one")},
+		{subject: "commit zero", row: commitsRowOf(t, v, "commit zero")}}
+	overflowRow := commitsRowOf(t, v, longSubject[:16])
+	table.SetRect(0, 0, narrowSubjectWidth, fixtureHeight)
+	drawTable(t, table, narrowSubjectWidth)
+
+	// when the same width is drawn again
+	screen := drawTable(t, table, narrowSubjectWidth)
+
+	// then only the subject wider than the room stays marked, once
+	overflow := table.GetCell(overflowRow, subjectCol).Text
+	assert.Equal(t, 1, strings.Count(overflow, ellipsisMark), overflow)
+	// and the short rows are still whole and clean
+	for _, r := range short {
+		assert.Equal(t, r.subject, strings.TrimRight(table.GetCell(r.row, subjectCol).Text, " "))
+		assert.NotContains(t, drawnRowLine(t, screen, table, r.row, narrowSubjectWidth), ellipsisMark)
+	}
+}
+
 // ----------------------------------------------------------------------------
 // Ellipsis helpers...
 
 const (
-	narrowWidth  = 80
+	narrowWidth = 80
+	// narrowSubjectWidth cuts the commits subject column at a width that still holds a short subject whole.
+	narrowSubjectWidth = 30
+	// subjectCol is the SUBJECT column of the commits table.
+	subjectCol = 2
+
 	ellipsisHex  = "#ff00ff"
 	ellipsisMark = "\u2026"
 
@@ -598,7 +662,49 @@ func drawTable(t *testing.T, table *Table, width int) tcell.SimulationScreen {
 func subjectCell(t *testing.T, v *Commits) string {
 	t.Helper()
 
-	return v.GetTable().GetCell(1, 2).Text
+	return v.GetTable().GetCell(1, subjectCol).Text
+}
+
+// commitRow names a commits row and the subject it carries.
+type commitRow struct {
+	subject string
+	row     int
+}
+
+// commitsRowOf is the row index of the commit whose subject starts with prefix: read before a draw cuts the cell.
+func commitsRowOf(t *testing.T, v *Commits, prefix string) int {
+	t.Helper()
+	table := v.GetTable()
+	for row := 1; row < table.GetRowCount(); row++ {
+		cell := table.GetCell(row, subjectCol)
+		if cell != nil && strings.HasPrefix(strings.TrimRight(cell.Text, " "), prefix) {
+			return row
+		}
+	}
+	require.FailNow(t, "no commits row carries the subject "+prefix)
+
+	return 0
+}
+
+// drawnRowLine is the screen line the draw puts a table row on: the header sits on row zero, inside the table.
+func drawnRowLine(t *testing.T, screen tcell.SimulationScreen, table *Table, row, width int) string {
+	t.Helper()
+	_, y0, _, _ := table.GetInnerRect()
+
+	return drawnLine(screen, y0+row, width)
+}
+
+// drawnLineShowing is the drawn screen line that shows text.
+func drawnLineShowing(t *testing.T, screen tcell.SimulationScreen, width int, text string) string {
+	t.Helper()
+	for y := range fixtureHeight {
+		if line := drawnLine(screen, y, width); strings.Contains(line, text) {
+			return line
+		}
+	}
+	require.FailNow(t, "no drawn line shows "+text)
+
+	return ""
 }
 
 // markerCell reports the screen cell the clipped subject row ends on, which is where the marker has to sit.

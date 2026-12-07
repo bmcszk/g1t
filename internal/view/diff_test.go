@@ -769,6 +769,44 @@ func TestDiff_SideBySideFlipPutsAnAdditionOnItsOwnHalf(t *testing.T) {
 	assert.Contains(t, diffSideCells(v), diffSideRow{"", "", "", "", "3", "three"})
 }
 
+func TestDiff_SideBySideMarksOnlyTheRowTheViewportCuts(t *testing.T) {
+	// given a side-by-side patch whose added half holds a 200-cell line beside short ones
+	v := launchWideDiff(t)
+	pressDiffKey(t, v, ui.KeyS)
+	table := v.GetTable()
+	table.SetRect(0, 0, wrapScreenWidth, wrapScreenHeight)
+
+	// when the viewport is drawn
+	screen := drawTable(t, table, wrapScreenWidth)
+
+	// then the row the viewport cuts ends its new half with exactly one marker
+	wide := table.GetCell(diffSideNewRow(t, v, wideLine[:16]), diffSideNewTextCol).Text
+	assert.Equal(t, 1, strings.Count(wide, ellipsisMark), wide)
+	// and the short line next to it keeps its whole text and carries none
+	short := table.GetCell(diffSideNewRow(t, v, "line02"), diffSideNewTextCol).Text
+	assert.Equal(t, "line02", strings.TrimRight(short, " "))
+	assert.NotContains(t, drawnLineShowing(t, screen, wrapScreenWidth, "line02"), ellipsisMark)
+	// and the old half of a hunk header, which holds nothing at this width, is left clean
+	assert.NotContains(t, drawnLineShowing(t, screen, wrapScreenWidth, "@@ -1,4 +1,4 @@"), ellipsisMark)
+}
+
+// diffSideNewTextCol is the TEXT column of the new half in the side-by-side layout.
+const diffSideNewTextCol = 5
+
+// diffSideNewRow is the side-by-side row whose new half starts with text.
+func diffSideNewRow(t *testing.T, v *Diff, text string) int {
+	t.Helper()
+	for row := 1; row < v.GetTable().GetRowCount(); row++ {
+		cell := v.GetTable().GetCell(row, diffSideNewTextCol)
+		if cell != nil && strings.HasPrefix(strings.TrimRight(cell.Text, " "), text) {
+			return row
+		}
+	}
+	require.FailNowf(t, "side-by-side row not found", "text %q", text)
+
+	return 0
+}
+
 func TestDiff_SideBySideFlipKeepsTheCursorOnTheSameHunk(t *testing.T) {
 	// given a three hunk patch with the cursor two rows into the second hunk
 	dir, rev := buildThreeHunkRepo(t)

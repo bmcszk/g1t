@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 
 	"github.com/gdamore/tcell/v2"
@@ -562,20 +563,33 @@ func (t *Table) refit() {
 }
 
 // clipColumns ends the column the viewport cuts with g1t's own marker; left to tview, the mark inherits the cell style
-// and reads as content instead of as an edge.
+// and reads as content instead of as an edge. Every cell of that column is sized to the room the draw keeps for it, so a
+// value the room holds whole is never marked and tview finds nothing left to cut.
 func (t *Table) clipColumns() {
 	edge, left := edgeColumn(t.columnWidths(), t.netWidth())
 	if edge < 0 || left <= 0 {
 		return
 	}
 	mark := t.ellipsisMark()
-	for row := 1; row < t.GetRowCount(); row++ {
+	for row := range t.GetRowCount() {
 		cell := t.GetCell(row, edge)
-		if cell == nil || tview.TaggedStringWidth(cell.Text) <= left {
+		if cell == nil {
 			continue
 		}
-		cell.SetText(render.TruncateMarked(cell.Text, left, mark))
+		cell.SetText(clipText(cell.Text, left, mark))
 	}
+}
+
+// clipText sizes one cell of the cut column to the cells the viewport keeps. The trailing padding a left-aligned column
+// carries is not content: a value the room still holds keeps its whole text and no marker, and only a wider value is cut
+// and ends with the marker.
+func clipText(text string, width int, mark string) string {
+	content := strings.TrimRight(text, " ")
+	if tview.TaggedStringWidth(content) <= width {
+		return Pad(content, width)
+	}
+
+	return render.TruncateMarked(content, width, mark)
 }
 
 // columnWidths reports the widest cell of each column, which is the width the draw gives that column.
