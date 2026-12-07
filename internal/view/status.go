@@ -28,6 +28,19 @@ const (
 	conflictPreview = 40
 )
 
+// Task ranks order this view's menu and help column: the staging family first, then the writes that follow it, then the
+// conflict and op entries, and the read key last. Discard and Amend carry no rank because the danger cluster ends every
+// listing.
+const (
+	statusRankStage = iota + 1
+	statusRankStageAll
+	statusRankCommit
+	statusRankStash
+	statusRankResolve
+	statusRankOpMenu
+	statusRankRead
+)
+
 // Status represents one worktree's staged, unstaged, and untracked changes.
 type Status struct {
 	ResourceViewer
@@ -80,17 +93,17 @@ func (s *Status) bindKeys(aa *ui.KeyActions) {
 	// Space stages the selected path here instead of marking it: staging is this view's primary action.
 	aa.Delete(ui.KeySpace)
 	aa.Bulk(ui.KeyMap{
-		ui.KeySpace:    ui.NewKeyAction("Stage/Unstage", s.toggleStageCmd, true),
-		ui.KeyU:        ui.NewKeyAction("Stage/Unstage", s.toggleStageCmd, true),
-		ui.KeyA:        ui.NewKeyAction("Stage All", s.stageAllCmd, true),
-		ui.KeyC:        ui.NewKeyAction("Commit", s.commitCmd, true),
-		ui.KeyS:        ui.NewKeyAction("Stash", s.stashCmd, true),
-		ui.KeyM:        ui.NewKeyAction("Merge/Rebase Menu", s.opMenuCmd, true),
-		ui.KeyR:        ui.NewKeyAction("Resolve Conflicts", s.resolveCmd, true),
+		ui.KeySpace:    keyActionTask(statusRankStage, "Stage/Unstage", s.toggleStageCmd),
+		ui.KeyU:        keyActionTask(statusRankStage, "Stage/Unstage", s.toggleStageCmd),
+		ui.KeyA:        keyActionTask(statusRankStageAll, "Stage All", s.stageAllCmd),
+		ui.KeyC:        keyActionTask(statusRankCommit, "Commit", s.commitCmd),
+		ui.KeyS:        keyActionTask(statusRankStash, "Stash", s.stashCmd),
+		ui.KeyM:        keyActionTask(statusRankOpMenu, "Merge/Rebase Menu", s.opMenuCmd),
+		ui.KeyR:        keyActionTask(statusRankResolve, "Resolve Conflicts", s.resolveCmd),
 		ui.KeyShiftD:   keyActionDanger("Discard", s.discardCmd),
 		ui.KeyShiftE:   keyActionDanger("Amend", s.amendCmd),
-		ui.KeyShiftR:   ui.NewKeyAction("Undo Resolution", s.undoResolveCmd, true),
-		tcell.KeyEnter: ui.NewKeyAction("View Diff (full path)", s.diffCmd, true),
+		ui.KeyShiftR:   keyActionTask(statusRankResolve, "Undo Resolution", s.undoResolveCmd),
+		tcell.KeyEnter: keyActionTask(statusRankRead, "View Diff (full path)", s.diffCmd),
 	})
 }
 

@@ -317,6 +317,75 @@ func TestHelp_HintsCoverEveryGitViewBinding(t *testing.T) {
 	}
 }
 
+// TestHelp_ListsEachGitViewHintsInTaskOrder pins the order the menu column and the Help RESOURCE column draw: the keys
+// of one task sit together, the blocks follow the view's own task order, the chrome hints the table binds trail them, and
+// the danger cluster still ends the listing. Alphabetical-by-description sort scattered these keys (the status stage
+// family came out as Stage All / Stage/Unstage / Stash four rows apart); the keys themselves are untouched.
+func TestHelp_ListsEachGitViewHintsInTaskOrder(t *testing.T) {
+	// given every view whose keys carry a task rank
+	ctx := makeCtx(t)
+	ww := map[resource.GVR][]string{
+		"git/commits": {
+			tcell.KeyNames[tcell.KeyEnter], tcell.KeyNames[ui.KeyT],
+			tcell.KeyNames[ui.KeyShiftC], tcell.KeyNames[ui.KeyShiftV],
+			tcell.KeyNames[ui.KeyZ],
+			tcell.KeyNames[ui.KeyHelp],
+			tcell.KeyNames[ui.KeyShiftD], tcell.KeyNames[ui.KeyShiftF],
+			tcell.KeyNames[ui.KeyShiftG], tcell.KeyNames[ui.KeyShiftH],
+		},
+		"git/status": {
+			tcell.KeyNames[ui.KeySpace], tcell.KeyNames[ui.KeyU],
+			tcell.KeyNames[ui.KeyA], tcell.KeyNames[ui.KeyC], tcell.KeyNames[ui.KeyS],
+			tcell.KeyNames[ui.KeyR], tcell.KeyNames[ui.KeyShiftR],
+			tcell.KeyNames[ui.KeyM],
+			tcell.KeyNames[tcell.KeyEnter],
+			tcell.KeyNames[ui.KeyHelp],
+			tcell.KeyNames[ui.KeyShiftD], tcell.KeyNames[ui.KeyShiftE],
+		},
+		"git/branches": {
+			tcell.KeyNames[ui.KeySpace], tcell.KeyNames[tcell.KeyEnter],
+			tcell.KeyNames[ui.KeyN], tcell.KeyNames[ui.KeyShiftR],
+			tcell.KeyNames[ui.KeyU], tcell.KeyNames[ui.KeyShiftM],
+			tcell.KeyNames[ui.KeyHelp],
+			tcell.KeyNames[ui.KeyShiftD],
+		},
+		"git/diff": {
+			tcell.KeyNames[tcell.KeyLeft], tcell.KeyNames[tcell.KeyRight],
+			tcell.KeyNames[ui.KeyLeftBracket], tcell.KeyNames[ui.KeyRightBracket],
+			tcell.KeyNames[ui.KeySpace], tcell.KeyNames[ui.KeyA],
+			tcell.KeyNames[ui.KeyV], tcell.KeyNames[ui.KeyT],
+			tcell.KeyNames[ui.KeyX], tcell.KeyNames[ui.KeyShiftW],
+			tcell.KeyNames[ui.KeyS], tcell.KeyNames[ui.KeyW], tcell.KeyNames[ui.KeyL],
+			tcell.KeyNames[ui.KeyHelp],
+		},
+	}
+
+	for gvr, want := range ww {
+		t.Run(string(gvr), func(t *testing.T) {
+			// when
+			got := visibleMnemonics(t, initGitView(t, ctx, gvr))
+
+			// then
+			assert.Equal(t, want, got)
+		})
+	}
+}
+
+// visibleMnemonics lists the mnemonics the view draws in the menu and in the Help RESOURCE column, in listing order.
+func visibleMnemonics(t *testing.T, v view.ResourceViewer) []string {
+	t.Helper()
+	hh := v.Hints()
+	sort.Sort(hh)
+	kk := make([]string, 0, len(hh))
+	for _, h := range hh {
+		if h.Visible {
+			kk = append(kk, h.Mnemonic)
+		}
+	}
+
+	return kk
+}
+
 func hintMnemonics(t *testing.T, v view.ResourceViewer) []string {
 	t.Helper()
 	kk := make([]string, 0, len(v.Hints()))

@@ -51,6 +51,19 @@ const (
 	diffFileHdrText = "diff --git "
 )
 
+// Task ranks order this view's menu and help column: the hunk walk, the context knob, then the staging family, then the
+// display toggles. Prev and Next keep separate ranks because description order would print them backwards.
+const (
+	diffRankPrevHunk = iota + 1
+	diffRankNextHunk
+	diffRankContext
+	diffRankStage
+	diffRankHunkMode
+	diffRankRangeSelect
+	diffRankStaged
+	diffRankDisplay
+)
+
 var diffContextSteps = []int{-1, 1, 3, 5, 10, 20}
 
 // Diff represents one commit's patch or one path's worktree patch, one patch line per row. A row is also the unit of
@@ -154,19 +167,19 @@ func (d *Diff) Start() {
 func (d *Diff) bindKeys(aa *ui.KeyActions) {
 	aa.Delete(tcell.KeyEnter, ui.KeySpace, ui.KeyV)
 	aa.Bulk(ui.KeyMap{
-		tcell.KeyLeft:      ui.NewKeyAction("Prev Hunk", d.prevHunkCmd, true),
-		tcell.KeyRight:     ui.NewKeyAction("Next Hunk", d.nextHunkCmd, true),
-		ui.KeySpace:        ui.NewKeyActionWithOpts("Stage/Unstage", d.stageCmd, ui.ActionOpts{Visible: true, Applies: d.stageable}),
-		ui.KeyV:            ui.NewKeyActionWithOpts("Range Select", d.spanMarkCmd, ui.ActionOpts{Visible: true, Applies: d.stageable}),
-		ui.KeyA:            ui.NewKeyActionWithOpts("Hunk/Line Mode", d.toggleLineModeCmd, ui.ActionOpts{Visible: true, Applies: d.stageable}),
-		ui.KeyLeftBracket:  ui.NewKeyAction("Less Context", d.lessContextCmd, true),
-		ui.KeyRightBracket: ui.NewKeyAction("More Context", d.moreContextCmd, true),
-		ui.KeyW:            ui.NewKeyAction("Word Diff", d.wordDiffCmd, true),
-		ui.KeyShiftW:       ui.NewKeyAction("Ignore Whitespace", d.ignoreSpaceCmd, true),
-		ui.KeyT:            ui.NewKeyActionWithOpts("Staged/Unstaged", d.stagedCmd, ui.ActionOpts{Visible: true, Applies: d.stageable}),
-		ui.KeyS:            ui.NewKeyAction("Side-by-side", d.sideCmd, true),
-		ui.KeyX:            ui.NewKeyAction("Expand (full line)", d.expandCmd, true),
-		ui.KeyL:            ui.NewKeyAction("Wrap Lines", d.wrapCmd, true),
+		tcell.KeyLeft:      keyActionTask(diffRankPrevHunk, "Prev Hunk", d.prevHunkCmd),
+		tcell.KeyRight:     keyActionTask(diffRankNextHunk, "Next Hunk", d.nextHunkCmd),
+		ui.KeySpace:        keyActionTaskWhen(diffRankStage, "Stage/Unstage", d.stageCmd, d.stageable),
+		ui.KeyV:            keyActionTaskWhen(diffRankRangeSelect, "Range Select", d.spanMarkCmd, d.stageable),
+		ui.KeyA:            keyActionTaskWhen(diffRankHunkMode, "Hunk/Line Mode", d.toggleLineModeCmd, d.stageable),
+		ui.KeyLeftBracket:  keyActionTask(diffRankContext, "Less Context", d.lessContextCmd),
+		ui.KeyRightBracket: keyActionTask(diffRankContext, "More Context", d.moreContextCmd),
+		ui.KeyW:            keyActionTask(diffRankDisplay, "Word Diff", d.wordDiffCmd),
+		ui.KeyShiftW:       keyActionTask(diffRankDisplay, "Ignore Whitespace", d.ignoreSpaceCmd),
+		ui.KeyT:            keyActionTaskWhen(diffRankStaged, "Staged/Unstaged", d.stagedCmd, d.stageable),
+		ui.KeyS:            keyActionTask(diffRankDisplay, "Side-by-side", d.sideCmd),
+		ui.KeyX:            keyActionTask(diffRankDisplay, "Expand (full line)", d.expandCmd),
+		ui.KeyL:            keyActionTask(diffRankDisplay, "Wrap Lines", d.wrapCmd),
 	})
 }
 
