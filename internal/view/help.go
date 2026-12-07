@@ -51,9 +51,9 @@ type actor interface {
 type Help struct {
 	*Table
 
-	styles                   *config.Styles
-	hints                    HelpFunc
-	maxKey, maxDesc, maxRows int
+	styles  *config.Styles
+	hints   HelpFunc
+	maxRows int
 }
 
 // helpSection is one titled pair of columns of the help view: the keys on the left, their descriptions on the right.
@@ -122,10 +122,33 @@ func (h *Help) build() {
 	h.Clear()
 
 	ss := h.sections()
-	h.measure(ss)
+	h.maxRows = sectionRows(ss)
 	for i, s := range ss {
-		h.addSection(i*2, s.title, s.hints)
+		keyWidth, descWidth := hintWidths(s.hints)
+		h.addSection(i*2, s.title, s.hints, keyWidth, descWidth)
 	}
+}
+
+// sectionRows is the hint count of the tallest section, which pads every column to the height of that one.
+func sectionRows(ss []helpSection) int {
+	var rows int
+	for _, s := range ss {
+		rows = max(rows, len(s.hints))
+	}
+
+	return rows
+}
+
+// hintWidths sizes one section's key and description columns to its own widest hint, so a long description in one
+// column cannot push every later column off a narrow terminal. The extra key cell is the gap before the description;
+// the table adds one more between the columns.
+func hintWidths(hh model.MenuHints) (keyWidth, descWidth int) {
+	for _, hint := range hh {
+		keyWidth = max(keyWidth, len(ui.ToMnemonic(hint.Mnemonic)))
+		descWidth = max(descWidth, len(hint.Display()))
+	}
+
+	return keyWidth + 1, descWidth
 }
 
 // sections lays the help out as columns in reading order: the keys of the view on top, then the keys every table
@@ -148,20 +171,6 @@ func (h *Help) sections() []helpSection {
 	}
 
 	return ss
-}
-
-// measure sizes the row count and the two cell widths to the widest hint of every section, so no column truncates the
-// key or the description a wider section carries.
-func (h *Help) measure(ss []helpSection) {
-	h.maxRows, h.maxKey, h.maxDesc = 0, 0, 0
-	for _, s := range ss {
-		h.maxRows = max(h.maxRows, len(s.hints))
-		for _, hint := range s.hints {
-			h.maxKey = max(h.maxKey, len(ui.ToMnemonic(hint.Mnemonic)))
-			h.maxDesc = max(h.maxDesc, len(hint.Display()))
-		}
-	}
-	h.maxKey += 2
 }
 
 func (*Help) showNav() model.MenuHints {
@@ -301,12 +310,12 @@ func (h *Help) resetTitle() {
 }
 
 func (h *Help) addSpacer(c int) {
-	cell := tview.NewTableCell(render.Pad("", h.maxKey))
+	cell := tview.NewTableCell("")
 	cell.SetExpansion(1)
 	h.SetCell(0, c, cell)
 }
 
-func (h *Help) addSection(c int, title string, hh model.MenuHints) {
+func (h *Help) addSection(c int, title string, hh model.MenuHints, keyWidth, descWidth int) {
 	row := 0
 	h.SetCell(row, c, h.titleCell(title))
 	h.addSpacer(c + 1)
@@ -314,9 +323,9 @@ func (h *Help) addSection(c int, title string, hh model.MenuHints) {
 
 	for _, hint := range hh {
 		col := c
-		h.SetCell(row, col, padCellWithRef(ui.ToMnemonic(hint.Mnemonic), h.maxKey, hint.Mnemonic))
+		h.SetCell(row, col, padCellWithRef(ui.ToMnemonic(hint.Mnemonic), keyWidth, hint.Mnemonic))
 		col++
-		h.SetCell(row, col, padCell(hint.Display(), h.maxDesc))
+		h.SetCell(row, col, padCell(hint.Display(), descWidth))
 		row++
 	}
 
@@ -326,9 +335,9 @@ func (h *Help) addSection(c int, title string, hh model.MenuHints) {
 
 	for i := h.maxRows - len(hh); i > 0; i-- {
 		col := c
-		h.SetCell(row, col, padCell("", h.maxKey))
+		h.SetCell(row, col, padCell("", keyWidth))
 		col++
-		h.SetCell(row, col, padCell("", h.maxDesc))
+		h.SetCell(row, col, padCell("", descWidth))
 		row++
 	}
 }
