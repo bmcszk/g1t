@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
@@ -78,7 +79,7 @@ func TestLogoArt_FitsTheHeaderFootprint(t *testing.T) {
 }
 
 func TestNewLogoView(t *testing.T) {
-	v := ui.NewLogo(config.NewStyles())
+	v := newLogoTestLogo(config.NewStyles(), true)
 	v.Reset()
 
 	assert.Equal(t, expectedLogoText("#ffa500"), v.Logo().GetText(false))
@@ -86,7 +87,7 @@ func TestNewLogoView(t *testing.T) {
 }
 
 func TestLogoCustomArt(t *testing.T) {
-	v := ui.NewLogo(config.NewStyles())
+	v := newLogoTestLogo(config.NewStyles(), true)
 	v.SetLogo("AB\n C")
 
 	assert.Equal(t, "[#ffa500::b]AB\n[#ffa500::b] C", v.Logo().GetText(false))
@@ -109,7 +110,7 @@ func TestLogoRendering(t *testing.T) {
 			require.NoError(t, screen.Init())
 			defer screen.Fini()
 			screen.SetSize(ui.LogoWidth, ui.LogoArtHeight+1)
-			v := ui.NewLogo(config.NewStyles())
+			v := newLogoTestLogo(config.NewStyles(), true)
 			v.SetRect(0, 0, ui.LogoWidth, ui.LogoArtHeight+1)
 			v.SetLogo(tc.art)
 			v.Draw(screen)
@@ -134,7 +135,7 @@ func TestLogoWideRunesAndCombiningCharacters(t *testing.T) {
 	require.NoError(t, screen.Init())
 	defer screen.Fini()
 	screen.SetSize(ui.LogoWidth, ui.LogoArtHeight+1)
-	v := ui.NewLogo(config.NewStyles())
+	v := newLogoTestLogo(config.NewStyles(), true)
 	v.SetRect(0, 0, ui.LogoWidth, ui.LogoArtHeight+1)
 	v.SetLogo(strings.Repeat("\u754c", 13) + "X\ne\u0301\t\u754c")
 	v.Draw(screen)
@@ -155,7 +156,7 @@ func TestLogoFixedFootprint(t *testing.T) {
 	require.NoError(t, screen.Init())
 	defer screen.Fini()
 	screen.SetSize(ui.LogoWidth, ui.LogoArtHeight+1)
-	v := ui.NewLogo(config.NewStyles())
+	v := newLogoTestLogo(config.NewStyles(), true)
 	v.SetLogo("A\nB\nC\nD")
 	v.Info("status")
 	v.SetRect(0, 0, ui.LogoWidth, ui.LogoArtHeight+1)
@@ -171,7 +172,7 @@ func TestLogoFixedFootprint(t *testing.T) {
 
 func TestLogoConcurrentUpdates(t *testing.T) {
 	styles := config.NewStyles()
-	v := ui.NewLogo(styles)
+	v := newLogoTestLogo(styles, true)
 	screen := tcell.NewSimulationScreen("UTF-8")
 	require.NoError(t, screen.Init())
 	defer screen.Fini()
@@ -195,7 +196,7 @@ func TestLogoConcurrentUpdates(t *testing.T) {
 }
 
 func TestLogoCustomArtFallsBack(t *testing.T) {
-	v := ui.NewLogo(config.NewStyles())
+	v := newLogoTestLogo(config.NewStyles(), true)
 	v.SetLogo(" \n\t\n")
 
 	assert.Equal(t, expectedLogoText("#ffa500"), v.Logo().GetText(false))
@@ -208,21 +209,21 @@ func TestLogoStatus(t *testing.T) {
 		"info": {
 			expectedLogoText("#008000"),
 			"blee",
-			"[#ffffff::b]blee",
+			"[#ffffff::b]i blee",
 		},
 		"warn": {
 			expectedLogoText("#c71585"),
 			"blee",
-			"[#ffffff::b]blee",
+			"[#ffffff::b]! blee",
 		},
 		"err": {
 			expectedLogoText("#ff0000"),
 			"blee",
-			"[#ffffff::b]blee",
+			"[#ffffff::b]x blee",
 		},
 	}
 
-	v := ui.NewLogo(config.NewStyles())
+	v := newLogoTestLogo(config.NewStyles(), true)
 	for n := range uu {
 		k, u := n, uu[n]
 		t.Run(k, func(t *testing.T) {
@@ -236,6 +237,92 @@ func TestLogoStatus(t *testing.T) {
 			}
 			assert.Equal(t, u.logo, v.Logo().GetText(false))
 			assert.Equal(t, u.e, v.Status().GetText(false))
+		})
+	}
+}
+
+// newLogoTestLogo builds the logo over an app so the terminal's icon mode is readable, as it is for the flash bar and
+// the collapsed indicator.
+func newLogoTestLogo(styles *config.Styles, noIcons bool) *ui.Logo {
+	app := ui.NewApp(config.NewConfig(), "test")
+	app.Config.G1t.UI.NoIcons = noIcons
+
+	return ui.NewLogo(app, styles)
+}
+
+func showLogoLevel(l *ui.Logo, lvl model.FlashLevel, msg string) {
+	switch lvl {
+	case model.FlashWarn:
+		l.Warn(msg)
+	case model.FlashErr:
+		l.Err(msg)
+	default:
+		l.Info(msg)
+	}
+}
+
+// TestLogoStatus_SpeaksTheBarVocabulary pins the logo flash to the vocabulary all three surfaces share (g1t-h6of,
+// 2026-12-07): the bottom bar's glyph in front of the message. The logo drew skin colors but no glyph, so on the
+// header surface a warning and an error differed by color only.
+func TestLogoStatus_SpeaksTheBarVocabulary(t *testing.T) {
+	for name, tc := range map[string]struct {
+		level model.FlashLevel
+		want  string
+	}{
+		"info": {level: model.FlashInfo, want: "[#ffffff::b]i blee"},
+		"warn": {level: model.FlashWarn, want: "[#ffffff::b]! blee"},
+		"err":  {level: model.FlashErr, want: "[#ffffff::b]x blee"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			// given a logo on a terminal without a nerd font
+			v := newLogoTestLogo(config.NewStyles(), true)
+
+			// when that level flashes
+			showLogoLevel(v, tc.level, "blee")
+
+			// then the status line reads exactly like the bottom bar's line
+			assert.Equal(t, tc.want, v.Status().GetText(false))
+		})
+	}
+}
+
+// TestLogoStatus_GlyphFollowsTheIconMode pins the logo's glyph to the same icon mode switch the bottom bar reads
+// (g1t-h6of, 2026-12-07): a nerd-font terminal gets the icon, every other terminal the ASCII fallback.
+func TestLogoStatus_GlyphFollowsTheIconMode(t *testing.T) {
+	// given a logo on a nerd-font terminal
+	v := newLogoTestLogo(config.NewStyles(), false)
+
+	// when a warning flashes
+	v.Warn("blee")
+
+	// then the nerd glyph leads the message
+	assert.Equal(t, "[#ffffff::b]\uea6c blee", v.Status().GetText(false))
+}
+
+// TestLogoStatus_LevelColorsComeFromTheSkin pins the logo flash's level color to the skin entries (g1t-h6of,
+// 2026-12-07), the same three entries the bar and the indicator read.
+func TestLogoStatus_LevelColorsComeFromTheSkin(t *testing.T) {
+	// given a skin whose three flash entries carry values the stock palette never uses
+	styles := config.NewStyles()
+	styles.G1t.Body.LogoColorInfo = "#010101"
+	styles.G1t.Body.LogoColorWarn = "#020202"
+	styles.G1t.Body.LogoColorError = "#030303"
+	v := newLogoTestLogo(styles, true)
+
+	// when each level flashes
+	// then the status band carries that level's skin entry
+	for name, tc := range map[string]struct {
+		level model.FlashLevel
+		want  string
+	}{
+		"info": {level: model.FlashInfo, want: "#010101"},
+		"warn": {level: model.FlashWarn, want: "#020202"},
+		"err":  {level: model.FlashErr, want: "#030303"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			showLogoLevel(v, tc.level, "blee")
+
+			assert.Equal(t, config.Color(tc.want).Color(), v.Status().GetBackgroundColor())
 		})
 	}
 }

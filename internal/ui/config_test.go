@@ -95,7 +95,7 @@ func TestRefreshStylesBlankLogoFallsBackToStockArt(t *testing.T) {
 	cfg.RefreshStyles(s)
 
 	// then the stock banner is drawn instead
-	stock := ui.NewLogo(cfg.Styles).Logo().GetText(false)
+	stock := ui.NewLogo(ui.NewApp(config.NewConfig(), ""), cfg.Styles).Logo().GetText(false)
 	assert.Equal(t, stock, s.Logo().Logo().GetText(false))
 }
 
@@ -133,7 +133,7 @@ type synchronizer struct {
 }
 
 func newMockSynchronizer(styles *config.Styles) synchronizer {
-	return synchronizer{logo: ui.NewLogo(styles), changes: new(atomic.Int32)}
+	return synchronizer{logo: ui.NewLogo(ui.NewApp(config.NewConfig(), ""), styles), changes: new(atomic.Int32)}
 }
 
 func (s synchronizer) ConfigChanged() { s.changes.Add(1) }
