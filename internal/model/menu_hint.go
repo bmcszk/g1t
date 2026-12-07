@@ -50,8 +50,15 @@ func (h MenuHints) Swap(i, j int) {
 	h[i], h[j] = h[j], h[i]
 }
 
-// Less returns true if first hint is less than second.
+// Less returns true if first hint is less than second. Hints that destroy work sort after the clean ones and in key
+// order, so a view lists its destructive keys as one cluster at the end of the menu and of the help column.
 func (h MenuHints) Less(i, j int) bool {
+	if h[i].Dangerous != h[j].Dangerous {
+		return h[j].Dangerous
+	}
+	if h[i].Dangerous {
+		return h[i].Mnemonic < h[j].Mnemonic
+	}
 	n, err1 := strconv.Atoi(h[i].Mnemonic)
 	m, err2 := strconv.Atoi(h[j].Mnemonic)
 	if err1 == nil && err2 == nil {

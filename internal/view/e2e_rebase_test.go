@@ -29,7 +29,7 @@ func TestRecordedScript_RebaseFromTheCommitsView(t *testing.T) {
 	e.awaitRows(4)
 	setSequenceEditor(e, editor)
 	e.Run(keyEvent(tcell.KeyDown))
-	e.Run(runeEvent(ui.KeyE))
+	e.Run(runeEvent(ui.KeyShiftD))
 
 	// then git replays the history above that commit and the app says so
 	e.await("the rebase to finish", func() bool { return lastReflogOf(e.t, dir) == "rebase (finish): returning to refs/heads/main" })
@@ -48,7 +48,7 @@ func TestRecordedScript_RebaseDirtyTreeIsRefused(t *testing.T) {
 	before := lastReflogOf(e.t, dir)
 
 	// when e runs over the dirty tree
-	e.Run(runeEvent(ui.KeyE))
+	e.Run(runeEvent(ui.KeyShiftD))
 
 	// then the view refuses and the history did not move
 	e.awaitScreen("commit or stash")
@@ -67,7 +67,7 @@ func TestRecordedScript_ConflictLandsOnStatusAndCompletesThroughTheMenu(t *testi
 	// when the editor drops the commit the next one was written on, so that next commit no longer applies
 	setSequenceEditor(e, recordedSequenceEditor(t, dropFirst))
 	e.Run(keyEvent(tcell.KeyDown), keyEvent(tcell.KeyDown))
-	e.Run(runeEvent(ui.KeyE))
+	e.Run(runeEvent(ui.KeyShiftD))
 
 	// then the conflict lands the user on the status view with the operation banner
 	e.awaitView(string(statusCmd))

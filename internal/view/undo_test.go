@@ -150,7 +150,7 @@ func TestStashes_ZAfterADropSaysCannotUndo(t *testing.T) {
 	t.Chdir(dir)
 	v := launchStashes(t)
 	v.deps = (&fakeAnswers{confirm: true}).deps()
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 	require.Equal(t, 0, stashCount(t, dir))
 
 	// when z tries to take the drop back
@@ -168,7 +168,7 @@ func TestBranches_ZAfterADeleteSaysCannotUndo(t *testing.T) {
 	v := launchBranches(t)
 	v.deps = (&fakeAnswers{confirm: true}).deps()
 	selectBranch(t, v, "dev")
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 	require.NotContains(t, localBranchesOf(t, dir), "dev")
 
 	// when z tries to take the delete back

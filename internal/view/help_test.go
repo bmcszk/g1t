@@ -5,6 +5,8 @@ package view_test
 
 import (
 	"context"
+	"path/filepath"
+	"sort"
 	"strings"
 	"testing"
 
@@ -59,7 +61,7 @@ func TestHelp_MarksTheBindingsThatDestroyWork(t *testing.T) {
 	vv := helpColumn(t, h, 0)
 
 	// then
-	assert.Equal(t, "! Discard", vv["<d>"])
+	assert.Equal(t, "! Discard", vv["<shift-d>"])
 }
 
 func helpColumn(t *testing.T, h *view.Help, col int) map[string]string {
@@ -87,16 +89,16 @@ func TestHelp_OnlyTheDestructiveGitKeysAreMarkedDangerous(t *testing.T) {
 		gvr  resource.GVR
 		want []string
 	}{
-		"commits":         {gvr: "git/commits"},
+		"commits":         {gvr: "git/commits", want: []string{"Shift-D", "Shift-E", "Shift-F", "Shift-G", "Shift-H"}},
 		"diff":            {gvr: "git/diff"},
-		"status":          {gvr: "git/status", want: []string{"d"}},
-		"branches":        {gvr: "git/branches", want: []string{"d"}},
-		"remotes":         {gvr: "git/remotes"},
-		"remote-branches": {gvr: "git/remote-branches"},
-		"worktrees":       {gvr: "git/worktrees", want: []string{"d", "p"}},
-		"tags":            {gvr: "git/tags", want: []string{"d"}},
-		"stashes":         {gvr: "git/stashes", want: []string{"d"}},
-		"reflog":          {gvr: "git/reflog", want: []string{"r"}},
+		"status":          {gvr: "git/status", want: []string{"Shift-D", "Shift-E"}},
+		"branches":        {gvr: "git/branches", want: []string{"Shift-D"}},
+		"remotes":         {gvr: "git/remotes", want: []string{"Shift-D"}},
+		"remote-branches": {gvr: "git/remote-branches", want: []string{"Shift-D"}},
+		"worktrees":       {gvr: "git/worktrees", want: []string{"Shift-D", "Shift-E"}},
+		"tags":            {gvr: "git/tags", want: []string{"Shift-D"}},
+		"stashes":         {gvr: "git/stashes", want: []string{"Shift-D"}},
+		"reflog":          {gvr: "git/reflog", want: []string{"Shift-D"}},
 		"tree":            {gvr: "git/tree"},
 		"blob":            {gvr: "git/blob"},
 		"blame":           {gvr: "git/blame"},
@@ -127,6 +129,123 @@ var gitViews = map[resource.GVR]func(resource.GVR) view.ResourceViewer{
 	"git/blob":            view.NewBlob,
 	"git/blame":           view.NewBlame,
 	"git/worktrees":       view.NewWorktrees,
+}
+
+// TestHelp_ShippedPluginsStayOutOfTheDangerRegion pins the collision fix: a plugin bound inside the Shift-D … Shift-H
+// region loses its key to the built-in destructive action and the session warns that the plugin file failed to load, so
+// the shipped examples stay outside that region.
+func TestHelp_ShippedPluginsStayOutOfTheDangerRegion(t *testing.T) {
+	// given every shipped plugin example
+	paths, err := filepath.Glob("../../plugins/*.yaml")
+	require.NoError(t, err)
+	require.NotEmpty(t, paths)
+
+	for _, path := range paths {
+		plugins := config.NewPlugins()
+		require.NoError(t, plugins.Load(path, false), path)
+
+		// when
+		for name, p := range plugins.Plugins {
+			// then
+			assert.Falsef(t, inDangerRegion(p.ShortCut), "%s: %s binds %s inside the danger region", path, name, p.ShortCut)
+		}
+	}
+}
+
+// inDangerRegion reports whether a shortcut falls in the Shift-D … Shift-H keys that destroy work.
+func inDangerRegion(shortCut string) bool {
+	const prefix = "Shift-"
+	if len(shortCut) != len(prefix)+1 || !strings.HasPrefix(shortCut, prefix) {
+		return false
+	}
+	letter := shortCut[len(prefix)]
+
+	return letter >= 'D' && letter <= 'H'
+}
+
+// TestHelp_EveryDestructiveBindingIsAShiftKeyInOneCluster pins the owner rule on every git view: a key that destroys
+// work carries a Shift or Ctrl modifier, a view's destructive keys are one run of adjacent keys, that run is the same
+// region in every view, and it is grouped together at the end of the menu/hint order. A new destructive binding
+// therefore cannot land on a bare letter, cannot scatter, and cannot hide among the clean keys.
+func TestHelp_EveryDestructiveBindingIsAShiftKeyInOneCluster(t *testing.T) {
+	// given one session holding every git view
+	ctx := makeCtx(t)
+
+	for gvr := range gitViews {
+		t.Run(string(gvr), func(t *testing.T) {
+			// when
+			v := initGitView(t, ctx, gvr)
+			kk := dangerousKeyCodes(t, v)
+
+			// then
+			requireDangerCluster(t, gvr, kk)
+			requireDangerHintsGrouped(t, gvr, v, len(kk))
+		})
+	}
+}
+
+// dangerousKeyCodes lists the keys bound to a destructive action of the view, ascending.
+func dangerousKeyCodes(t *testing.T, v view.ResourceViewer) []tcell.Key {
+	t.Helper()
+	var kk []tcell.Key
+	v.Actions().Range(func(k tcell.Key, a ui.KeyAction) {
+		if a.Opts.Dangerous && !a.Opts.Shared && !a.Opts.Plugin {
+			kk = append(kk, k)
+		}
+	})
+	sort.Slice(kk, func(i, j int) bool { return kk[i] < kk[j] })
+
+	return kk
+}
+
+// requireDangerCluster refuses a destructive key outside the Shift/Ctrl bands, a cluster that starts anywhere but
+// Shift-D, and two destructive keys that are not neighbors.
+func requireDangerCluster(t *testing.T, gvr resource.GVR, kk []tcell.Key) {
+	t.Helper()
+	if len(kk) == 0 {
+		return
+	}
+	for _, k := range kk {
+		shifted := k >= ui.KeyShiftA && k <= ui.KeyShiftZ
+		controlled := k >= ui.KeyCtrlSpace && k <= ui.KeyCtrlBackslash
+		if !shifted && !controlled {
+			t.Fatalf("%s binds a destructive action to <%s>: it needs a Shift or Ctrl modifier", gvr, tcell.KeyNames[k])
+		}
+	}
+	if kk[0] != ui.KeyShiftD {
+		t.Fatalf("%s starts its destructive cluster at <%s>, want <Shift-D>", gvr, tcell.KeyNames[kk[0]])
+	}
+	for i := 1; i < len(kk); i++ {
+		if kk[i] != kk[i-1]+1 {
+			t.Fatalf("%s destructive keys <%s> and <%s> are not adjacent",
+				gvr, tcell.KeyNames[kk[i-1]], tcell.KeyNames[kk[i]])
+		}
+	}
+}
+
+// requireDangerHintsGrouped refuses a listing where a clean key sits between two destructive ones, or where the group
+// is listed out of key order, which is what the menu and the help RESOURCE column both draw.
+func requireDangerHintsGrouped(t *testing.T, gvr resource.GVR, v view.ResourceViewer, want int) {
+	t.Helper()
+	hh := v.Hints()
+	sort.Sort(hh)
+	first := len(hh)
+	for i, h := range hh {
+		if h.Dangerous {
+			first = i
+
+			break
+		}
+	}
+	if got := len(hh) - first; got != want {
+		t.Fatalf("%s lists %d destructive hints, %d bound: the group is split", gvr, got, want)
+	}
+	for i := first + 1; i < len(hh); i++ {
+		if hh[i].Mnemonic < hh[i-1].Mnemonic {
+			t.Fatalf("%s lists its destructive cluster out of order: <%s> before <%s>",
+				gvr, hh[i-1].Mnemonic, hh[i].Mnemonic)
+		}
+	}
 }
 
 func initGitView(t *testing.T, ctx context.Context, gvr resource.GVR) view.ResourceViewer {
@@ -168,19 +287,19 @@ func TestHelp_HintsCoverEveryGitViewBinding(t *testing.T) {
 	// given
 	ctx := makeCtx(t)
 	uu := map[resource.GVR][]tcell.Key{
-		"git/commits":         {ui.KeyZ, ui.KeyT, ui.KeyE, ui.KeyI, tcell.KeyEnter},
+		"git/commits":         {ui.KeyZ, ui.KeyT, ui.KeyShiftD, ui.KeyShiftE, ui.KeyShiftF, ui.KeyShiftG, ui.KeyShiftH, ui.KeyShiftC, ui.KeyShiftV, tcell.KeyEnter},
 		"git/diff":            {tcell.KeyLeft, tcell.KeyRight, ui.KeyLeftBracket, ui.KeyRightBracket, ui.KeyW, ui.KeyShiftW, ui.KeyT, ui.KeyS, ui.KeyX, ui.KeyL},
-		"git/status":          {ui.KeySpace, ui.KeyU, ui.KeyA, ui.KeyD, ui.KeyC, ui.KeyShiftA, ui.KeyS, tcell.KeyEnter},
-		"git/branches":        {ui.KeySpace, ui.KeyN, ui.KeyD, ui.KeyShiftR, ui.KeyU, tcell.KeyEnter},
-		"git/remotes":         {ui.KeyF, ui.KeyP, ui.KeyShiftF, tcell.KeyEnter, ui.KeyX},
-		"git/remote-branches": {ui.KeySpace, ui.KeyF, ui.KeyShiftF, ui.KeyU, tcell.KeyEnter, ui.KeyX},
-		"git/tags":            {ui.KeySpace, ui.KeyN, ui.KeyD, ui.KeyP, tcell.KeyEnter},
-		"git/stashes":         {ui.KeySpace, ui.KeyG, ui.KeyD, ui.KeyN, tcell.KeyEnter},
-		"git/reflog":          {ui.KeySpace, ui.KeyR, tcell.KeyEnter},
+		"git/status":          {ui.KeySpace, ui.KeyU, ui.KeyA, ui.KeyShiftD, ui.KeyC, ui.KeyShiftE, ui.KeyS, ui.KeyM, ui.KeyR, ui.KeyShiftR, tcell.KeyEnter},
+		"git/branches":        {ui.KeySpace, ui.KeyN, ui.KeyShiftD, ui.KeyShiftR, ui.KeyU, ui.KeyShiftM, tcell.KeyEnter},
+		"git/remotes":         {ui.KeyF, ui.KeyP, ui.KeyShiftD, tcell.KeyEnter, ui.KeyX},
+		"git/remote-branches": {ui.KeySpace, ui.KeyF, ui.KeyShiftD, ui.KeyU, tcell.KeyEnter, ui.KeyX},
+		"git/tags":            {ui.KeySpace, ui.KeyN, ui.KeyShiftD, ui.KeyP, tcell.KeyEnter},
+		"git/stashes":         {ui.KeySpace, ui.KeyG, ui.KeyShiftD, ui.KeyN, tcell.KeyEnter},
+		"git/reflog":          {ui.KeySpace, ui.KeyShiftD, tcell.KeyEnter},
 		"git/tree":            {tcell.KeyEnter},
 		"git/blob":            {tcell.KeyEnter, ui.KeyX, ui.KeyL},
 		"git/blame":           {tcell.KeyEnter},
-		"git/worktrees":       {tcell.KeyEnter, ui.KeyA, ui.KeyD, ui.KeyP},
+		"git/worktrees":       {tcell.KeyEnter, ui.KeyA, ui.KeyShiftD, ui.KeyShiftE},
 	}
 
 	require.Len(t, uu, len(gitViews), "every git view needs a row in this gate")

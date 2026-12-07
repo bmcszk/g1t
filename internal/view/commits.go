@@ -88,13 +88,13 @@ func (c *Commits) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeyZ:        ui.NewKeyAction("Stop Loading", c.stopLoadCmd, true),
 		ui.KeyT:        ui.NewKeyAction("View Tree", c.treeCmd, true),
-		ui.KeyE:        ui.NewKeyAction("Rebase From Here", c.rebaseCmd, true),
-		ui.KeyI:        ui.NewKeyAction("Rebase From Here (alias of e)", c.rebaseCmd, true),
-		ui.KeyShiftS:   ui.NewKeyAction("Autosquash From Here", c.autosquashCmd, true),
 		ui.KeyShiftC:   ui.NewKeyAction("Copy For Cherry-pick", c.cherryCopyCmd, true),
 		ui.KeyShiftV:   ui.NewKeyAction("Cherry-pick Paste", c.cherryPasteCmd, true),
-		ui.KeyShiftT:   ui.NewKeyAction("Revert", c.revertCmd, true),
-		ui.KeyG:        ui.NewKeyAction("Reset", c.resetMenuCmd, true),
+		ui.KeyShiftD:   keyActionDanger("Rebase From Here", c.rebaseCmd),
+		ui.KeyShiftE:   keyActionDanger("Rebase From Here (alias of Shift-D)", c.rebaseCmd),
+		ui.KeyShiftF:   keyActionDanger("Autosquash From Here", c.autosquashCmd),
+		ui.KeyShiftG:   keyActionDanger("Revert", c.revertCmd),
+		ui.KeyShiftH:   keyActionDanger("Reset", c.resetMenuCmd),
 		tcell.KeyEnter: ui.NewKeyAction("View Commit (full message)", c.enterCmd, true),
 	})
 }

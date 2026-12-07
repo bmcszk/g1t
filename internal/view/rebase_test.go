@@ -15,7 +15,7 @@ import (
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
-func TestCommits_EStartsAnInteractiveRebase(t *testing.T) {
+func TestCommits_ShiftDStartsAnInteractiveRebase(t *testing.T) {
 	// given a history of four commits over a clean tree
 	dir := buildCommitRepo(t, 4)
 	t.Chdir(dir)
@@ -23,14 +23,14 @@ func TestCommits_EStartsAnInteractiveRebase(t *testing.T) {
 	v.sequenceEditor = noopSequenceStub(t)
 
 	// when the rebase key runs on the selected commit
-	pressKey(t, v.Actions(), ui.KeyE)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then git replayed the history above the selected commit's parent
 	assert.Contains(t, lastReflog(t, dir), "rebase")
 	assert.Equal(t, "commit three", subjectOf(t, dir))
 }
 
-func TestCommits_IStartsAnInteractiveRebase(t *testing.T) {
+func TestCommits_ShiftEStartsAnInteractiveRebase(t *testing.T) {
 	// given
 	dir := buildCommitRepo(t, 4)
 	t.Chdir(dir)
@@ -38,14 +38,14 @@ func TestCommits_IStartsAnInteractiveRebase(t *testing.T) {
 	v.sequenceEditor = noopSequenceStub(t)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyI)
+	pressKey(t, v.Actions(), ui.KeyShiftE)
 
 	// then the same rebase ran from the same commit
 	assert.Contains(t, lastReflog(t, dir), "rebase")
 	assert.Equal(t, "commit three", subjectOf(t, dir))
 }
 
-func TestCommits_EOnADirtyTreeRefuses(t *testing.T) {
+func TestCommits_ShiftDOnADirtyTreeRefuses(t *testing.T) {
 	// given
 	dir := buildCommitRepo(t, 4)
 	writeFile(t, dir, "README.md", "scribbled\n")
@@ -55,14 +55,14 @@ func TestCommits_EOnADirtyTreeRefuses(t *testing.T) {
 	head := commitSHA(t, dir, "HEAD")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyE)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then nothing ran
 	assert.Contains(t, v.App().Flash().Last().Text, "commit or stash")
 	assert.Equal(t, head, commitSHA(t, dir, "HEAD"))
 }
 
-func TestCommits_ShiftSStartsAnAutosquashRebase(t *testing.T) {
+func TestCommits_ShiftFStartsAnAutosquashRebase(t *testing.T) {
 	// given a fixup! commit waiting for its target, and the cursor on that target
 	dir := buildCommitRepo(t, 4)
 	writeFile(t, dir, "notes.txt", "fixed up\n")
@@ -74,7 +74,7 @@ func TestCommits_ShiftSStartsAnAutosquashRebase(t *testing.T) {
 	v.GetTable().Select(3, 0)
 
 	// when the autosquash key runs with that commit as the first todo step
-	pressKey(t, v.Actions(), ui.KeyShiftS)
+	pressKey(t, v.Actions(), ui.KeyShiftF)
 
 	// then the fixup folded into its target and kept its file
 	assert.Equal(t, "commit three", subjectOf(t, dir))
@@ -91,7 +91,7 @@ func TestCommits_RebaseOnTheRootCommitRefuses(t *testing.T) {
 	v.GetTable().Select(1, 0)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyE)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Contains(t, v.App().Flash().Last().Text, "no parent")

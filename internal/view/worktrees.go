@@ -73,8 +73,8 @@ func (w *Worktrees) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		tcell.KeyEnter: ui.NewKeyAction("Switch To", w.enterCmd, true),
 		ui.KeyA:        ui.NewKeyAction("Add", w.addCmd, true),
-		ui.KeyD:        keyActionDanger("Remove", w.removeCmd),
-		ui.KeyP:        keyActionDanger("Prune", w.pruneCmd),
+		ui.KeyShiftD:   keyActionDanger("Remove", w.removeCmd),
+		ui.KeyShiftE:   keyActionDanger("Prune", w.pruneCmd),
 	})
 }
 

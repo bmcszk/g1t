@@ -81,8 +81,8 @@ func (t *Tags) bindKeys(aa *ui.KeyActions) {
 		ui.KeySpace:    ui.NewKeyAction("Checkout", t.checkoutCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("Expand (full row)", t.expandCmd, true),
 		ui.KeyN:        ui.NewKeyAction("New Tag", t.createCmd, true),
-		ui.KeyD:        keyActionDanger("Delete", t.deleteCmd),
 		ui.KeyP:        ui.NewKeyAction("Push", t.pushCmd, true),
+		ui.KeyShiftD:   keyActionDanger("Delete", t.deleteCmd),
 	})
 }
 

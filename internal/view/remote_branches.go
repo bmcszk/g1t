@@ -81,8 +81,8 @@ func (r *RemoteBranches) bindKeys(aa *ui.KeyActions) {
 		tcell.KeyEnter: ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
 		ui.KeyX:        ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
 		ui.KeyF:        ui.NewKeyAction("Fetch", r.fetchCmd, true),
-		ui.KeyShiftF:   ui.NewKeyAction("Prune", r.pruneCmd, true),
 		ui.KeyU:        ui.NewKeyAction("Set Upstream", r.upstreamCmd, true),
+		ui.KeyShiftD:   keyActionDanger("Prune", r.pruneCmd),
 	})
 }
 

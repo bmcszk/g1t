@@ -73,8 +73,8 @@ func (s *Stashes) bindKeys(aa *ui.KeyActions) {
 		ui.KeySpace:    ui.NewKeyAction("Apply", s.applyCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("Expand (full row)", s.expandCmd, true),
 		ui.KeyG:        ui.NewKeyAction("Pop", s.popCmd, true),
-		ui.KeyD:        keyActionDanger("Drop", s.dropCmd),
 		ui.KeyN:        ui.NewKeyAction("Branch", s.branchCmd, true),
+		ui.KeyShiftD:   keyActionDanger("Drop", s.dropCmd),
 	})
 }
 

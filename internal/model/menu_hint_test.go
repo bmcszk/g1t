@@ -57,6 +57,23 @@ func TestMenuHintsSort(t *testing.T) {
 	}
 }
 
+func TestMenuHintsSortGroupsTheDangerousHintsLast(t *testing.T) {
+	// given a destructive hint bound among the clean ones
+	hh := model.MenuHints{
+		{Mnemonic: "a", Description: "Amend"},
+		{Mnemonic: "Shift-D", Description: "Discard", Dangerous: true},
+		{Mnemonic: "b", Description: "Zulu"},
+	}
+
+	// when
+	sort.Sort(hh)
+
+	// then the destructive hint is listed with the ones that destroy work, at the end
+	assert.Equal(t, "Shift-D", hh[len(hh)-1].Mnemonic)
+	assert.False(t, hh[0].Dangerous)
+	assert.False(t, hh[1].Dangerous)
+}
+
 func TestMenuHintBlank(t *testing.T) {
 	uu := map[string]struct {
 		hint model.MenuHint

@@ -165,7 +165,7 @@ func TestWorktrees_RemoveConfirmsThenDropsTheRow(t *testing.T) {
 	selectWorktree(t, v, linked)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then the directory is gone and so is its row
 	assert.NoDirExists(t, linked)
@@ -183,7 +183,7 @@ func TestWorktrees_RemoveOfTheCurrentWorktreeIsRefused(t *testing.T) {
 	selectWorktree(t, v, main)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then the refusal is the ops layer's own and nothing was removed
 	assert.Contains(t, flashText(t, v), "refusing to remove the worktree this session stands in")
@@ -202,7 +202,7 @@ func TestWorktrees_PruneDropsAStaleRowBehindThePhrase(t *testing.T) {
 	assert.Contains(t, worktreePaths(t, v), linked)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyP)
+	pressKey(t, v.Actions(), ui.KeyShiftE)
 
 	// then the stale record is gone
 	assert.Equal(t, []string{"prune"}, answers.phrases)
@@ -220,7 +220,7 @@ func TestWorktrees_PruneWithoutThePhraseKeepsTheStaleRow(t *testing.T) {
 	v.deps = answers.deps()
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyP)
+	pressKey(t, v.Actions(), ui.KeyShiftE)
 
 	// then
 	assert.Contains(t, flashText(t, v), "declined")

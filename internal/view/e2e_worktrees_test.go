@@ -81,7 +81,7 @@ func TestRecorded_WorktreesAddSwitchAndRemove(t *testing.T) {
 	e.awaitView(string(worktreesCmd))
 	e.awaitRows(3)
 	awaitSelectedWorktree(e, added)
-	e.Run(runeEvent(ui.KeyD))
+	e.Run(runeEvent(ui.KeyShiftD))
 	e.awaitDialog()
 	e.Run(keyEvent(tcell.KeyTab), keyEvent(tcell.KeyEnter))
 

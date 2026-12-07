@@ -162,7 +162,7 @@ func commitTheRestAndAmend(e *recordedApp, dir string) {
 
 	// when A rewrites that commit's message through the editor seam
 	e.t.Setenv("GIT_EDITOR", fixedMessageEditor(e.t, programAmendSubject))
-	e.Run(runeEvent(ui.KeyShiftA))
+	e.Run(runeEvent(ui.KeyShiftE))
 
 	// then the commit took a new object name and kept its tree and its parent
 	e.await("the amend", func() bool { return subject(e.t, dir) == programAmendSubject })
@@ -185,7 +185,7 @@ func reorderTheTwoCommits(e *recordedApp, dir string) {
 	e.selectTableRow(2)
 
 	// when e rebases from there
-	e.Run(runeEvent(ui.KeyE))
+	e.Run(runeEvent(ui.KeyShiftD))
 
 	// then git replays the two commits in the swapped order, on a clean worktree
 	e.await("the rebase to finish", func() bool {

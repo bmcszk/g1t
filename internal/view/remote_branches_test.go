@@ -120,7 +120,7 @@ func TestRemoteBranches_PruneNeedsThePhrase(t *testing.T) {
 	v.deps = answers.deps()
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyShiftF)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Contains(t, remoteBranchesOf(t, dir), "origin/topic")
@@ -136,7 +136,7 @@ func TestRemoteBranches_PruneFlashesThatItCannotBeUndone(t *testing.T) {
 	v.deps = (&fakeAnswers{ack: true}).deps()
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyShiftF)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.NotContains(t, remoteBranchesOf(t, dir), "origin/topic")

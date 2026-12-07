@@ -192,8 +192,8 @@ func TestCommits_NamesTheRebaseAliasApart(t *testing.T) {
 	hh := v.Actions().Hints()
 
 	// then each rebase key says which rebase it starts
-	assert.Equal(t, "Rebase From Here", menuText(t, hh, "e"))
-	assert.Equal(t, "Rebase From Here (alias of e)", menuText(t, hh, "i"))
+	assert.Equal(t, "Rebase From Here", menuText(t, hh, "Shift-D"))
+	assert.Equal(t, "Rebase From Here (alias of Shift-D)", menuText(t, hh, "Shift-E"))
 }
 
 // ----------------------------------------------------------------------------

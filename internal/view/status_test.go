@@ -154,7 +154,7 @@ func TestStatus_DiscardDeclinedLeavesTheChange(t *testing.T) {
 	selectChange(t, v, "unstaged", "README.md")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, " M README.md", porcelain(t, dir))
@@ -172,7 +172,7 @@ func TestStatus_DiscardRestoresTheWorktreeCopy(t *testing.T) {
 	selectChange(t, v, "unstaged", "README.md")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Empty(t, porcelain(t, dir))
@@ -190,7 +190,7 @@ func TestStatus_DiscardOnAStagedRowEmptiesTheIndex(t *testing.T) {
 	selectChange(t, v, "staged", "README.md")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, " M README.md", porcelain(t, dir))
@@ -208,7 +208,7 @@ func TestStatus_DiscardUntrackedNeedsTheAckPhrase(t *testing.T) {
 	selectChange(t, v, "untracked", "notes.txt")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, "?? notes.txt", porcelain(t, dir))
@@ -225,7 +225,7 @@ func TestStatus_DiscardUntrackedDeletesThePathWhenAcked(t *testing.T) {
 	selectChange(t, v, "untracked", "notes.txt")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Empty(t, porcelain(t, dir))
@@ -259,7 +259,7 @@ func TestStatus_AmendReplacesTheNewestCommit(t *testing.T) {
 	v.deps = (&fakeAnswers{message: "reword the base"}).deps()
 
 	// when
-	press(t, v, ui.KeyShiftA)
+	press(t, v, ui.KeyShiftE)
 
 	// then
 	assert.Equal(t, "reword the base", subject(t, dir))
@@ -295,7 +295,7 @@ func TestStatus_EditCycleRunsThroughTheBoundKeys(t *testing.T) {
 	press(t, v, ui.KeySpace)
 	press(t, v, ui.KeyC)
 	answers.message = "record the status view again"
-	press(t, v, ui.KeyShiftA)
+	press(t, v, ui.KeyShiftE)
 
 	// then
 	assert.Equal(t, "record the status view again", subject(t, dir))

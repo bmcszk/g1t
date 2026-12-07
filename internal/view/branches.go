@@ -77,10 +77,10 @@ func (b *Branches) bindKeys(aa *ui.KeyActions) {
 		ui.KeySpace:    ui.NewKeyAction("Checkout", b.checkoutCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("Expand (full row)", b.expandCmd, true),
 		ui.KeyN:        ui.NewKeyAction("New Branch", b.createCmd, true),
-		ui.KeyD:        keyActionDanger("Delete", b.deleteCmd),
-		ui.KeyShiftR:   ui.NewKeyAction("Rename", b.renameCmd, true),
 		ui.KeyU:        ui.NewKeyAction("Set Upstream", b.upstreamCmd, true),
+		ui.KeyShiftD:   keyActionDanger("Delete", b.deleteCmd),
 		ui.KeyShiftM:   ui.NewKeyAction("Merge Into Current", b.mergeCmd, true),
+		ui.KeyShiftR:   ui.NewKeyAction("Rename", b.renameCmd, true),
 	})
 }
 
