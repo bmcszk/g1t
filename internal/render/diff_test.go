@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -75,4 +76,35 @@ func TestDiff_ColorsEachRowByItsKind(t *testing.T) {
 
 	// then
 	assert.Equal(t, []tcell.Color{tcell.ColorGreen, tcell.ColorRed, tcell.ColorYellow, tcell.ColorAqua, model1.StdColor}, colors)
+}
+
+func TestDiff_ColorsEachWordDiffSpanByItsOwnKind(t *testing.T) {
+	// given a merged word-diff row: the text both sides share, a removed word, and an added word on the one row painted
+	res := render.DiffRes{
+		ID:    "a.txt:7",
+		Kind:  "context",
+		Spans: []render.DiffSpan{{Kind: "context", Text: "line"}, {Kind: "del", Text: "02"}, {Kind: "add", Text: "TWO"}},
+		Text:  "line[-02-]{+TWO+}",
+	}
+
+	// when
+	row := model1.NewRow(0)
+	require.NoError(t, render.NewDiff(nil).Render(res, "/repo", &row))
+
+	// then the removed and the added span each carry the color of their own kind, and the context span claims none so it
+	// keeps the color of the row
+	assert.Equal(t, model1.Fields{"", "", "line[red]02[-][green]TWO[-]"}, row.Fields)
+}
+
+func TestDiff_KeepsBracketedWordDiffTextVisible(t *testing.T) {
+	// given a word-diff token whose text is a tview color tag, which a cell would otherwise swallow
+	res := render.DiffRes{ID: "a.txt:7", Kind: "add", Spans: []render.DiffSpan{{Kind: "context", Text: "a [red] b"}}}
+
+	// when
+	row := model1.NewRow(0)
+	require.NoError(t, render.NewDiff(nil).Render(res, "/repo", &row))
+
+	// then the tag is escaped rather than parsed, so the cell paints the token whole and counts only its visible cells
+	assert.Equal(t, "a [red[] b", row.Fields[2])
+	assert.Equal(t, len("a [red] b"), tview.TaggedStringWidth(row.Fields[2]))
 }

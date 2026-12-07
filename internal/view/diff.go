@@ -783,7 +783,9 @@ func (d *Diff) tableData() (*model1.TableData, error) {
 
 // physicalRows lays every logical patch row out as the physical rows the current width wraps it into. A continuation row
 // keeps the identity of the row it continues, so a mark, the cursor anchor and SelectedLines resolve the same logical
-// line, and leaves the gutters empty: the line number belongs to the first physical row.
+// line, and leaves the gutters empty: the line number belongs to the first physical row. A word diff is wrapped as the
+// painted line and loses its spans there, so a piece cut inside a colored span paints in the row's own color: the tag
+// that opened the span sits on the physical row above.
 func (d *Diff) physicalRows(rows []render.DiffRes) []render.DiffRes {
 	width := d.wrapWidth()
 	if width <= 0 {
@@ -791,12 +793,12 @@ func (d *Diff) physicalRows(rows []render.DiffRes) []render.DiffRes {
 	}
 	texts := make([]string, len(rows))
 	for i, row := range rows {
-		texts[i] = row.Text
+		texts[i] = row.CellText()
 	}
 	wrapped := render.WrapRows(texts, width, render.WrapIndent)
 	physical := make([]render.DiffRes, 0, len(rows))
 	for i, row := range rows {
-		row.Text = wrapped[i][0]
+		row.Text, row.Spans = wrapped[i][0], nil
 		physical = append(physical, row)
 		for _, piece := range wrapped[i][1:] {
 			physical = append(physical, render.DiffRes{ID: row.ID, Kind: row.Kind, Text: piece})
@@ -938,7 +940,8 @@ func (d *Diff) repo() (git.Repo, error) {
 	return git.Repo{Path: path}, nil
 }
 
-// patchRows names each patch row after the file it belongs to and its diff-line ordinal inside that file's block.
+// patchRows names each patch row after the file it belongs to and its diff-line ordinal inside that file's block. A
+// word-diff line keeps its intra-line spans, which are what carries the add and del colors inside the row.
 func patchRows(lines []gitpipe.DiffLine) []render.DiffRes {
 	rows := make([]render.DiffRes, 0, len(lines))
 	file, lineNo := "", 0
@@ -948,15 +951,29 @@ func patchRows(lines []gitpipe.DiffLine) []render.DiffRes {
 		}
 		lineNo++
 		rows = append(rows, render.DiffRes{
-			ID:   fmt.Sprintf("%s:%d", file, lineNo),
-			Kind: line.Kind.String(),
-			Old:  line.OldNo,
-			New:  line.NewNo,
-			Text: line.Raw(),
+			ID:    fmt.Sprintf("%s:%d", file, lineNo),
+			Kind:  line.Kind.String(),
+			Old:   line.OldNo,
+			New:   line.NewNo,
+			Text:  line.Raw(),
+			Spans: wordSpans(line.Tokens),
 		})
 	}
 
 	return rows
+}
+
+// wordSpans maps a word diff's tokens onto the spans the diff renderer colors, each with the role its own text plays.
+func wordSpans(tokens []gitpipe.WordToken) []render.DiffSpan {
+	if tokens == nil {
+		return nil
+	}
+	spans := make([]render.DiffSpan, 0, len(tokens))
+	for _, token := range tokens {
+		spans = append(spans, render.DiffSpan{Kind: token.Kind.String(), Text: token.Text})
+	}
+
+	return spans
 }
 
 // idsOf names each patch row the way the table does, so a paired row can take the identity of the line it starts at.

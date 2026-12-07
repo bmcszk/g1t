@@ -227,8 +227,25 @@ func TestDiff_WordDiffToggleMarksTheChangedWords(t *testing.T) {
 	// when
 	pressDiffKey(t, v, ui.KeyW)
 
-	// then
-	assert.Contains(t, diffRowTexts(v), "[-line02-]{+LINE02+}")
+	// then the removed and the added word of the line each carry their own color, which is what marks them now that the
+	// git word-diff brackets are gone from the table
+	assert.Contains(t, diffRowTexts(v), "[red]line02[-][green]LINE02[-]")
+}
+
+func TestDiff_WordDiffPaintsTheChangedWordsRedAndGreen(t *testing.T) {
+	// given a word diff of the commit that rewrites one word of line02, drawn on the screen
+	f := buildDiffRepo(t)
+	t.Chdir(f.dir)
+	v := launchDiffCommit(t, f.second)
+	pressDiffKey(t, v, ui.KeyW)
+	v.GetTable().SetRect(0, 0, wrapScreenWidth, wrapScreenHeight)
+
+	// when
+	screen := drawDiffScreen(t, v, wrapScreenWidth)
+
+	// then the removed word is painted red and the added word green on the same row, so the row itself claims neither
+	assert.Equal(t, tcell.ColorRed, drawnColor(t, screen, "line02"))
+	assert.Equal(t, tcell.ColorGreen, drawnColor(t, screen, "LINE02"))
 }
 
 func TestDiff_WhitespaceToggleDropsTheWhitespaceOnlyHunk(t *testing.T) {
@@ -1106,7 +1123,14 @@ func launchWideDiff(t *testing.T) *Diff {
 // carries the same row identity.
 func wrapPieces(t *testing.T, v *Diff) []string {
 	t.Helper()
-	first := diffRowWith(t, v, widePatchHead)
+
+	return wrapPiecesFrom(t, v, widePatchHead)
+}
+
+// wrapPiecesFrom is wrapPieces for a line whose first cell is painted with a color tag rather than the raw start.
+func wrapPiecesFrom(t *testing.T, v *Diff, head string) []string {
+	t.Helper()
+	first := diffRowWith(t, v, head)
 	id, ok := v.GetTable().GetRowID(first)
 	require.True(t, ok)
 	pieces := []string{wrapCellText(t, v, first)}
@@ -1333,6 +1357,67 @@ func TestDiff_HintsTheWrapToggle(t *testing.T) {
 
 	// then the wrap toggle is offered
 	assert.Contains(t, got, tcell.KeyNames[ui.KeyL])
+}
+
+func TestDiff_WrapKeepsEveryCellOfAWordDiffLine(t *testing.T) {
+	// given a word diff of the 200-cell line, wrapped at 80 columns, where the whole line is one added token
+	v := launchWideDiff(t)
+	v.GetTable().SetRect(0, 0, wrapScreenWidth, wrapScreenHeight)
+	pressDiffKey(t, v, ui.KeyW)
+	pressDiffKey(t, v, ui.KeyL)
+
+	// then the line is still four physical rows inside the column, and the color tags cost it no cell
+	pieces := wrapPiecesFrom(t, v, "[red]line01[-]")
+	require.Len(t, pieces, 4)
+	column := v.GetTable().TextWidth(diffOldCol, diffNewCol)
+	width := 0
+	for i, piece := range pieces {
+		assert.LessOrEqual(t, tview.TaggedStringWidth(piece), column, "physical row %d overflows the column", i)
+		width += tview.TaggedStringWidth(strings.TrimPrefix(piece, wrapIndentText()))
+	}
+	assert.Equal(t, len("line01"+wideLine), width, "the merged row keeps both of its halves and loses no cell to a tag")
+}
+
+func TestDiff_ExpandOnAWordDiffRowShowsTheLineGitPrinted(t *testing.T) {
+	// given a word diff, with the cursor on the rewritten line
+	f := buildDiffRepo(t)
+	t.Chdir(f.dir)
+	v := launchDiffCommit(t, f.second)
+	pressDiffKey(t, v, ui.KeyW)
+	v.GetTable().Select(diffRowWith(t, v, "[red]line02[-]"), 0)
+
+	// when x opens the focused line
+	pressDiffKey(t, v, ui.KeyX)
+
+	// then the popup holds the line as git printed it, markers and all, which is the form the table colors over
+	d, ok := v.App().Content.Current().(*Details)
+	require.True(t, ok)
+	assert.Contains(t, expandText(d).GetText(true), "[-line02-]{+LINE02+}")
+}
+
+// drawnColor is the foreground color the draw gave the first cell of the given text, so a test can read what the screen
+// really paints instead of what a cell claims.
+func drawnColor(t *testing.T, screen tcell.SimulationScreen, text string) tcell.Color {
+	t.Helper()
+	width, height := screen.Size()
+	for y := range height {
+		var line strings.Builder
+		for x := range width {
+			r, _, _, _ := screen.GetContent(x, y)
+			line.WriteRune(r)
+		}
+		at := strings.Index(line.String(), text)
+		if at < 0 {
+			continue
+		}
+		_, _, style, _ := screen.GetContent(at, y)
+		fg, _, _ := style.Decompose()
+
+		return fg
+	}
+	require.FailNowf(t, "text not drawn", "text %q", text)
+
+	return tcell.ColorDefault
 }
 
 // wrapScreenRow is the drawn screen row holding the given text, de-tagged and without the column borders.
