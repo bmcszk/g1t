@@ -8,9 +8,15 @@ row, and `$COL-<HEADER>` carries any cell of that row.
 |-----------------|----------------------------------------------|---------------|----------|-------|
 | git-log.yaml    | Show the selected commit with its stat       | git/commits   | Shift-S  | git   |
 | git-blame.yaml  | Blame the file a status row names            | git/status    | Shift-B  | git   |
-| git-diff.yaml   | Diff the path a status row names             | git/status    | Shift-D  | git   |
+| git-diff.yaml   | Diff the path a status row names             | git/status    | Shift-P  | git   |
 | git-branch-log.yaml | One line per commit on a branch          | git/branches  | Shift-L  | git   |
-| git-filetree.yaml | List the repository's tracked files        | all           | Shift-F  | git   |
+| git-filetree.yaml | List the repository's tracked files        | all           | Shift-T  | git   |
+
+g1t keeps `Shift-D` … `Shift-H` for the built-in keys that destroy work, so a
+plugin shortcut there is refused at load and the session warns that the plugin
+file failed. Pick a key outside that region: `plugins/git-diff.yaml` and
+`plugins/git-filetree.yaml` moved to `Shift-P` and `Shift-T` for exactly that
+reason.
 
 The environment keys g1t provides:
 
