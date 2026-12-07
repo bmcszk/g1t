@@ -36,6 +36,18 @@ type Runner interface {
 	EnvFn() EnvFunc
 }
 
+// keyActionTask binds a visible action into one task block of the view's menu and help column: the hints of a block sit
+// together, and the blocks follow the ranks their view declares.
+func keyActionTask(rank int, d string, a ui.ActionHandler) ui.KeyAction {
+	return keyActionTaskWhen(rank, d, a, nil)
+}
+
+// keyActionTaskWhen also gates the hint on view state, which the diff view does for the keys that only apply to a
+// worktree patch.
+func keyActionTaskWhen(rank int, d string, a ui.ActionHandler, applies func() bool) ui.KeyAction {
+	return ui.NewKeyActionWithOpts(d, a, ui.ActionOpts{Visible: true, Group: rank, Applies: applies})
+}
+
 // keyActionDanger binds a visible action whose key destroys work, so Help and the menu column can flag it.
 func keyActionDanger(d string, a ui.ActionHandler) ui.KeyAction {
 	return ui.NewKeyActionWithOpts(d, a, ui.ActionOpts{Visible: true, Dangerous: true})

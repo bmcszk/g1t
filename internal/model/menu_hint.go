@@ -4,16 +4,22 @@
 package model
 
 import (
+	"math"
 	"strconv"
 )
 
 // dangerMark flags a hint whose key destroys work.
 const dangerMark = "! "
 
+// ungroupedRank places the hints no view ranked behind every numbered task block, so the chrome, plugin and hotkey
+// hints trail a view's own keys instead of leading them.
+const ungroupedRank = math.MaxInt
+
 // MenuHint represents keyboard mnemonic.
 type MenuHint struct {
 	Mnemonic    string
 	Description string
+	Group       int
 	Visible     bool
 	Dangerous   bool
 }
@@ -50,8 +56,10 @@ func (h MenuHints) Swap(i, j int) {
 	h[i], h[j] = h[j], h[i]
 }
 
-// Less returns true if first hint is less than second. Hints that destroy work sort after the clean ones and in key
-// order, so a view lists its destructive keys as one cluster at the end of the menu and of the help column.
+// Less returns true if first hint is less than second. The listing reads by task: hints that destroy work sort after
+// the clean ones and in key order, so a view lists its destructive keys as one cluster at the end of the menu and of the
+// help column whatever rank they carry; the clean hints follow their view's task ranks, and hints sharing a rank read in
+// description order.
 func (h MenuHints) Less(i, j int) bool {
 	if h[i].Dangerous != h[j].Dangerous {
 		return h[j].Dangerous
@@ -59,16 +67,40 @@ func (h MenuHints) Less(i, j int) bool {
 	if h[i].Dangerous {
 		return h[i].Mnemonic < h[j].Mnemonic
 	}
-	n, err1 := strconv.Atoi(h[i].Mnemonic)
-	m, err2 := strconv.Atoi(h[j].Mnemonic)
-	if err1 == nil && err2 == nil {
-		return n < m
+	if less, decided := digitOrder(h[i].Mnemonic, h[j].Mnemonic); decided {
+		return less
 	}
-	if err1 == nil && err2 != nil {
-		return true
+	if gi, gj := groupRank(h[i].Group), groupRank(h[j].Group); gi != gj {
+		return gi < gj
 	}
-	if err1 != nil && err2 == nil {
-		return false
+	if h[i].Description != h[j].Description {
+		return h[i].Description < h[j].Description
 	}
-	return h[i].Description < h[j].Description
+
+	return h[i].Mnemonic < h[j].Mnemonic
+}
+
+// digitOrder orders the menu's numbered slots ahead of its letter keys and reports whether it decided the pair.
+func digitOrder(a, b string) (less, decided bool) {
+	na, errA := strconv.Atoi(a)
+	nb, errB := strconv.Atoi(b)
+	switch {
+	case errA == nil && errB == nil:
+		return na < nb, true
+	case errA == nil:
+		return true, true
+	case errB == nil:
+		return false, true
+	default:
+		return false, false
+	}
+}
+
+// groupRank orders a numbered task block ahead of the ungrouped hints.
+func groupRank(group int) int {
+	if group == 0 {
+		return ungroupedRank
+	}
+
+	return group
 }
