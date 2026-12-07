@@ -6,10 +6,11 @@ package ui_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func TestNewMenu(t *testing.T) {
@@ -52,4 +53,62 @@ func TestActionHints(t *testing.T) {
 			assert.Equal(t, u.e, u.aa.Hints())
 		})
 	}
+}
+
+func TestMenuColumnMarksDangerousHints(t *testing.T) {
+	// given
+	v := ui.NewMenu(config.NewStyles())
+
+	// when
+	v.HydrateMenu(model.MenuHints{
+		{Mnemonic: "d", Description: "Discard", Visible: true, Dangerous: true},
+	})
+
+	// then
+	assert.Equal(t, " [#1e90ff:-:b]<d> [#ffffff:-:d]! Discard ", v.GetCell(0, 0).Text)
+}
+
+func TestMenuColumnFollowsThePageStack(t *testing.T) {
+	// given
+	commits := makeHinted("git/commits", model.MenuHints{
+		{Mnemonic: "z", Description: "Stop Loading", Visible: true},
+	})
+	status := makeHinted("git/status", model.MenuHints{
+		{Mnemonic: "c", Description: "Commit", Visible: true},
+	})
+	menu := ui.NewMenu(config.NewStyles())
+
+	// when
+	menu.StackPushed(commits)
+
+	// then
+	assert.Equal(t, " [#1e90ff:-:b]<z> [#ffffff:-:d]Stop Loading ", menu.GetCell(0, 0).Text)
+
+	// when
+	menu.StackPushed(status)
+
+	// then
+	assert.Equal(t, " [#1e90ff:-:b]<c> [#ffffff:-:d]Commit ", menu.GetCell(0, 0).Text)
+
+	// when
+	menu.StackPopped(status, commits)
+
+	// then
+	assert.Equal(t, " [#1e90ff:-:b]<z> [#ffffff:-:d]Stop Loading ", menu.GetCell(0, 0).Text)
+}
+
+func TestMenuColumnClearsWhenTheStackEmpties(t *testing.T) {
+	// given
+	commits := makeHinted("git/commits", model.MenuHints{
+		{Mnemonic: "z", Description: "Stop Loading", Visible: true},
+	})
+	menu := ui.NewMenu(config.NewStyles())
+	menu.StackTop(commits)
+
+	// when
+	menu.StackPopped(commits, nil)
+
+	// then
+	assert.Equal(t, 0, menu.GetRowCount())
+	assert.Equal(t, 0, menu.GetColumnCount())
 }

@@ -12,28 +12,25 @@ import (
 	"path/filepath"
 
 	"github.com/adrg/xdg"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/slogs"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 const (
-	// K9sEnvConfigDir represents k9s configuration dir env var.
-	K9sEnvConfigDir = "K9S_CONFIG_DIR"
+	// G1tEnvConfigDir names the env var that overrides the g1t config dir.
+	G1tEnvConfigDir = "G1T_CONFIG_DIR"
 
-	// K9sEnvLogsDir represents k9s logs dir env var.
-	K9sEnvLogsDir = "K9S_LOGS_DIR"
+	// G1tEnvLogsDir names the env var that overrides the g1t logs dir.
+	G1tEnvLogsDir = "G1T_LOGS_DIR"
 
-	// AppName tracks k9s app name.
-	AppName = "k9s"
+	// AppName tracks the g1t app name, which names the XDG config dir (~/.config/g1t).
+	AppName = "g1t"
 
-	K9sLogsFile = "k9s.log"
+	G1tLogsFile = "g1t.log"
 )
 
 var (
-	//go:embed templates/benchmarks.yaml
-	// benchmarkTpl tracks benchmark default config template
-	benchmarkTpl []byte
-
 	//go:embed templates/aliases.yaml
 	// aliasesTpl tracks aliases default config template
 	aliasesTpl []byte
@@ -48,7 +45,7 @@ var (
 )
 
 var (
-	// AppConfigDir tracks main k9s config home directory.
+	// AppConfigDir tracks the main g1t config home directory.
 	AppConfigDir string
 
 	// AppSkinsDir tracks skins data directory.
@@ -63,10 +60,10 @@ var (
 	// AppContextsDir tracks contexts data directory.
 	AppContextsDir string
 
-	// AppConfigFile tracks k9s config file.
+	// AppConfigFile tracks the g1t config file.
 	AppConfigFile string
 
-	// AppLogFile tracks k9s logs file.
+	// AppLogFile tracks the g1t logs file.
 	AppLogFile string
 
 	// AppViewsFile tracks custom views config file.
@@ -85,13 +82,13 @@ var (
 	AppHotKeysFile string
 )
 
-// InitLogLoc initializes K9s logs location.
+// InitLogLoc initializes the g1t logs location.
 func InitLogLoc() error {
 	var appLogDir string
 	switch {
-	case isEnvSet(K9sEnvLogsDir):
-		appLogDir = os.Getenv(K9sEnvLogsDir)
-	case isEnvSet(K9sEnvConfigDir):
+	case isEnvSet(G1tEnvLogsDir):
+		appLogDir = os.Getenv(G1tEnvLogsDir)
+	case isEnvSet(G1tEnvConfigDir):
 		tmpDir, err := UserTmpDir()
 		if err != nil {
 			return err
@@ -107,22 +104,26 @@ func InitLogLoc() error {
 	if err := data.EnsureFullPath(appLogDir, data.DefaultDirMod); err != nil {
 		return err
 	}
-	AppLogFile = filepath.Join(appLogDir, K9sLogsFile)
+	AppLogFile = filepath.Join(appLogDir, G1tLogsFile)
 
 	return nil
 }
 
-// InitLocs initializes k9s artifacts locations.
+// InitLocs initializes g1t artifacts locations.
 func InitLocs() error {
-	if isEnvSet(K9sEnvConfigDir) {
-		return initK9sEnvLocs()
+	if isEnvSet(G1tEnvConfigDir) {
+		if err := initEnvLocs(); err != nil {
+			return err
+		}
+	} else if err := initXDGLocs(); err != nil {
+		return err
 	}
 
-	return initXDGLocs()
+	return InitLogLoc()
 }
 
-func initK9sEnvLocs() error {
-	AppConfigDir = os.Getenv(K9sEnvConfigDir)
+func initEnvLocs() error {
+	AppConfigDir = os.Getenv(G1tEnvConfigDir)
 	if err := data.EnsureFullPath(AppConfigDir, data.DefaultDirMod); err != nil {
 		return err
 	}
@@ -215,56 +216,46 @@ func initXDGLocs() error {
 	return nil
 }
 
+// Context paths carry no cluster segment: the shell resolves a context, not a cluster.
+// TODO(t1_3): seam — was cluster/context; the repo handle decides the identity layout.
+
 // AppContextDir generates a valid context config dir.
-func AppContextDir(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context))
+func AppContextDir(context string) string {
+	return filepath.Join(AppContextsDir, data.SanitizeFileName(context))
 }
 
 // AppContextAliasesFile generates a valid context specific aliases file path.
-func AppContextAliasesFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "aliases.yaml")
+func AppContextAliasesFile(context string) string {
+	return filepath.Join(AppContextDir(context), "aliases.yaml")
 }
 
 // AppContextPluginsFile generates a valid context specific plugins file path.
-func AppContextPluginsFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "plugins.yaml")
+func AppContextPluginsFile(context string) string {
+	return filepath.Join(AppContextDir(context), "plugins.yaml")
 }
 
 // AppContextHotkeysFile generates a valid context specific hotkeys file path.
-func AppContextHotkeysFile(cluster, context string) string {
-	return filepath.Join(AppContextsDir, data.SanitizeContextSubpath(cluster, context), "hotkeys.yaml")
+func AppContextHotkeysFile(context string) string {
+	return filepath.Join(AppContextDir(context), "hotkeys.yaml")
 }
 
 // AppContextConfig generates a valid context config file path.
-func AppContextConfig(cluster, context string) string {
-	return filepath.Join(AppContextDir(cluster, context), data.MainConfigFile)
+func AppContextConfig(context string) string {
+	return filepath.Join(AppContextDir(context), data.MainConfigFile)
 }
 
 // DumpsDir generates a valid context dump directory.
-func DumpsDir(cluster, context string) (string, error) {
-	dir := filepath.Join(AppDumpsDir, data.SanitizeContextSubpath(cluster, context))
+func DumpsDir(context string) (string, error) {
+	dir := filepath.Join(AppDumpsDir, data.SanitizeFileName(context))
 
 	return dir, data.EnsureDirPath(dir, data.DefaultDirMod)
 }
 
 // EnsureBenchmarksDir generates a valid benchmark results directory.
-func EnsureBenchmarksDir(cluster, context string) (string, error) {
-	dir := filepath.Join(AppBenchmarksDir, data.SanitizeContextSubpath(cluster, context))
+func EnsureBenchmarksDir(context string) (string, error) {
+	dir := filepath.Join(AppBenchmarksDir, data.SanitizeFileName(context))
 
 	return dir, data.EnsureDirPath(dir, data.DefaultDirMod)
-}
-
-// EnsureBenchmarksCfgFile generates a valid benchmark file.
-func EnsureBenchmarksCfgFile(cluster, context string) (string, error) {
-	f := filepath.Join(AppContextDir(cluster, context), "benchmarks.yaml")
-	if err := data.EnsureDirPath(f, data.DefaultDirMod); err != nil {
-		return "", err
-	}
-	if _, err := os.Stat(f); errors.Is(err, fs.ErrNotExist) {
-		return f, os.WriteFile(f, benchmarkTpl, data.DefaultFileMod)
-	}
-
-	return f, nil
 }
 
 // EnsureAliasesCfgFile generates a valid aliases file.

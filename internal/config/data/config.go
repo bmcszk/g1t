@@ -8,22 +8,13 @@ import (
 	"io"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
 	"gopkg.in/yaml.v3"
-	"k8s.io/client-go/tools/clientcmd/api"
 )
 
 // Config tracks a context configuration.
 type Config struct {
 	Context *Context `yaml:"k9s"`
 	mx      sync.RWMutex
-}
-
-// NewConfig returns a new config.
-func NewConfig(ct *api.Context) *Config {
-	return &Config{
-		Context: NewContextFromConfig(ct),
-	}
 }
 
 // Logo returns a snapshot of the context's header art.
@@ -49,14 +40,14 @@ func (c *Config) Merge(c1 *Config) {
 }
 
 // Validate ensures config is in norms.
-func (c *Config) Validate(conn client.Connection, contextName, clusterName string) {
+func (c *Config) Validate() {
 	c.mx.Lock()
 	defer c.mx.Unlock()
 
 	if c.Context == nil {
 		c.Context = NewContext()
 	}
-	c.Context.Validate(conn, contextName, clusterName)
+	c.Context.Validate()
 }
 
 // Dump used for debugging.

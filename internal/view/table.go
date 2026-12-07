@@ -10,15 +10,25 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/view/cmd"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
+
+// tableHints names the keys every table shares, so Hints drops them and the help view lists them per view.
+var tableHints = map[tcell.Key]string{
+	ui.KeySpace:         "Mark",
+	ui.KeyCtrlSpace:     "Mark Range",
+	ui.KeyCtrlBackslash: "Marks Clear",
+	ui.KeyCtrlS:         "Save",
+}
 
 // Table represents a table viewer.
 type Table struct {
@@ -32,7 +42,7 @@ type Table struct {
 }
 
 // NewTable returns a new viewer.
-func NewTable(gvr *client.GVR) *Table {
+func NewTable(gvr resource.GVR) *Table {
 	t := Table{
 		Table: ui.NewTable(gvr),
 	}
@@ -46,13 +56,11 @@ func (t *Table) Init(ctx context.Context) (err error) {
 	if t.app, err = extractApp(ctx); err != nil {
 		return err
 	}
-	if t.app.Conn() != nil {
-		ctx = context.WithValue(ctx, internal.KeyHasMetrics, t.app.Conn().HasMetrics())
-	}
 	ctx = context.WithValue(ctx, internal.KeyStyles, t.app.Styles)
 	ctx = context.WithValue(ctx, internal.KeyViewConfig, t.app.CustomView())
+	t.Table.SetEllipsisColor(t.app.Config.G1t.UI.EllipsisColor)
 	t.Table.Init(ctx)
-	if !t.app.Config.K9s.UI.Reactive {
+	if !t.app.Config.G1t.UI.Reactive {
 		if err := t.app.RefreshCustomViews(); err != nil {
 			slog.Warn("CustomViews load failed", slogs.Error, err)
 			t.app.Logo().Warn("Views load failed!")
@@ -63,7 +71,7 @@ func (t *Table) Init(ctx context.Context) (err error) {
 	}
 	t.SetInputCapture(t.keyboard)
 	t.bindKeys()
-	t.GetModel().SetRefreshRate(t.app.Config.K9s.RefreshDuration())
+	t.GetModel().SetRefreshRate(t.app.Config.G1t.RefreshDuration())
 	t.CmdBuff().AddListener(t)
 
 	return nil
@@ -127,11 +135,25 @@ func (t *Table) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 }
 
 // Name returns the table name.
-func (t *Table) Name() string { return t.GVR().R() }
+func (t *Table) Name() string { return string(t.GVR()) }
 
 // AddBindKeysFn adds additional key bindings.
 func (t *Table) AddBindKeysFn(f BindKeysFunc) {
 	t.bindKeysFn = append(t.bindKeysFn, f)
+}
+
+// ExtraHints returns the table keys this view still answers, which stay out of its own menu hints.
+func (t *Table) ExtraHints() map[string]string {
+	ee := make(map[string]string, len(tableHints)+2)
+	for k, d := range tableHints {
+		if a, ok := t.Actions().Get(k); ok && a.Opts.Shared && a.Description == d {
+			ee[tcell.KeyNames[k]] = d
+		}
+	}
+	ee["Shift-Left"] = "Select Previous Column"
+	ee["Shift-Right"] = "Select Next Column"
+
+	return ee
 }
 
 // SetEnvFn sets a function to pull viewer env vars for plugins.
@@ -145,14 +167,12 @@ func (t *Table) EnvFn() EnvFunc {
 func (t *Table) defaultEnv() Env {
 	path := t.GetSelectedItem()
 	row := t.GetSelectedRow(path)
-	env := defaultEnv(t.app.Conn().Config(), path, t.GetModel().Peek().Header(), row)
+	env := defaultEnv(path, t.GetModel().Peek().Header(), row)
 	env["FILTER"] = t.CmdBuff().GetText()
 	if env["FILTER"] == "" {
-		env["NAMESPACE"], env["FILTER"] = client.Namespaced(path)
+		env["NAMESPACE"], env["FILTER"] = dao.Namespaced(path)
 	}
-	env["RESOURCE_GROUP"] = t.GVR().G()
-	env["RESOURCE_VERSION"] = t.GVR().V()
-	env["RESOURCE_NAME"] = t.GVR().R()
+	env["RESOURCE_NAME"] = string(t.GVR())
 
 	return env
 }
@@ -167,9 +187,9 @@ func (t *Table) Start() {
 	t.Stop()
 	t.CmdBuff().AddListener(t)
 	t.Styles().AddListener(t.Table)
-	cmds := []string{t.Table.GVR().String()}
+	cmds := []string{string(t.Table.GVR())}
 	if t.command != nil {
-		if t.command.GetLine() != t.Table.GVR().String() {
+		if t.command.GetLine() != string(t.Table.GVR()) {
 			cmds = append(cmds, t.command.GetLine())
 		}
 		for _, a := range t.command.Aliases() {
@@ -213,7 +233,7 @@ func (t *Table) BufferActive(state bool, k model.BufferKind) {
 }
 
 func (t *Table) saveCmd(*tcell.EventKey) *tcell.EventKey {
-	if path, err := saveTable(t.app.Config.K9s.ContextScreenDumpDir(), t.GVR().R(), t.Path, t.GetFilteredData()); err != nil {
+	if path, err := saveTable(t.app.Config.G1t.ContextScreenDumpDir(), string(t.GVR()), t.Path, t.GetFilteredData()); err != nil {
 		t.app.Flash().Err(err)
 	} else {
 		t.app.Flash().Infof("File saved successfully: %q", render.Truncate(filepath.Base(path), 50))
@@ -224,18 +244,18 @@ func (t *Table) saveCmd(*tcell.EventKey) *tcell.EventKey {
 
 func (t *Table) bindKeys() {
 	t.Actions().Bulk(ui.KeyMap{
-		ui.KeyHelp:             ui.NewKeyAction("Help", t.App().helpCmd, true),
-		ui.KeySpace:            ui.NewSharedKeyAction("Mark", t.markCmd, false),
-		tcell.KeyCtrlSpace:     ui.NewSharedKeyAction("Mark Range", t.markSpanCmd, false),
-		tcell.KeyCtrlBackslash: ui.NewSharedKeyAction("Marks Clear", t.clearMarksCmd, false),
-		tcell.KeyCtrlS:         ui.NewSharedKeyAction("Save", t.saveCmd, false),
-		ui.KeySlash:            ui.NewSharedKeyAction("Filter Mode", t.activateCmd, false),
-		tcell.KeyCtrlZ:         ui.NewKeyAction("Toggle Faults", t.toggleFaultCmd, false),
-		tcell.KeyCtrlW:         ui.NewKeyAction("Toggle Wide", t.toggleWideCmd, false),
-		ui.KeyShiftN:           ui.NewKeyAction("Sort Name", t.SortColCmd(nameCol, true), false),
-		ui.KeyShiftA:           ui.NewKeyAction("Sort Age", t.SortColCmd(ageCol, true), false),
-		ui.KeyShiftS:           ui.NewKeyAction("Sort Status", t.SortColCmd(statusCol, true), false),
-		ui.KeyShiftO:           ui.NewKeyAction("Sort Selected Column", t.sortSelectedColumnCmd, false),
+		ui.KeyHelp:          ui.NewKeyAction("Help", t.App().helpCmd, true),
+		ui.KeySpace:         ui.NewSharedKeyAction("Mark", t.markCmd, false),
+		ui.KeyCtrlSpace:     ui.NewSharedKeyAction("Mark Range", t.markSpanCmd, false),
+		ui.KeyCtrlBackslash: ui.NewSharedKeyAction("Marks Clear", t.clearMarksCmd, false),
+		ui.KeyCtrlS:         ui.NewSharedKeyAction("Save", t.saveCmd, false),
+		ui.KeySlash:         ui.NewSharedKeyAction("Filter Mode", t.activateCmd, false),
+		ui.KeyCtrlZ:         ui.NewKeyAction("Toggle Faults", t.toggleFaultCmd, false),
+		ui.KeyCtrlW:         ui.NewKeyAction("Toggle Wide", t.toggleWideCmd, false),
+		ui.KeyShiftN:        ui.NewKeyAction("Sort Name", t.SortColCmd(nameCol, true), false),
+		ui.KeyShiftA:        ui.NewKeyAction("Sort Age", t.SortColCmd(ageCol, true), false),
+		ui.KeyShiftS:        ui.NewKeyAction("Sort Status", t.SortColCmd(statusCol, true), false),
+		ui.KeyShiftO:        ui.NewKeyAction("Sort Selected Column", t.sortSelectedColumnCmd, false),
 	})
 }
 
@@ -262,7 +282,7 @@ func (t *Table) cpCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	names := make([]string, 0, len(paths))
 	for _, path := range paths {
-		_, n := client.Namespaced(path)
+		_, n := dao.Namespaced(path)
 		names = append(names, n)
 	}
 
@@ -289,7 +309,7 @@ func (t *Table) cpNsCmd(evt *tcell.EventKey) *tcell.EventKey {
 
 	namespaces := make([]string, 0, len(paths))
 	for _, path := range paths {
-		ns, _ := client.Namespaced(path)
+		ns, _ := dao.Namespaced(path)
 		namespaces = append(namespaces, ns)
 	}
 

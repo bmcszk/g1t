@@ -10,12 +10,12 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/ui/dialog"
-	"github.com/derailed/tcell/v2"
-	"k8s.io/apimachinery/pkg/util/sets"
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/ui/dialog"
 )
 
 // AllScopes represents actions available for all views.
@@ -29,11 +29,16 @@ type Runner interface {
 	// GetSelectedItem returns the current selected item.
 	GetSelectedItem() string
 
-	// Aliases returns all aliases assoxciated with the view GVR.
-	Aliases() sets.Set[string]
+	// Aliases returns all aliases associated with the view resource.
+	Aliases() []string
 
 	// EnvFn returns the current environment function.
 	EnvFn() EnvFunc
+}
+
+// keyActionDanger binds a visible action whose key destroys work, so Help and the menu column can flag it.
+func keyActionDanger(d string, a ui.ActionHandler) ui.KeyAction {
+	return ui.NewKeyActionWithOpts(d, a, ui.ActionOpts{Visible: true, Dangerous: true})
 }
 
 func hasAll(scopes []string) bool {
@@ -44,17 +49,26 @@ func includes(aliases []string, s string) bool {
 	return slices.Contains(aliases, s)
 }
 
-func inScope(scopes []string, aliases sets.Set[string]) bool {
+func inScope(scopes, aliases []string) bool {
 	if hasAll(scopes) {
 		return true
 	}
 	for _, s := range scopes {
-		if _, ok := aliases[s]; ok {
-			return ok
+		if slices.Contains(aliases, s) {
+			return true
 		}
 	}
 
 	return false
+}
+
+// bindHotKeys reloads the hotkeys file into a view's actions: the view's own keys win, and a stale hotkey binding from
+// an earlier load is dropped first, so an edited file takes effect on the next refresh.
+func bindHotKeys(r Runner, aa *ui.KeyActions) {
+	if err := hotKeyActions(r, aa); err != nil {
+		slog.Warn("Hotkeys load failed", slogs.Error, err)
+		r.App().Logo().Warn("HotKeys load failed!")
+	}
 }
 
 func hotKeyActions(r Runner, aa *ui.KeyActions) error {
@@ -69,6 +83,7 @@ func hotKeyActions(r Runner, aa *ui.KeyActions) error {
 	if err := hh.Load(r.App().Config.ContextHotkeysPath()); err != nil {
 		errs = errors.Join(errs, err)
 	}
+
 	for k, hk := range hh.HotKey {
 		key, err := asKey(hk.ShortCut)
 		if err != nil {
@@ -113,11 +128,6 @@ func gotoCmd(r Runner, cmd, path string, clearStack bool) ui.ActionHandler {
 }
 
 func pluginActions(r Runner, aa *ui.KeyActions) error {
-	// Skip plugin loading if no valid connection
-	if r.App().Conn() == nil || !r.App().Conn().ConnectionOK() {
-		return nil
-	}
-
 	aa.Range(func(k tcell.Key, a ui.KeyAction) {
 		if a.Opts.Plugin {
 			aa.Delete(k)

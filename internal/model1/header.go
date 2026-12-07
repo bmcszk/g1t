@@ -8,9 +8,8 @@ import (
 	"log/slog"
 	"reflect"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/slogs"
-	"k8s.io/apimachinery/pkg/util/sets"
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 const ageCol = "AGE"
@@ -174,18 +173,18 @@ func (h Header) Diff(header Header) bool {
 }
 
 // FilterColIndices return viewable col header indices.
-func (h Header) FilterColIndices(ns string, wide bool) sets.Set[int] {
+func (h Header) FilterColIndices(ns string, wide bool) map[int]struct{} {
 	if len(h) == 0 {
 		return nil
 	}
-	nsed := client.IsNamespaced(ns)
+	nsed := ns != data.BlankNamespace && ns != data.NamespaceAll && ns != data.ClusterScope
 
-	cc := sets.New[int]()
+	cc := make(map[int]struct{}, len(h))
 	for i, c := range h {
 		if c.Name == "AGE" || !wide && c.Wide || c.Hide || (nsed && c.Name == "NAMESPACE") {
 			continue
 		}
-		cc.Insert(i)
+		cc[i] = struct{}{}
 	}
 
 	return cc

@@ -8,33 +8,29 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/mock"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/view"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/view"
 )
 
 func TestAliasNew(t *testing.T) {
-	v := view.NewAlias(client.AliGVR)
+	v := view.NewAlias("aliases")
 
 	require.NoError(t, v.Init(makeContext(t)))
-	assert.Equal(t, "Aliases", v.Name())
+	assert.Equal(t, "aliases", v.Name())
 	assert.Len(t, v.Hints(), 7)
 }
 
 func TestAliasSearch(t *testing.T) {
-	v := view.NewAlias(client.AliGVR)
+	v := view.NewAlias("aliases")
 	require.NoError(t, v.Init(makeContext(t)))
 	v.GetTable().SetModel(new(mockModel))
 	v.GetTable().Refresh()
@@ -46,7 +42,7 @@ func TestAliasSearch(t *testing.T) {
 }
 
 func TestAliasGoto(t *testing.T) {
-	v := view.NewAlias(client.AliGVR)
+	v := view.NewAlias("aliases")
 	require.NoError(t, v.Init(makeContext(t)))
 	v.GetTable().Select(0, 0)
 
@@ -75,8 +71,8 @@ func (b *buffL) BufferActive(bool, model.BufferKind) {
 	b.active++
 }
 
-func makeContext(t testing.TB) context.Context {
-	a := view.NewApp(mock.NewMockConfig(t))
+func makeContext(_ testing.TB) context.Context {
+	a := view.NewApp(config.NewConfig())
 	ctx := context.WithValue(context.Background(), internal.KeyApp, a)
 	return context.WithValue(ctx, internal.KeyStyles, a.Styles)
 }
@@ -94,8 +90,8 @@ func (*mockModel) NextSuggestion() (string, bool)                      { return 
 func (*mockModel) PrevSuggestion() (string, bool)                      { return "", false }
 func (*mockModel) ClearSuggestions()                                   {}
 func (*mockModel) SetInstance(string)                                  {}
-func (*mockModel) SetLabelSelector(labels.Selector)                    {}
-func (*mockModel) GetLabelSelector() labels.Selector                   { return nil }
+func (*mockModel) SetLabelSelector(model.Matcher)                      {}
+func (*mockModel) GetLabelSelector() model.Matcher                     { return nil }
 func (*mockModel) Empty() bool                                         { return false }
 func (*mockModel) RowCount() int                                       { return 1 }
 func (*mockModel) HasMetrics() bool                                    { return true }
@@ -108,11 +104,11 @@ func (*mockModel) AddListener(model.TableListener)                     {}
 func (*mockModel) RemoveListener(model.TableListener)                  {}
 func (*mockModel) Watch(context.Context) error                         { return nil }
 func (*mockModel) Refresh(context.Context) error                       { return nil }
-func (*mockModel) Get(context.Context, string) (runtime.Object, error) {
+func (*mockModel) Get(context.Context, string) (any, error) {
 	return nil, nil
 }
 
-func (*mockModel) Delete(context.Context, string, *metav1.DeletionPropagation, dao.Grace) error {
+func (*mockModel) Delete(context.Context, string, any, dao.Grace) error {
 	return nil
 }
 
@@ -129,7 +125,7 @@ func (*mockModel) SetRefreshRate(time.Duration) {}
 
 func makeTableData() *model1.TableData {
 	return model1.NewTableDataWithRows(
-		client.NewGVR("test"),
+		"test",
 		model1.Header{
 			model1.HeaderColumn{Name: "RESOURCE"},
 			model1.HeaderColumn{Name: "COMMAND"},

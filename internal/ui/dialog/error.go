@@ -7,10 +7,11 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 // ShowError pops an error dialog.
@@ -30,7 +31,7 @@ func ShowError(styles *config.Dialog, pages *ui.Pages, msg string) {
 		b.SetLabelColorActivated(styles.ButtonFocusFgColor.Color())
 	}
 	f.SetFocus(0)
-	modal := tview.NewModalForm("<error>", f)
+	modal := ui.NewModalForm("<error>", f)
 	modal.SetText(cowTalk(msg))
 	modal.SetTextColor(tcell.ColorOrangeRed)
 	modal.SetDoneFunc(func(int, string) {

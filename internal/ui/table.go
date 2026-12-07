@@ -9,20 +9,26 @@ import (
 	"log/slog"
 	"sync"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/render"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/vul"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
-	"k8s.io/apimachinery/pkg/util/sets"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	cfgdata "github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/icons"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/render"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
-const maxTruncate = 50
+const (
+	maxTruncate = 50
+
+	// columnGap is the separating cell the draw keeps between two columns.
+	columnGap = 1
+)
 
 type (
 	// ColorerFunc represents a row colorer.
@@ -31,6 +37,9 @@ type (
 	// DecorateFunc represents a row decorator.
 	DecorateFunc func(*model1.TableData)
 
+	// FieldColorerFunc colors one rendered field, or returns ColorDefault to keep the row color.
+	FieldColorerFunc func(model1.Row, int) tcell.Color
+
 	// SelectedRowFunc a table selection callback.
 	SelectedRowFunc func(r int)
 )
@@ -38,7 +47,8 @@ type (
 // Table represents tabular data.
 type Table struct {
 	*SelectTable
-	gvr            *client.GVR
+	gvr            resource.GVR
+	titleGVR       resource.GVR
 	sortCol        model1.SortColumn
 	selectedColIdx int
 	manualSort     bool
@@ -49,6 +59,7 @@ type Table struct {
 	styles         *config.Styles
 	viewSetting    *config.ViewSetting
 	colorerFn      model1.ColorerFunc
+	fieldColorerFn FieldColorerFunc
 	decorateFn     DecorateFunc
 	wide           bool
 	toast          bool
@@ -58,15 +69,17 @@ type Table struct {
 	readOnly       bool
 	noIcon         bool
 	fullGVR        bool
+	ellipsis       config.Color
+	builtWidth     int
 }
 
 // NewTable returns a new table view.
-func NewTable(gvr *client.GVR) *Table {
+func NewTable(gvr resource.GVR) *Table {
 	return &Table{
 		SelectTable: &SelectTable{
 			Table: tview.NewTable(),
 			model: model.NewTable(gvr),
-			marks: sets.New[string](),
+			marks: make(map[string]struct{}),
 		},
 		ctx:     context.Background(),
 		gvr:     gvr,
@@ -82,6 +95,14 @@ func (t *Table) SetFullGVR(b bool) {
 	defer t.mx.Unlock()
 
 	t.fullGVR = b
+}
+
+// SetTitleGVR overrides the gvr the title prints; the view addresses stay t.gvr.
+func (t *Table) SetTitleGVR(gvr string) {
+	t.mx.Lock()
+	defer t.mx.Unlock()
+
+	t.titleGVR = resource.GVR(gvr)
 }
 
 // SetNoIcon toggles no icon mode.
@@ -312,7 +333,7 @@ func (t *Table) Init(ctx context.Context) {
 }
 
 // GVR returns a resource descriptor.
-func (t *Table) GVR() *client.GVR { return t.gvr }
+func (t *Table) GVR() resource.GVR { return t.gvr }
 
 // ViewSettingsChanged notifies listener the view configuration changed.
 func (t *Table) ViewSettingsChanged(vs *config.ViewSetting) {
@@ -332,7 +353,7 @@ func (t *Table) ViewSettingsChanged(vs *config.ViewSetting) {
 func (t *Table) StylesChanged(s *config.Styles) {
 	t.SetBackgroundColor(s.Table().BgColor.Color())
 	t.SetBorderColor(s.Frame().Border.FgColor.Color())
-	t.SetBorderFocusColor(s.Frame().Border.FocusColor.Color())
+	FocusBorder(t, t, s.Frame().Border.FocusColor.Color())
 	t.SetSelectedStyle(
 		tcell.StyleDefault.Foreground(t.styles.Table().CursorFgColor.Color()).
 			Background(t.styles.Table().CursorBgColor.Color()).Attributes(tcell.AttrBold))
@@ -416,6 +437,28 @@ func (t *Table) SetColorerFn(f model1.ColorerFunc) {
 	t.colorerFn = f
 }
 
+// SetFieldColorer specifies the per-field colorer, which paints a single column over the row color.
+func (t *Table) SetFieldColorer(f FieldColorerFunc) {
+	t.fieldColorerFn = f
+}
+
+// FieldColor returns the color the field colorer picked for a column, or ColorDefault when the row color stands.
+func (t *Table) FieldColor(row model1.Row, col int) tcell.Color {
+	if t.fieldColorerFn == nil {
+		return tcell.ColorDefault
+	}
+
+	return t.fieldColorerFn(row, col)
+}
+
+// SetEllipsisColor sets the color a clipped row ends its marker in, which the skin and the view config supply.
+func (t *Table) SetEllipsisColor(c config.Color) {
+	t.mx.Lock()
+	defer t.mx.Unlock()
+
+	t.ellipsis = c
+}
+
 // SetSortCol sets in sort column index and order.
 func (t *Table) SetSortCol(name string, asc bool) {
 	t.setSortCol(model1.SortColumn{Name: name, ASC: asc})
@@ -436,11 +479,11 @@ func (t *Table) GetNamespace() string {
 		return t.GetModel().GetNamespace()
 	}
 
-	return client.NamespaceAll
+	return cfgdata.NamespaceAll
 }
 
 func (t *Table) doUpdate(data *model1.TableData) *model1.TableData {
-	if client.IsAllNamespaces(data.GetNamespace()) {
+	if dns := data.GetNamespace(); dns == cfgdata.NamespaceAll || dns == cfgdata.BlankNamespace {
 		t.actions.Add(
 			KeyShiftP,
 			NewKeyAction("Sort Namespace", t.SortColCmd("NAMESPACE", true), false),
@@ -465,8 +508,7 @@ func (t *Table) doUpdate(data *model1.TableData) *model1.TableData {
 func (t *Table) shouldExcludeColumn(h model1.HeaderColumn) bool {
 	return (h.Hide || (!t.wide && h.Wide)) ||
 		(h.Name == "NAMESPACE" && !t.GetModel().ClusterWide()) ||
-		(h.MX && !t.hasMetrics) ||
-		(h.VS && vul.ImgScanner == nil)
+		(h.MX && !t.hasMetrics)
 }
 
 func (t *Table) UpdateUI(cdata, data *model1.TableData) {
@@ -489,6 +531,123 @@ func (t *Table) UpdateUI(cdata, data *model1.TableData) {
 
 	t.updateSelection(true)
 	t.UpdateTitle()
+}
+
+// Draw repaints the table, re-cutting the clipped column first when the viewport changed: only the draw knows how wide
+// the row finally is, and g1t owns the marker a cut row ends with.
+func (t *Table) Draw(screen tcell.Screen) {
+	t.refit()
+	t.clipColumns()
+	t.Table.Draw(screen)
+}
+
+// viewportChanged reports whether the cells were built for another width than the one this draw gets.
+func (t *Table) viewportChanged() bool {
+	width := t.netWidth()
+	if width <= 0 || width == t.builtWidth {
+		return false
+	}
+	t.builtWidth = width
+
+	return true
+}
+
+// refit rebuilds the cells for the width of this draw when the viewport is not the one they were built for.
+func (t *Table) refit() {
+	if !t.viewportChanged() || t.GetModel() == nil || t.GetModel().Peek().HeaderCount() == 0 {
+		return
+	}
+	data := t.GetModel().Peek()
+	t.UpdateUI(t.Update(data, t.hasMetrics), data)
+}
+
+// clipColumns ends the column the viewport cuts with g1t's own marker; left to tview, the mark inherits the cell style
+// and reads as content instead of as an edge.
+func (t *Table) clipColumns() {
+	edge, left := edgeColumn(t.columnWidths(), t.netWidth())
+	if edge < 0 || left <= 0 {
+		return
+	}
+	mark := t.ellipsisMark()
+	for row := 1; row < t.GetRowCount(); row++ {
+		cell := t.GetCell(row, edge)
+		if cell == nil || tview.TaggedStringWidth(cell.Text) <= left {
+			continue
+		}
+		cell.SetText(render.TruncateMarked(cell.Text, left, mark))
+	}
+}
+
+// columnWidths reports the widest cell of each column, which is the width the draw gives that column.
+func (t *Table) columnWidths() MaxyPad {
+	widths := make(MaxyPad, t.GetColumnCount())
+	for row := range t.GetRowCount() {
+		for col := range widths {
+			cell := t.GetCell(row, col)
+			if cell == nil {
+				continue
+			}
+			if width := tview.TaggedStringWidth(cell.Text); width > widths[col] {
+				widths[col] = width
+			}
+		}
+	}
+
+	return widths
+}
+
+// TextWidth reports the widest content one column of a drawn row shows uncut, given the columns to its left: the drawn
+// row's width less each of those columns and the cell that separates them, less the padding cell every cell carries.
+// A cell sized against it survives the draw whole, so its text is never clipped.
+func (t *Table) TextWidth(gutter ...int) int {
+	widths := t.columnWidths()
+	_, _, row, _ := t.GetInnerRect()
+	for _, col := range gutter {
+		if col < 0 || col >= len(widths) {
+			continue
+		}
+		row -= widths[col] + columnGap
+	}
+
+	return row - columnGap
+}
+
+// edgeColumn names the column the viewport cuts and the cells it still shows: the draw gives every column its widest
+// cell and one separating cell until the width runs out.
+func edgeColumn(widths MaxyPad, netWidth int) (col, left int) {
+	var used int
+	for col, width := range widths {
+		if used >= netWidth {
+			return col, 0
+		}
+		if used+width > netWidth {
+			return col, netWidth - used
+		}
+		used += width + columnGap
+	}
+
+	return -1, 0
+}
+
+// netWidth reports the cells the draw has for columns: the inner width, since the column grid is drawn inside it.
+func (t *Table) netWidth() int {
+	_, _, width, _ := t.GetInnerRect()
+
+	return width
+}
+
+// ellipsisMark returns the marker a clipped row ends with, tagged so it renders in its own color.
+func (t *Table) ellipsisMark() string {
+	return "[" + t.ellipsisColor().String() + "::]" + string(tview.SemigraphicsHorizontalEllipsis)
+}
+
+// ellipsisColor picks the marker color: the configured ui.ellipsisColor, else the skin's title counter color.
+func (t *Table) ellipsisColor() config.Color {
+	if t.ellipsis != "" {
+		return t.ellipsis
+	}
+
+	return t.styles.Frame().Title.CounterColor
 }
 
 func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads MaxyPad) {
@@ -534,7 +693,7 @@ func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads 
 		cell := tview.NewTableCell(field)
 		cell.SetExpansion(1)
 		cell.SetAlign(h[c].Align)
-		fgColor := color(ns, h, re)
+		fgColor := t.fieldColorOf(re, c, color(ns, h, re))
 		cell.SetTextColor(fgColor)
 		if marked {
 			cell.SetTextColor(t.styles.Table().MarkColor.Color())
@@ -545,6 +704,14 @@ func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads 
 		t.SetCell(r, col, cell)
 		col++
 	}
+}
+
+func (t *Table) fieldColorOf(re *model1.RowEvent, col int, rowColor tcell.Color) tcell.Color {
+	if fc := t.FieldColor(re.Row, col); fc != tcell.ColorDefault {
+		return fc
+	}
+
+	return rowColor
 }
 
 // SortColCmd designates a sorted column.
@@ -591,6 +758,25 @@ func (t *Table) Refresh() {
 	t.UpdateUI(cdata, data)
 }
 
+// SelectedRowCell returns the undrawn value of one cell of the selected row, so a caller never reads back what the draw
+// cut. The second result is false when nothing is selected or the column is not on the row.
+func (t *Table) SelectedRowCell(col int) (string, bool) {
+	id, ok := t.GetRowID(t.GetSelectedRowIndex())
+	if !ok || id == "" {
+		return "", false
+	}
+	data := t.model.Peek()
+	if data == nil {
+		return "", false
+	}
+	re, ok := data.FindRow(id)
+	if !ok || col < 0 || col >= len(re.Row.Fields) {
+		return "", false
+	}
+
+	return re.Row.Fields[col], true
+}
+
 // GetSelectedRow returns the entire selected row or nil if nothing selected.
 func (t *Table) GetSelectedRow(path string) *model1.Row {
 	data := t.model.Peek()
@@ -605,7 +791,7 @@ func (t *Table) GetSelectedRow(path string) *model1.Row {
 // NameColIndex returns the index of the resource name column.
 func (t *Table) NameColIndex() int {
 	col := 0
-	if client.IsClusterScoped(t.GetModel().GetNamespace()) {
+	if t.GetModel().GetNamespace() == cfgdata.ClusterScope {
 		return col
 	}
 	if t.GetModel().ClusterWide() {
@@ -674,6 +860,17 @@ func (t *Table) UpdateTitle() {
 	t.SetTitle(t.styleTitle())
 }
 
+func (t *Table) getTitleGVR() resource.GVR {
+	t.mx.RLock()
+	defer t.mx.RUnlock()
+
+	if t.titleGVR == "" {
+		return t.gvr
+	}
+
+	return t.titleGVR
+}
+
 func (t *Table) styleTitle() string {
 	rc := int64(t.GetRowCount())
 	if rc > 0 {
@@ -681,44 +878,35 @@ func (t *Table) styleTitle() string {
 	}
 
 	ns := t.GetModel().GetNamespace()
-	if client.IsClusterWide(ns) || ns == client.NotNamespaced {
-		ns = client.NamespaceAll
+	if ns == cfgdata.BlankNamespace || ns == cfgdata.NamespaceAll || ns == cfgdata.ClusterScope {
+		ns = cfgdata.NamespaceAll
 	}
 	path := t.Path
 	if path != "" {
-		cns, n := client.Namespaced(path)
-		if cns == client.ClusterScope {
-			ns = n
-		} else {
-			ns = path
-		}
+		ns = path
 	}
 	if t.Extras != "" {
 		ns = t.Extras
 	}
 
-	resource := t.gvr.R()
-	if t.fullGVR {
-		resource = t.gvr.String()
-	}
-
 	var (
 		title  string
+		gvr    = t.getTitleGVR()
 		styles = t.styles.Frame()
 	)
-	if ns == client.ClusterScope {
-		title = SkinTitle(fmt.Sprintf(TitleFmt, resource, render.AsThousands(rc)), &styles)
+	if ns == cfgdata.ClusterScope {
+		title = SkinTitle(fmt.Sprintf(TitleFmt, gvr, render.AsThousands(rc)), &styles)
 	} else {
-		title = SkinTitle(fmt.Sprintf(NSTitleFmt, resource, ns, render.AsThousands(rc)), &styles)
+		title = SkinTitle(fmt.Sprintf(NSTitleFmt, gvr, ns, render.AsThousands(rc)), &styles)
 	}
 
 	buff := t.cmdBuff.GetText()
 	if internal.IsLabelSelector(buff) {
 		if sel, err := ExtractLabelSelector(buff); err == nil {
-			buff = render.Truncate(sel.String(), maxTruncate)
+			buff = render.Truncate(string(sel), maxTruncate)
 		}
-	} else if l := t.GetModel().GetLabelSelector(); l != nil && !l.Empty() {
-		buff = render.Truncate(l.String(), maxTruncate)
+	} else if l, ok := t.GetModel().GetLabelSelector().(model.LabelQuery); ok && l != "" {
+		buff = render.Truncate(string(l), maxTruncate)
 	} else if buff != "" {
 		buff = render.Truncate(buff, maxTruncate)
 	}
@@ -731,12 +919,9 @@ func (t *Table) styleTitle() string {
 
 // ROIndicator returns an icon showing whether the session is in readonly mode or not.
 func ROIndicator(ro, noIC bool) string {
-	switch {
-	case noIC:
-		return ""
-	case ro:
-		return lockedIC
-	default:
-		return unlockedIC
+	if ro {
+		return icons.Glyph(icons.Lock, noIC)
 	}
+
+	return icons.Glyph(icons.Unlock, noIC)
 }

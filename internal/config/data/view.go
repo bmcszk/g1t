@@ -3,7 +3,7 @@
 
 package data
 
-const DefaultView = "po"
+const DefaultView = "commits"
 
 // View tracks view configuration options.
 type View struct {

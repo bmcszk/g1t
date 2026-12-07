@@ -70,12 +70,7 @@ func Test_toLabels(t *testing.T) {
 }
 
 func TestSuggestSubCommand(t *testing.T) {
-	namespaceNames := map[string]struct{}{
-		"kube-system":   {},
-		"kube-public":   {},
-		"default":       {},
-		"nginx-ingress": {},
-	}
+	namespaceNames := []string{"kube-system", "kube-public", "default", "nginx-ingress"}
 	contextNames := []string{"develop", "test", "pre", "prod"}
 
 	tests := []struct {

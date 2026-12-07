@@ -7,9 +7,9 @@ import (
 	"context"
 	"log/slog"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 // DecoratorFunc decorates a string.
@@ -31,6 +31,34 @@ func (b *Base) SetIncludeObject(f bool) {
 // IsGeneric identifies a generic handler.
 func (*Base) IsGeneric() bool {
 	return false
+}
+
+// applyCustomColumns rebuilds the row in the column order Header builds: a listed column keeps the cell the renderer
+// produced for it, and a spec that adds a column takes its computed value.
+func (b *Base) applyCustomColumns(dh model1.Header, r *model1.Row) {
+	if b.specs.isEmpty() {
+		return
+	}
+	o := model1.RowValues(dh, r)
+	added := make(map[string]string, len(b.specs))
+	for _, c := range b.specs {
+		if _, ok := dh.IndexOf(c.Header.Name, true); !ok {
+			added[c.Header.Name] = c.value(o)
+		}
+	}
+	merged := b.specs.Header(dh)
+	ff := make(model1.Fields, 0, len(merged))
+	for _, h := range merged {
+		if v, ok := added[h.Name]; ok {
+			ff = append(ff, v)
+
+			continue
+		}
+		if i, ok := dh.IndexOf(h.Name, true); ok && i < len(r.Fields) {
+			ff = append(ff, r.Fields[i])
+		}
+	}
+	r.Fields = ff
 }
 
 func (b *Base) doHeader(dh model1.Header) model1.Header {

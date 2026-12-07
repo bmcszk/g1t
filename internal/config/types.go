@@ -22,7 +22,7 @@ type UI struct {
 	// Headless toggles top header display.
 	Headless bool `json:"headless" yaml:"headless"`
 
-	// LogoLess toggles k9s logo.
+	// LogoLess toggles the g1t logo.
 	Logoless bool `json:"logoless" yaml:"logoless"`
 
 	// Crumbsless toggles nav crumb display.
@@ -34,13 +34,13 @@ type UI struct {
 	// Reactive toggles reactive ui changes.
 	Reactive bool `json:"reactive" yaml:"reactive"`
 
-	// NoIcons toggles icons display.
+	// NoIcons toggles nerd-font icons; true draws the ASCII fallbacks instead.
 	NoIcons bool `json:"noIcons" yaml:"noIcons"`
 
 	// Invert inverts all skin colors using Oklch lightness inversion.
 	Invert bool `json:"invert" yaml:"invert"`
 
-	// Skin reference the general k9s skin name.
+	// Skin names the skin to load when the context sets none.
 	// Can be overridden per context.
 	Skin string `json:"skin" yaml:"skin,omitempty"`
 
@@ -54,7 +54,11 @@ type UI struct {
 	// UseFullGVRTitle toggles the display of full GVR (group/version/resource) vs R in views title.
 	UseFullGVRTitle bool `json:"useFullGVRTitle" yaml:"useFullGVRTitle"`
 
+	// EllipsisColor paints the marker a clipped table row ends with; empty falls back to the skin title counter color.
+	EllipsisColor Color `json:"ellipsisColor,omitempty" yaml:"ellipsisColor,omitempty"`
+
 	manualHeadless   *bool
+	manualNoIcons    *bool
 	manualLogoless   *bool
 	manualCrumbsless *bool
 	manualSplashless *bool

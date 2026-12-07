@@ -52,6 +52,18 @@ k9s:
       counterColor: papayawhip
       filterColor: steelblue
   views:
+    graph:
+      lanes:
+        - dodgerblue
+        - green
+        - fuchsia
+        - goldenrod
+        - aqua
+        - orange
+    diff:
+      addColor: limegreen
+      delColor: orangered
+      contextColor: lightslategray
     # Charts skins...
     charts:
       bgColor: black

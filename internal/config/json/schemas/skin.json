@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "K9s skin schema",
+  "title": "g1t skin schema",
   "type": "object",
   "additionalProperties": true,
   "properties": {
@@ -110,6 +110,23 @@
         "views": {
           "type": "object",
           "properties": {
+            "graph": {
+              "type": "object",
+              "properties": {
+                "lanes": {
+                  "type": "array",
+                  "items": {"type": "string"}
+                }
+              }
+            },
+            "diff": {
+              "type": "object",
+              "properties": {
+                "addColor": {"type": "string"},
+                "delColor": {"type": "string"},
+                "contextColor": {"type": "string"}
+              }
+            },
             "charts": {
               "type": "object",
               "properties": {
@@ -121,6 +138,13 @@
                 "defaultChartColors": {
                   "type": "array",
                   "items": {"type": "string"}
+                },
+                "resourceColors": {
+                  "type": "object",
+                  "additionalProperties": {
+                    "type": "array",
+                    "items": {"type": "string"}
+                  }
                 }
               }
             },

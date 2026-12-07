@@ -8,18 +8,19 @@ import (
 	"log/slog"
 	"os"
 
-	"github.com/derailed/k9s/internal/color"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/color"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func infoCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "info",
-		Short: "List K9s configurations info",
+		Short: "List g1t configurations info",
 		RunE:  printInfo,
 	}
 }
@@ -54,7 +55,7 @@ func printLogo(c color.Paint) {
 	_, _ = fmt.Fprintln(out)
 }
 
-// getScreenDumpDirForInfo get default screen dump config dir or from config.K9sConfigFile configuration.
+// getScreenDumpDirForInfo returns the screen dump dir named by the config file, or the default when it names none.
 func getScreenDumpDirForInfo() string {
 	if config.AppConfigFile == "" {
 		return config.AppDumpsDir
@@ -62,18 +63,18 @@ func getScreenDumpDirForInfo() string {
 
 	f, err := os.ReadFile(config.AppConfigFile)
 	if err != nil {
-		slog.Error("Unable to reads k9s config file", slogs.Error, err)
+		slog.Error("Unable to read g1t config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
 
 	var cfg config.Config
 	if err := yaml.Unmarshal(f, &cfg); err != nil {
-		slog.Error("Unable to unmarshal k9s config file", slogs.Error, err)
+		slog.Error("Unable to unmarshal g1t config file", slogs.Error, err)
 		return config.AppDumpsDir
 	}
-	if cfg.K9s == nil {
+	if cfg.G1t == nil {
 		return config.AppDumpsDir
 	}
 
-	return cfg.K9s.AppScreenDumpDir()
+	return cfg.G1t.AppScreenDumpDir()
 }

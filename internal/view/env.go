@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/k9s/internal/slogs"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
-// Env represent K9s and K8s available environment variables.
+// Env holds the variables a command template can substitute.
 type Env map[string]string
 
 // EnvRX match $XXX, $!XXX, ${XXX} or ${!XXX} custom arg.
@@ -51,7 +51,7 @@ func (e Env) Substitute(arg string) (string, error) {
 		key, inverse := keyFromSubmatch(m)
 		v, ok := e[strings.ToUpper(key)]
 		if !ok {
-			slog.Warn("No k9s environment matching key",
+			slog.Warn("No environment key matches the command key",
 				slogs.Matches, matches,
 				slogs.Key, key,
 			)

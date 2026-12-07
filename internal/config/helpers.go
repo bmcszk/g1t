@@ -4,16 +4,13 @@
 package config
 
 import (
-	"log/slog"
 	"os"
 	"os/user"
 	"path/filepath"
-
-	"github.com/derailed/k9s/internal/slogs"
 )
 
 const (
-	envPFAddress          = "K9S_DEFAULT_PF_ADDRESS"
+	envPFAddress          = "G1T_DEFAULT_PF_ADDRESS"
 	defaultPortFwdAddress = "localhost"
 )
 
@@ -47,24 +44,6 @@ func UserTmpDir() (string, error) {
 	dir := filepath.Join(os.TempDir(), u.Username, AppName)
 
 	return dir, nil
-}
-
-// MustK9sUser establishes current user identity or fail.
-func MustK9sUser() string {
-	usr, err := user.Current()
-	if err != nil {
-		envUsr := os.Getenv("USER")
-		if envUsr != "" {
-			return envUsr
-		}
-		envUsr = os.Getenv("LOGNAME")
-		if envUsr != "" {
-			return envUsr
-		}
-		slog.Error("Die on retrieving user info", slogs.Error, err)
-		os.Exit(1)
-	}
-	return usr.Username
 }
 
 func defaultPFAddress() string {

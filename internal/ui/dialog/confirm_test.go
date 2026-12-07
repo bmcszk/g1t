@@ -6,10 +6,11 @@ package dialog
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func TestConfirmDialog(t *testing.T) {
@@ -18,9 +19,9 @@ func TestConfirmDialog(t *testing.T) {
 	a.SetRoot(p, false)
 	ShowConfirm(new(config.Dialog), p, "Blee", "Yo", func() {}, func() {})
 
-	d := p.GetPrimitive(dialogKey).(*tview.ModalForm)
+	d := p.GetPage(dialogKey).(*ui.ModalForm)
 	assert.NotNil(t, d)
 
 	dismiss(p)
-	assert.Nil(t, p.GetPrimitive(dialogKey))
+	assert.Nil(t, p.GetPage(dialogKey))
 }

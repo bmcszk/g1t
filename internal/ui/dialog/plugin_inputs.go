@@ -9,9 +9,10 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 const pluginInputsKey = "pluginInputs"
@@ -90,7 +91,7 @@ func ShowPluginInputs(
 			defaultChecked := input.Default == "true"
 			values[input.Name] = input.Default
 			inputName := input.Name
-			f.AddCheckbox(label, defaultChecked, func(_ string, checked bool) {
+			f.AddCheckbox(label, defaultChecked, func(checked bool) {
 				values[inputName] = fmt.Sprintf("%t", checked)
 			})
 
@@ -110,8 +111,8 @@ func ShowPluginInputs(
 				if dropDown := f.GetFormItemByLabel(label); dropDown != nil {
 					if dd, ok := dropDown.(*tview.DropDown); ok {
 						dd.SetListStyles(
-							styles.FgColor.Color(), styles.BgColor.Color(),
-							styles.ButtonFocusFgColor.Color(), styles.ButtonFocusBgColor.Color(),
+							dropDownListStyle(styles.FgColor.Color(), styles.BgColor.Color()),
+							dropDownListStyle(styles.ButtonFocusFgColor.Color(), styles.ButtonFocusBgColor.Color()),
 						)
 					}
 				}
@@ -167,7 +168,7 @@ func ShowPluginInputs(
 
 	f.SetFocus(0)
 
-	modal := tview.NewModalForm("<"+title+">", f)
+	modal := ui.NewModalForm("<"+title+">", f)
 	modal.SetTextColor(styles.FgColor.Color())
 	modal.SetDoneFunc(func(int, string) {
 		dismissPluginInputs(pages)

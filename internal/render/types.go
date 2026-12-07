@@ -72,4 +72,6 @@ const (
 	colCurrent    = "CURRENT"
 	colVS         = "VS"
 	colVersion    = "VERSION"
+	colMessage    = "MESSAGE"
+	colSize       = "SIZE"
 )

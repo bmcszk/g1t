@@ -7,8 +7,9 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/derailed/k9s/internal/model"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model"
 )
 
 func TestFishAdd(t *testing.T) {

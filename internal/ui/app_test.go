@@ -6,13 +6,15 @@ package ui_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config/mock"
-	"github.com/derailed/k9s/internal/ui"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func TestAppGetCmd(t *testing.T) {
-	a := ui.NewApp(mock.NewMockConfig(t), "")
+	a := ui.NewApp(config.NewConfig(), "")
 	a.Init()
 	a.CmdBuff().SetText("blee", "", true)
 
@@ -20,7 +22,7 @@ func TestAppGetCmd(t *testing.T) {
 }
 
 func TestAppInCmdMode(t *testing.T) {
-	a := ui.NewApp(mock.NewMockConfig(t), "")
+	a := ui.NewApp(config.NewConfig(), "")
 	a.Init()
 	a.CmdBuff().SetText("blee", "", true)
 	assert.False(t, a.InCmdMode())
@@ -30,7 +32,7 @@ func TestAppInCmdMode(t *testing.T) {
 }
 
 func TestAppResetCmd(t *testing.T) {
-	a := ui.NewApp(mock.NewMockConfig(t), "")
+	a := ui.NewApp(config.NewConfig(), "")
 	a.Init()
 	a.CmdBuff().SetText("blee", "", true)
 
@@ -40,7 +42,7 @@ func TestAppResetCmd(t *testing.T) {
 }
 
 func TestAppHasCmd(t *testing.T) {
-	a := ui.NewApp(mock.NewMockConfig(t), "")
+	a := ui.NewApp(config.NewConfig(), "")
 	a.Init()
 
 	a.ActivateCmd(true)
@@ -51,7 +53,7 @@ func TestAppHasCmd(t *testing.T) {
 }
 
 func TestAppGetActions(t *testing.T) {
-	a := ui.NewApp(mock.NewMockConfig(t), "")
+	a := ui.NewApp(config.NewConfig(), "")
 	a.Init()
 
 	a.GetActions().Add(ui.KeyZ, ui.KeyAction{Description: "zorg"})
@@ -60,7 +62,7 @@ func TestAppGetActions(t *testing.T) {
 }
 
 func TestAppViews(t *testing.T) {
-	a := ui.NewApp(mock.NewMockConfig(t), "")
+	a := ui.NewApp(config.NewConfig(), "")
 	a.Init()
 
 	vv := []string{"crumbs", "logo", "prompt", "menu"}
@@ -75,4 +77,27 @@ func TestAppViews(t *testing.T) {
 	assert.NotNil(t, a.Logo())
 	assert.NotNil(t, a.Prompt())
 	assert.NotNil(t, a.Menu())
+}
+
+func TestAsKeyFoldsControlKeyOntoItsOwnKey(t *testing.T) {
+	// given
+	ctrlS := tcell.NewEventKey(tcell.KeyRune, 's', tcell.ModCtrl)
+
+	// when
+	key := ui.AsKey(ctrlS)
+
+	// then
+	assert.Equal(t, ui.KeyCtrlS, key)
+	assert.NotEqual(t, ui.KeyShiftS, key)
+}
+
+func TestAsKeyKeepsShiftedLetterOnShiftKey(t *testing.T) {
+	// given
+	shiftS := tcell.NewEventKey(tcell.KeyRune, 'S', tcell.ModNone)
+
+	// when
+	key := ui.AsKey(shiftS)
+
+	// then
+	assert.Equal(t, ui.KeyShiftS, key)
 }

@@ -10,10 +10,10 @@ import (
 	"os"
 	"strings"
 
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/slogs"
-	"k8s.io/apimachinery/pkg/labels"
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 const (
@@ -58,14 +58,14 @@ func TrimCell(tv *SelectTable, row, col int) string {
 	return strings.TrimSpace(c.Text)
 }
 
-// ExtractLabelSelector extracts label query.
-func ExtractLabelSelector(s string) (labels.Selector, error) {
+// ExtractLabelSelector extracts the label query behind a "-l" filter.
+func ExtractLabelSelector(s string) (model.LabelQuery, error) {
 	selStr := s
 	if strings.Index(s, "-l") == 0 {
 		selStr = strings.TrimSpace(s[2:])
 	}
 
-	return labels.Parse(selStr)
+	return model.LabelQuery(selStr), nil
 }
 
 // SkinTitle decorates a title.

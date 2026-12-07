@@ -8,10 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
 	"github.com/stretchr/testify/assert"
-	"k8s.io/apimachinery/pkg/util/sets"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func init() {
@@ -31,7 +30,7 @@ func TestTableDataSortWideColumn(t *testing.T) {
 	expectedIDs := []string{daemonSetID, jobID, statefulSetID}
 	newTableData := func() *TableData {
 		return NewTableDataWithRows(
-			client.NewGVR("test"),
+			"test",
 			Header{
 				HeaderColumn{Name: nameColumn},
 				HeaderColumn{Name: ownerKindColumn, Attrs: Attrs{Wide: true}},
@@ -100,7 +99,7 @@ func TestTableDataComputeSortCol(t *testing.T) {
 	}{
 		"same": {
 			t1: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B"},
@@ -117,7 +116,7 @@ func TestTableDataComputeSortCol(t *testing.T) {
 		},
 		"wide-col": {
 			t1: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B", Attrs: Attrs{Wide: true}},
@@ -135,7 +134,7 @@ func TestTableDataComputeSortCol(t *testing.T) {
 
 		"wide": {
 			t1: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B", Attrs: Attrs{Wide: true}},
@@ -169,7 +168,7 @@ func TestTableDataDiff(t *testing.T) {
 	}{
 		"empty": {
 			t1: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B"},
@@ -185,7 +184,7 @@ func TestTableDataDiff(t *testing.T) {
 		},
 		"same": {
 			t1: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B"},
@@ -198,7 +197,7 @@ func TestTableDataDiff(t *testing.T) {
 				),
 			),
 			t2: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B"},
@@ -213,7 +212,7 @@ func TestTableDataDiff(t *testing.T) {
 		},
 		"ns-diff": {
 			t1: NewTableDataFull(
-				client.NewGVR("test"),
+				"test",
 				"ns1",
 				Header{
 					HeaderColumn{Name: "A"},
@@ -227,7 +226,7 @@ func TestTableDataDiff(t *testing.T) {
 				),
 			),
 			t2: NewTableDataFull(
-				client.NewGVR("test"),
+				"test",
 				"ns-2",
 				Header{
 					HeaderColumn{Name: "A"},
@@ -244,7 +243,7 @@ func TestTableDataDiff(t *testing.T) {
 		},
 		"header-diff": {
 			t1: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "D"},
@@ -257,7 +256,7 @@ func TestTableDataDiff(t *testing.T) {
 				),
 			),
 			t2: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B"},
@@ -273,7 +272,7 @@ func TestTableDataDiff(t *testing.T) {
 		},
 		"row-diff": {
 			t1: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B"},
@@ -286,7 +285,7 @@ func TestTableDataDiff(t *testing.T) {
 				),
 			),
 			t2: NewTableDataWithRows(
-				client.NewGVR("test"),
+				"test",
 				Header{
 					HeaderColumn{Name: "A"},
 					HeaderColumn{Name: "B"},
@@ -403,7 +402,7 @@ func TestTableDataUpdate(t *testing.T) {
 func TestTableDataDelete(t *testing.T) {
 	uu := map[string]struct {
 		re, e *RowEvents
-		kk    sets.Set[string]
+		kk    map[string]struct{}
 	}{
 		"ordered": {
 			re: NewRowEventsWithEvts(
@@ -411,7 +410,7 @@ func TestTableDataDelete(t *testing.T) {
 				RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
 				RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
 			),
-			kk: sets.New[string]("A", "C"),
+			kk: map[string]struct{}{"A": {}, "C": {}},
 			e: NewRowEventsWithEvts(
 				RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
 				RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
@@ -424,7 +423,7 @@ func TestTableDataDelete(t *testing.T) {
 				RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
 				RowEvent{Row: Row{ID: "D", Fields: Fields{"10", "2", "3"}}},
 			),
-			kk: sets.New[string]("C", "A"),
+			kk: map[string]struct{}{"C": {}, "A": {}},
 			e: NewRowEventsWithEvts(
 				RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
 				RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
@@ -485,7 +484,7 @@ func TestTableDataSortAge(t *testing.T) {
 			for _, r := range u.rows {
 				re.Add(&RowEvent{Row: r})
 			}
-			td := NewTableDataWithRows(client.NewGVR("test"), header, re)
+			td := NewTableDataWithRows("test", header, re)
 			td.Sort(SortColumn{Name: "AGE", ASC: true})
 			assert.Equal(t, u.e, ids(td))
 		})

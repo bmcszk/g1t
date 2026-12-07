@@ -5,6 +5,7 @@ package view
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"maps"
@@ -12,34 +13,31 @@ import (
 	"os/signal"
 	"sort"
 	"strings"
-	"sync/atomic"
+	"sync"
 	"syscall"
 	"time"
 
-	"github.com/cenkalti/backoff/v4"
-	"github.com/derailed/k9s/internal"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/k9s/internal/ui/dialog"
-	"github.com/derailed/k9s/internal/view/cmd"
-	"github.com/derailed/k9s/internal/vul"
-	"github.com/derailed/k9s/internal/watch"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal"
+	"github.com/bmcszk/g1t/internal/config"
+	cfgdata "github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/git"
+	"github.com/bmcszk/g1t/internal/gitops"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/ui"
+	"github.com/bmcszk/g1t/internal/ui/dialog"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 // ExitStatus indicates UI exit conditions.
 var ExitStatus = ""
 
-const (
-	splashDelay      = 1 * time.Second
-	clusterRefresh   = 15 * time.Second
-	clusterInfoWidth = 50
-	clusterInfoPad   = 15
-)
+const splashDelay = 1 * time.Second
 
 // App represents an application view.
 type App struct {
@@ -47,21 +45,33 @@ type App struct {
 	*ui.App
 	Content       *PageStack
 	command       *Command
-	factory       *watch.Factory
 	cancelFn      context.CancelFunc
-	clusterModel  *model.ClusterInfo
 	cmdHistory    *model.History
 	filterHistory *model.History
-	conRetry      int32
 	showHeader    bool
 	showLogo      bool
 	showCrumbs    bool
+	repoPath      string
+	repoMx        sync.Mutex
+	catalog       *git.Catalog
+	catalogMx     sync.Mutex
+	cherryClip    []string
+	history       *gitops.History
+	historyMx     sync.Mutex
 }
 
-// NewApp returns a K9s app instance.
+// historyStep is one undo or redo call on the session's history.
+type historyStep func(*gitops.History, context.Context) (gitops.Step, error)
+
+// reloader re-reads a view's rows; an app-level operation moves the repository under whichever view is on top.
+type reloader interface {
+	reloadRows()
+}
+
+// NewApp returns an app instance.
 func NewApp(cfg *config.Config) *App {
 	a := App{
-		App:           ui.NewApp(cfg, cfg.K9s.ActiveContextName()),
+		App:           ui.NewApp(cfg, cfg.G1t.ActiveContextName()),
 		cmdHistory:    model.NewHistory(model.MaxHistory),
 		filterHistory: model.NewHistory(model.MaxHistory),
 		Content:       NewPageStack(),
@@ -69,9 +79,37 @@ func NewApp(cfg *config.Config) *App {
 	a.ReloadStyles()
 
 	a.Views()["statusIndicator"] = ui.NewStatusIndicator(a.App, a.Styles)
-	a.Views()["clusterInfo"] = NewClusterInfo(&a)
 
 	return &a
+}
+
+// CherryClip returns the commits copied for a cherry-pick. The clipboard lives on the app because every visit to a
+// view builds a fresh instance, and the copy and the paste usually happen on two different branches.
+func (a *App) CherryClip() []string {
+	return a.cherryClip
+}
+
+// SetCherryClip replaces the cherry-pick clipboard.
+func (a *App) SetCherryClip(shas []string) {
+	a.cherryClip = shas
+}
+
+// UndoHistory returns the session's undo history, opening it on first use. It lives on the app, not on a view, so z can
+// take back what any view recorded.
+func (a *App) UndoHistory() (*gitops.History, error) {
+	a.historyMx.Lock()
+	defer a.historyMx.Unlock()
+
+	if a.history != nil {
+		return a.history, nil
+	}
+	root := a.RepoPath()
+	if root == "" {
+		return nil, fmt.Errorf("undo history: no repository open")
+	}
+	a.history = gitops.NewHistory(git.Repo{Path: root})
+
+	return a.history, nil
 }
 
 // ReloadStyles reloads skin file.
@@ -79,16 +117,31 @@ func (a *App) ReloadStyles() {
 	a.RefreshStyles(a)
 }
 
-// UpdateClusterInfo updates clusterInfo panel
-func (a *App) UpdateClusterInfo() {
-	if a.factory != nil {
-		a.clusterModel.Reset(a.factory)
+// ConfigChanged re-reads the configuration files the session holds open, so an edited alias table reaches the command
+// port without a restart.
+func (a *App) ConfigChanged() {
+	if a.command == nil {
+		return
+	}
+	if err := a.command.Reset(a.Config.ContextAliasesPath(), true); err != nil {
+		slog.Error("Alias reload failed", slogs.Error, err)
+		a.Flash().Warn("Alias reload failed. Check g1t logs!")
 	}
 }
 
-// ConOK checks the connection is cool, returns false otherwise.
-func (a *App) ConOK() bool {
-	return atomic.LoadInt32(&a.conRetry) == 0
+// Repo returns the backing store handle.
+func (*App) Repo() dao.Repo {
+	return dao.NullRepo{}
+}
+
+// switchContextByName activates a context by name.
+func (a *App) switchContextByName(name string) error {
+	return a.switchContext(cmd.NewInterpreter("ctx @"+name), true)
+}
+
+// ConOK checks the backing store is ready, returns false otherwise.
+func (*App) ConOK() bool {
+	return true
 }
 
 // Init initializes the application.
@@ -106,26 +159,6 @@ func (a *App) Init(version string, _ int) error {
 	a.SetInputCapture(a.keyboard)
 	a.bindKeys()
 
-	// Allow initialization even without a valid connection
-	// We'll fall back to context view in defaultCmd
-	if a.Conn() != nil {
-		ns := a.Config.ActiveNamespace()
-		a.factory = watch.NewFactory(a.Conn())
-		a.initFactory(ns)
-
-		a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.K9s)
-		a.clusterModel.AddListener(a.clusterInfo())
-		a.clusterModel.AddListener(a.statusIndicator())
-		if a.Conn().ConnectionOK() {
-			go func() {
-				a.clusterModel.Refresh()
-				a.QueueUpdateDraw(func() {
-					a.clusterInfo().Init()
-				})
-			}()
-		}
-	}
-
 	a.command = NewCommand(a)
 	if err := a.command.Init(a.Config.ContextAliasesPath()); err != nil {
 		return err
@@ -134,50 +167,27 @@ func (a *App) Init(version string, _ int) error {
 
 	a.layout(ctx)
 	a.initSignals()
-
-	if a.Config.K9s.ImageScans.Enable {
-		a.initImgScanner(version)
-	}
 	a.ReloadStyles()
 
 	return nil
-}
-
-func (*App) stopImgScanner() {
-	if vul.ImgScanner != nil {
-		vul.ImgScanner.Stop()
-	}
-}
-
-func (a *App) clearHistory() {
-	a.cmdHistory.Clear()
-	a.filterHistory.Clear()
-}
-
-func (a *App) initImgScanner(version string) {
-	defer func(t time.Time) {
-		slog.Debug("Scanner init time", slogs.Elapsed, time.Since(t))
-	}(time.Now())
-
-	vul.ImgScanner = vul.NewImageScanner(a.Config.K9s.ImageScans, slog.Default())
-	go vul.ImgScanner.Init("k9s", version)
 }
 
 func (a *App) layout(ctx context.Context) {
 	flash := ui.NewFlash(a.App)
 	go flash.Watch(ctx, a.Flash().Channel())
 
-	main := tview.NewFlex().SetDirection(tview.FlexRow)
+	main := ui.NewFlex()
+	main.SetDirection(tview.FlexRow)
 	main.AddItem(a.statusIndicator(), 1, 1, false)
 	main.AddItem(a.Content, 0, 10, true)
-	if !a.Config.K9s.IsCrumbsless() {
+	if !a.Config.G1t.IsCrumbsless() {
 		main.AddItem(a.Crumbs(), 1, 1, false)
 	}
 	main.AddItem(flash, 1, 1, false)
 
 	a.Main.AddPage("main", main, true, false)
-	a.toggleHeader(!a.Config.K9s.IsHeadless(), !a.Config.K9s.IsLogoless())
-	if !a.Config.K9s.IsSplashless() {
+	a.toggleHeader(!a.Config.G1t.IsHeadless(), !a.Config.G1t.IsLogoless())
+	if !a.Config.G1t.IsSplashless() {
 		a.Main.AddPage("splash", ui.NewSplash(a.Styles, a.version), true, true)
 	}
 }
@@ -193,11 +203,6 @@ func (*App) initSignals() {
 }
 
 func (a *App) suggestCommand() model.SuggestionFunc {
-	contextNames, err := a.contextNames()
-	if err != nil {
-		slog.Error("Failed to list contexts", slogs.Error, err)
-	}
-
 	return func(s string) (entries sort.StringSlice) {
 		if s == "" {
 			if a.cmdHistory.Empty() {
@@ -212,12 +217,7 @@ func (a *App) suggestCommand() model.SuggestionFunc {
 				entries = append(entries, suggest)
 			}
 		}
-
-		namespaceNames, err := a.factory.Client().ValidNamespaceNames()
-		if err != nil {
-			slog.Error("Failed to obtain list of namespaces", slogs.Error, err)
-		}
-		entries = append(entries, cmd.SuggestSubCommand(s, namespaceNames, contextNames)...)
+		entries = append(entries, a.suggestInstance(s)...)
 		if len(entries) == 0 {
 			return nil
 		}
@@ -226,53 +226,248 @@ func (a *App) suggestCommand() model.SuggestionFunc {
 	}
 }
 
-func (a *App) contextNames() ([]string, error) {
-	// Return empty list if no factory
-	if a.factory == nil {
-		return []string{}, nil
+// suggestInstance completes the argument slot of a git command from the repository's own names: the revisions a view
+// opens at, and the `<rev>:<path>` instances the file views take. k8s completed namespaces and contexts here; a git
+// address has neither. The catalog is read once per repository, so a keystroke never shells out.
+func (a *App) suggestInstance(line string) []string {
+	p := cmd.NewInterpreter(line)
+	if p.IsDirCmd() {
+		return suggestRepo(a.RepoPath(), line)
 	}
-	contexts, err := a.factory.Client().Config().Contexts()
+	target, ok := a.command.alias.Resolve(p.Cmd())
+	if !ok || !resource.GVR(target).IsGit() {
+		return nil
+	}
+	catalog, err := a.instanceCatalog()
 	if err != nil {
-		return nil, err
+		return nil
 	}
-	contextNames := make([]string, 0, len(contexts))
-	for ctxName := range contexts {
-		contextNames = append(contextNames, ctxName)
+	arg := p.Args()
+	if i := strings.IndexRune(arg, ' '); i >= 0 {
+		arg = strings.TrimSpace(arg[i:])
 	}
 
-	return contextNames, nil
+	suggests := make([]string, 0, len(catalog.Instances(target)))
+	for _, instance := range catalog.Instances(target) {
+		if suggest, ok := cmd.ShouldAddSuggest(arg, instance); ok && suggest != "" {
+			suggests = append(suggests, suggest)
+		}
+	}
+
+	return suggests
+}
+
+// suggestRepo completes the repo switcher; v1 serves the session's repository only, so that is the one candidate.
+func suggestRepo(root, line string) []string {
+	p := cmd.NewInterpreter(line)
+	arg, ok := p.DirArg()
+	if !ok || root == "" {
+		return nil
+	}
+	if suggest, ok := cmd.ShouldAddSuggest(arg, root); ok {
+		return []string{suggest}
+	}
+
+	return nil
+}
+
+// instanceCatalog answers the repository's addressable names, loading them on first use.
+func (a *App) instanceCatalog() (git.Catalog, error) {
+	a.catalogMx.Lock()
+	defer a.catalogMx.Unlock()
+
+	if a.catalog != nil {
+		return *a.catalog, nil
+	}
+	repo, err := a.worktree()
+	if err != nil {
+		return git.Catalog{}, err
+	}
+	catalog, err := git.LoadCatalog(context.Background(), repo)
+	if err != nil {
+		return git.Catalog{}, err
+	}
+	a.catalog = &catalog
+
+	return catalog, nil
+}
+
+// worktree resolves the repository the session reads from: the picked directory, else the working directory.
+func (a *App) worktree() (git.Repo, error) {
+	a.repoMx.Lock()
+	defer a.repoMx.Unlock()
+
+	return a.worktreeLocked()
+}
+
+func (a *App) worktreeLocked() (git.Repo, error) {
+	if a.repoPath != "" {
+		return git.OpenWorktree(context.Background(), a.repoPath)
+	}
+	wd, err := os.Getwd()
+	if err != nil {
+		return git.Repo{}, err
+	}
+
+	return git.OpenWorktree(context.Background(), wd)
+}
+
+// RepoPath answers the repository root every git view reads from; it is the worktree path the seams take, and the
+// resolver below is where the session's repo choice lands.
+func (a *App) RepoPath() string {
+	a.repoMx.Lock()
+	defer a.repoMx.Unlock()
+
+	repo, err := a.worktreeLocked()
+	if err != nil {
+		return ""
+	}
+	a.repoPath = repo.Path
+
+	return repo.Path
+}
+
+// switchRepo points the session at another worktree and forgets the names cached for the old one.
+func (a *App) switchRepo(path string) error {
+	repo, err := git.OpenWorktree(context.Background(), path)
+	if err != nil {
+		return err
+	}
+	a.repoMx.Lock()
+	a.repoPath = repo.Path
+	a.repoMx.Unlock()
+	a.forgetRepoFacts()
+	if a.Config != nil {
+		if err := a.Config.LoadRepoOverride(repo.Path); err != nil {
+			slog.Warn("Repo config load failed", slogs.Path, repo.Path, slogs.Error, err)
+		}
+	}
+
+	return nil
+}
+
+// forgetRepoFacts drops what was read from the previous worktree.
+func (a *App) forgetRepoFacts() {
+	a.catalogMx.Lock()
+	a.catalog = nil
+	a.catalogMx.Unlock()
+	a.historyMx.Lock()
+	a.history = nil
+	a.historyMx.Unlock()
 }
 
 func (a *App) keyboard(evt *tcell.EventKey) *tcell.EventKey {
-	if k, ok := a.HasAction(ui.AsKey(evt)); ok && !a.Content.IsTopDialog() {
-		return k.Action(evt)
+	k, ok := a.HasAction(ui.AsKey(evt))
+	if !ok || a.Content.IsTopDialog() {
+		return evt
+	}
+	if a.viewClaims(evt) {
+		return evt
 	}
 
-	return evt
+	return k.Action(evt)
+}
+
+// viewClaims reports whether the active view binds the key itself: a shared app shortcut yields to a view that has a
+// key of its own on the same stroke, which is how the diff view keeps `[` and `]` for its context knob.
+func (a *App) viewClaims(evt *tcell.EventKey) bool {
+	view, ok := a.Content.Current().(TableViewer)
+	if !ok {
+		return false
+	}
+	app, hasApp := a.HasAction(ui.AsKey(evt))
+	if !hasApp || !app.Opts.Shared {
+		return false
+	}
+	own, hasOwn := view.GetTable().Actions().Get(ui.AsKey(evt))
+
+	return hasOwn && !own.Opts.Shared
 }
 
 func (a *App) bindKeys() {
 	a.AddActions(ui.NewKeyActionsFromMap(ui.KeyMap{
-		tcell.KeyCtrlE:     ui.NewSharedKeyAction("ToggleHeader", a.toggleHeaderCmd, false),
-		tcell.KeyCtrlG:     ui.NewSharedKeyAction("ToggleCrumbs", a.toggleCrumbsCmd, false),
+		ui.KeyCtrlE:        ui.NewSharedKeyAction("ToggleHeader", a.toggleHeaderCmd, false),
+		ui.KeyCtrlG:        ui.NewSharedKeyAction("ToggleCrumbs", a.toggleCrumbsCmd, false),
 		ui.KeyHelp:         ui.NewSharedKeyAction("Help", a.helpCmd, false),
 		ui.KeyLeftBracket:  ui.NewSharedKeyAction("Go Back", a.previousCommand, false),
 		ui.KeyRightBracket: ui.NewSharedKeyAction("Go Forward", a.nextCommand, false),
 		ui.KeyDash:         ui.NewSharedKeyAction("Last View", a.lastCommand, false),
-		tcell.KeyCtrlA:     ui.NewSharedKeyAction("Aliases", a.aliasCmd, false),
+		ui.KeyCtrlA:        ui.NewSharedKeyAction("Aliases", a.aliasCmd, false),
+		ui.KeyZ:            ui.NewSharedKeyAction("Undo", a.undoCmd, true),
+		ui.KeyShiftZ:       ui.NewSharedKeyAction("Redo", a.redoCmd, true),
 		tcell.KeyEnter:     ui.NewKeyAction("Goto", a.gotoCmd, false),
-		tcell.KeyCtrlC:     ui.NewKeyAction("Quit", a.quitCmd, false),
+		ui.KeyCtrlC:        ui.NewKeyAction("Quit", a.quitCmd, false),
 	}))
+}
+
+func (a *App) undoCmd(evt *tcell.EventKey) *tcell.EventKey {
+	return a.rewind(evt, "undid", "cannot undo", (*gitops.History).Undo)
+}
+
+func (a *App) redoCmd(evt *tcell.EventKey) *tcell.EventKey {
+	return a.rewind(evt, "redid", "cannot redo", (*gitops.History).Redo)
+}
+
+// rewind takes one step through the session's own operations, off the event loop as every write does, and reports what
+// it did. A text input keeps the keystroke only while it holds the focus: the status view parks the last commit subject
+// in the buffer without focusing it, and z after a commit has to reach the history.
+func (a *App) rewind(evt *tcell.EventKey, done, failed string, step historyStep) *tcell.EventKey {
+	if a.Prompt().InCmdMode() && a.Prompt().HasFocus() {
+		return evt
+	}
+	work := func() {
+		result, err := a.applyStep(step)
+		onEventLoop(a, func() {
+			a.flashStep(done, failed, result, err)
+			a.reloadTop()
+		})
+	}
+	if a.IsRunning() {
+		go work()
+
+		return nil
+	}
+	work()
+
+	return nil
+}
+
+func (a *App) applyStep(step historyStep) (gitops.Step, error) {
+	history, err := a.UndoHistory()
+	if err != nil {
+		return gitops.Step{}, err
+	}
+
+	return step(history, context.Background())
+}
+
+// flashStep names the operation the step moved or the reason the repository stayed where it was.
+func (a *App) flashStep(done, failed string, step gitops.Step, err error) {
+	switch {
+	case errors.Is(err, gitops.ErrHeadMoved):
+		a.Flash().Warnf("%s: the state has moved since", failed)
+	case err != nil:
+		a.Flash().Warn(err.Error())
+	default:
+		a.Flash().Infof("%s %s, HEAD now %q", done, step.Kind, step.Subject)
+	}
+}
+
+// reloadTop re-reads the rows of the view on top, which a history step leaves stale.
+func (a *App) reloadTop() {
+	if top, ok := a.Content.Top().(reloader); ok {
+		top.reloadRows()
+	}
 }
 
 // ActiveView returns the currently active view.
 func (a *App) ActiveView() model.Component {
-	return a.Content.GetPrimitive("main").(model.Component)
+	return a.Content.GetPage("main").(model.Component)
 }
 
 func (a *App) toggleHeader(header, logo bool) {
 	a.showHeader, a.showLogo = header, logo
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
+	flex, ok := a.Main.GetPage("main").(*ui.Flex)
 	if !ok {
 		slog.Error("Expecting flex view main panel. Exiting!")
 		os.Exit(1)
@@ -288,7 +483,7 @@ func (a *App) toggleHeader(header, logo bool) {
 
 func (a *App) toggleCrumbs(flag bool) {
 	a.showCrumbs = flag
-	flex, ok := a.Main.GetPrimitive("main").(*tview.Flex)
+	flex, ok := a.Main.GetPage("main").(*ui.Flex)
 	if !ok {
 		slog.Error("Expecting valid flex view main panel. Exiting!")
 		os.Exit(1)
@@ -310,17 +505,6 @@ func (a *App) buildHeader() tview.Primitive {
 		return header
 	}
 
-	clWidth := clusterInfoWidth
-	if a.Conn() != nil && a.Conn().ConnectionOK() {
-		n, err := a.Conn().Config().CurrentClusterName()
-		if err == nil {
-			size := len(n) + clusterInfoPad
-			if size > clWidth {
-				clWidth = size
-			}
-		}
-	}
-	header.AddItem(a.clusterInfo(), clWidth, 1, false)
 	header.AddItem(a.Menu(), 0, 1, false)
 	if a.showLogo {
 		header.AddItem(a.Logo(), ui.LogoWidth, 0, false)
@@ -341,9 +525,7 @@ func (a *App) Resume() {
 	var ctx context.Context
 	ctx, a.cancelFn = context.WithCancel(context.Background())
 
-	go a.clusterUpdater(ctx)
-
-	if a.Config.K9s.UI.Reactive {
+	if a.Config.G1t.UI.Reactive {
 		if err := a.ConfigWatcher(ctx, a); err != nil {
 			slog.Warn("ConfigWatcher failed", slogs.Error, err)
 		}
@@ -359,102 +541,15 @@ func (a *App) Resume() {
 	}
 }
 
-func (a *App) clusterUpdater(ctx context.Context) {
-	if a.Conn() == nil || !a.Conn().ConnectionOK() || a.factory == nil || a.clusterModel == nil {
-		slog.Debug("Skipping cluster updater - no valid connection")
-		return
-	}
-
-	if err := a.refreshCluster(ctx); err != nil {
-		slog.Error("Cluster updater failed!", slogs.Error, err)
-		return
-	}
-
-	bf := model.NewExpBackOff(ctx, clusterRefresh, 2*time.Minute)
-	delay := clusterRefresh
-	for {
-		select {
-		case <-ctx.Done():
-			slog.Debug("ClusterInfo updater canceled!")
-			return
-		case <-time.After(delay):
-			if err := a.refreshCluster(ctx); err != nil {
-				slog.Error("Cluster updates failed. Giving up ;(", slogs.Error, err)
-				if delay = bf.NextBackOff(); delay == backoff.Stop {
-					a.BailOut(1)
-					return
-				}
-			} else {
-				bf.Reset()
-				delay = clusterRefresh
-			}
-		}
-	}
-}
-
-func (a *App) refreshCluster(context.Context) error {
-	if a.Conn() == nil || a.factory == nil || a.clusterModel == nil {
-		return nil
-	}
-
-	c := a.Content.Top()
-	if ok := a.Conn().CheckConnectivity(); ok {
-		if atomic.LoadInt32(&a.conRetry) > 0 {
-			atomic.StoreInt32(&a.conRetry, 0)
-			a.Status(model.FlashInfo, "K8s connectivity OK")
-			if c != nil {
-				c.Start()
-			}
-		} else {
-			a.ClearStatus(true)
-		}
-		a.factory.ValidatePortForwards()
-	} else if c != nil {
-		atomic.AddInt32(&a.conRetry, 1)
-		c.Stop()
-	}
-
-	count, maxConnRetry := atomic.LoadInt32(&a.conRetry), a.Config.K9s.MaxConnRetry
-	if count >= maxConnRetry {
-		slog.Error("Conn check failed. Bailing out!",
-			slogs.Retry, count,
-			slogs.MaxRetries, maxConnRetry,
-		)
-		ExitStatus = fmt.Sprintf("Lost K8s connection (%d). Bailing out!", count)
-		a.BailOut(1)
-	}
-	if count > 0 {
-		a.Status(model.FlashWarn, fmt.Sprintf("Dial K8s Toast [%d/%d]", count, maxConnRetry))
-		return fmt.Errorf("conn check failed (%d/%d)", count, maxConnRetry)
-	}
-
-	// Reload alias
-	go func() {
-		if err := a.command.Reset(a.Config.ContextAliasesPath(), false); err != nil {
-			slog.Warn("Command reset failed", slogs.Error, err)
-			a.QueueUpdateDraw(func() {
-				a.Logo().Warn("Aliases load failed!")
-			})
-		}
-	}()
-	// Update cluster info
-	a.clusterModel.Refresh()
-
-	return nil
-}
-
 func (a *App) switchNS(ns string) error {
 	if a.Config.ActiveNamespace() == ns {
 		return nil
 	}
-	if ns == client.ClusterScope {
-		ns = client.BlankNamespace
-	}
-	if err := a.Config.SetActiveNamespace(ns); err != nil {
-		return err
+	if ns == cfgdata.ClusterScope {
+		ns = cfgdata.BlankNamespace
 	}
 
-	return a.factory.SetActiveNS(ns)
+	return a.Config.SetActiveNamespace(ns)
 }
 
 func (a *App) switchContext(ci *cmd.Interpreter, force bool) error {
@@ -475,32 +570,11 @@ func (a *App) switchContext(ci *cmd.Interpreter, force bool) error {
 		}
 		p := cmd.NewInterpreter(a.Config.ActiveView())
 		p.ResetContextArg()
-		if p.IsContextCmd() {
-			a.Config.SetActiveView(client.PodGVR.String())
-		}
 		ns := a.Config.ActiveNamespace()
-		_, nsExplicit := ci.NSArg()
-		if !nsExplicit && !a.Conn().IsValidNamespace(ns) {
-			slog.Warn("Unable to validate namespace", slogs.Namespace, ns)
-			if err := a.Config.SetActiveNamespace(ns); err != nil {
-				return err
-			}
-		}
 		a.Flash().Infof("Using %q namespace", ns)
 
 		if err := a.Config.Save(true); err != nil {
 			slog.Error("Fail to save config to disk", slogs.Subsys, "config", slogs.Error, err)
-		}
-
-		if a.factory == nil && a.Conn() != nil {
-			a.factory = watch.NewFactory(a.Conn())
-			a.clusterModel = model.NewClusterInfo(a.factory, a.version, a.Config.K9s)
-			a.clusterModel.AddListener(a.clusterInfo())
-			a.clusterModel.AddListener(a.statusIndicator())
-		}
-
-		if a.factory != nil {
-			a.initFactory(ns)
 		}
 
 		if err := a.command.Reset(a.Config.ContextAliasesPath(), true); err != nil {
@@ -515,17 +589,9 @@ func (a *App) switchContext(ci *cmd.Interpreter, force bool) error {
 		a.Flash().Infof("Switching context to %q::%q", contextName, ns)
 		a.ReloadStyles()
 		a.gotoResource(a.Config.ActiveView(), "", true, true)
-		if a.clusterModel != nil {
-			go a.clusterModel.Reset(a.factory)
-		}
 	}
 
 	return nil
-}
-
-func (a *App) initFactory(ns string) {
-	a.factory.Terminate()
-	a.factory.Start(ns)
 }
 
 // BailOut exists the application.
@@ -536,12 +602,6 @@ func (a *App) BailOut(exitCode int) {
 		}
 	}()
 
-	if err := nukeK9sShell(a); err != nil {
-		slog.Error("Unable to nuke k9s shell pod", slogs.Error, err)
-	}
-
-	a.stopImgScanner()
-	a.factory.Terminate()
 	a.App.BailOut(exitCode)
 }
 
@@ -550,7 +610,7 @@ func (a *App) Run() error {
 	a.Resume()
 
 	go func() {
-		if !a.Config.K9s.IsSplashless() {
+		if !a.Config.G1t.IsSplashless() {
 			<-time.After(splashDelay)
 		}
 		a.QueueUpdateDraw(func() {
@@ -675,6 +735,8 @@ func (a *App) cowCmd(msg string) {
 	dialog.ShowError(&d, a.Content.Pages, msg)
 }
 
+// dirCmd is the repository switcher: a directory inside a worktree points the session at that repo and opens its
+// history, anything else still browses the directory.
 func (a *App) dirCmd(path string, pushCmd bool) error {
 	slog.Debug("Exec Dir command", slogs.Path, path)
 	_, err := os.Stat(path)
@@ -690,12 +752,29 @@ func (a *App) dirCmd(path string, pushCmd bool) error {
 	if pushCmd {
 		a.cmdHistory.Push("dir " + path)
 	}
+	if _, err := a.worktreeOfDir(path); err == nil {
+		if err := a.switchRepo(path); err != nil {
+			return err
+		}
+		a.Flash().Infof("Reading repository %q", a.RepoPath())
+
+		return a.gotoHome()
+	}
 
 	return a.inject(NewDir(path), true)
 }
 
+func (*App) worktreeOfDir(path string) (git.Repo, error) {
+	return git.OpenWorktree(context.Background(), path)
+}
+
+// gotoHome opens the session home view in the repository the session now reads.
+func (a *App) gotoHome() error {
+	return a.command.defaultCmd(true)
+}
+
 func (a *App) quitCmd(evt *tcell.EventKey) *tcell.EventKey {
-	noExit := a.Config.K9s.NoExitOnCtrlC
+	noExit := a.Config.G1t.NoExitOnCtrlC
 	if a.InCmdMode() {
 		if isBailoutEvt(evt) && noExit {
 			return nil
@@ -780,7 +859,7 @@ func (a *App) aliasCmd(*tcell.EventKey) *tcell.EventKey {
 		return nil
 	}
 
-	if err := a.inject(NewAlias(client.AliGVR), false); err != nil {
+	if err := a.inject(NewAlias("aliases"), false); err != nil {
 		a.Flash().Err(err)
 	}
 
@@ -810,10 +889,6 @@ func (a *App) inject(c model.Component, clearStack bool) error {
 	a.Content.Push(c)
 
 	return nil
-}
-
-func (a *App) clusterInfo() *ClusterInfo {
-	return a.Views()["clusterInfo"].(*ClusterInfo)
 }
 
 func (a *App) statusIndicator() *ui.StatusIndicator {

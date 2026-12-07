@@ -1,0 +1,15 @@
+plugins:
+  # One line per commit on the selected branch.
+  git-branch-log:
+    shortCut: Shift-L
+    confirm: false
+    description: "Branch Log"
+    scopes:
+      - git/branches
+    command: git
+    background: false
+    args:
+      - --no-pager
+      - log
+      - --oneline
+      - $COL-NAME

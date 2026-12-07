@@ -1,8 +1,8 @@
-k9s:
+g1t:
   liveViewAutoRefresh: true
   gpuVendors:
     bozo: bozo/gpu.com
-  screenDumpDir: /tmp/k9s-test/screen-dumps
+  screenDumpDir: /tmp/g1t-test/screen-dumps
   refreshRate: 100
   apiServerTimeout: 30s
   maxConnRetry: 5
@@ -22,12 +22,6 @@ k9s:
     useFullGVRTitle: true
   skipLatestRevCheck: false
   disablePodCounting: false
-  shellPod:
-    image: busybox:1.37.0
-    namespace: default
-    limits:
-      cpu: 100m
-      memory: 100Mi
   imageScans:
     enable: false
     exclusions:

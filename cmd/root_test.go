@@ -4,21 +4,49 @@
 package cmd
 
 import (
+	"bytes"
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
-func TestClientVersion(t *testing.T) {
-	oldClientVersion := client.Version
-	defer func() {
-		setClientVersion(oldClientVersion)
-	}()
+func TestRootVersionString(t *testing.T) {
+	// given
+	oldVersion := version
+	t.Cleanup(func() {
+		version = oldVersion
+		rootCmd.Version = oldVersion
+		rootCmd.SetArgs(nil)
+		rootCmd.SetOut(nil)
+	})
+	version = "v1.2.3"
+	rootCmd.Version = version
+	var out bytes.Buffer
+	rootCmd.SetOut(&out)
+	rootCmd.SetArgs([]string{"--version"})
 
-	expectedVersion := "cmd-pkg-test-version"
+	// when
+	err := rootCmd.Execute()
 
-	// validate that setting version via cmd package helper propagates to client.Version
-	setClientVersion(expectedVersion)
-	assert.Equal(t, expectedVersion, client.Version)
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "g1t version v1.2.3\n", out.String())
+}
+
+func TestRootRegistersTheNoIconsFlag(t *testing.T) {
+	// given
+	oldNoIcons := *flags.NoIcons
+	t.Cleanup(func() {
+		require.NoError(t, rootCmd.Flags().Set("no-icons", "false"))
+		*flags.NoIcons = oldNoIcons
+	})
+
+	// when
+	err := rootCmd.Flags().Set("no-icons", "true")
+
+	// then
+	require.NoError(t, err)
+	require.NotNil(t, flags.NoIcons)
+	assert.True(t, *flags.NoIcons)
 }

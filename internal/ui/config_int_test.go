@@ -7,36 +7,30 @@ import (
 	"os"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/mock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func Test_activeConfig(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, "/tmp/test-config"))
+	require.NoError(t, os.Setenv(config.G1tEnvConfigDir, "/tmp/test-config"))
 	require.NoError(t, config.InitLocs())
 
-	cl, ct := "cl-1", "ct-1-1"
+	ct := "ct-1-1"
 	uu := map[string]struct {
-		cl, ct string
-		cfg    *Configurator
-		ok     bool
+		cfg *Configurator
+		ct  string
+		ok  bool
 	}{
 		"empty": {
 			cfg: &Configurator{},
 		},
 
 		"plain": {
-			cfg: &Configurator{Config: config.NewConfig(
-				mock.NewMockKubeSettings(&genericclioptions.ConfigFlags{
-					ClusterName: &cl,
-					Context:     &ct,
-				}))},
-			cl: cl,
-			ct: ct,
-			ok: true,
+			cfg: &Configurator{Config: config.NewConfig()},
+			ct:  ct,
+			ok:  true,
 		},
 	}
 
@@ -45,13 +39,12 @@ func Test_activeConfig(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			cfg := u.cfg
 			if cfg.Config != nil {
-				_, err := cfg.Config.K9s.ActivateContext(ct)
+				_, err := cfg.Config.G1t.ActivateContext(ct)
 				require.NoError(t, err)
 			}
-			cl, ct, ok := cfg.activeConfig()
+			ct, ok := cfg.activeConfig()
 			assert.Equal(t, u.ok, ok)
 			if ok {
-				assert.Equal(t, u.cl, cl)
 				assert.Equal(t, u.ct, ct)
 			}
 		})

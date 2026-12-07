@@ -7,8 +7,9 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/derailed/k9s/internal/model"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model"
 )
 
 func TestMenuHintsSort(t *testing.T) {
@@ -71,4 +72,15 @@ func TestMenuHintBlank(t *testing.T) {
 			assert.Equal(t, u.e, u.hint.IsBlank())
 		})
 	}
+}
+
+func TestMenuHintDisplayMarksDangerous(t *testing.T) {
+	// given
+	hint := model.MenuHint{Mnemonic: "d", Description: "Discard", Dangerous: true}
+
+	// when
+	got := hint.Display()
+
+	// then
+	assert.Equal(t, "! Discard", got)
 }

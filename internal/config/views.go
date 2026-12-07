@@ -15,11 +15,11 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/json"
-	"github.com/derailed/k9s/internal/slogs"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/config/json"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 // ViewConfigListener represents a view config listener.
@@ -175,8 +175,8 @@ func (v *CustomView) fireConfigChanged() {
 }
 
 func (v *CustomView) getVS(gvr, ns string) *ViewSetting {
-	if client.IsAllNamespaces(ns) {
-		ns = client.NamespaceAll
+	if ns == data.BlankNamespace {
+		ns = data.NamespaceAll
 	}
 	k := gvr
 	kk := slices.Collect(maps.Keys(v.Views))
