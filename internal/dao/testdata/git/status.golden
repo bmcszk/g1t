@@ -1,0 +1,32 @@
+[
+  {
+    "Path": "README.md",
+    "OrigPath": "",
+    "Section": "staged",
+    "Code": "M"
+  },
+  {
+    "Path": "renamed.txt",
+    "OrigPath": "both.txt",
+    "Section": "staged",
+    "Code": "R"
+  },
+  {
+    "Path": "staged.txt",
+    "OrigPath": "",
+    "Section": "staged",
+    "Code": "A"
+  },
+  {
+    "Path": "README.md",
+    "OrigPath": "",
+    "Section": "unstaged",
+    "Code": "M"
+  },
+  {
+    "Path": "notes.txt",
+    "OrigPath": "",
+    "Section": "untracked",
+    "Code": "?"
+  }
+]

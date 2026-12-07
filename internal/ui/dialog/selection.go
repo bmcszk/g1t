@@ -4,9 +4,10 @@
 package dialog
 
 import (
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 type SelectAction func(index int)

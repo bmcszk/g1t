@@ -9,10 +9,11 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func TestInitLogLoc(t *testing.T) {
@@ -24,33 +25,33 @@ func TestInitLogLoc(t *testing.T) {
 		e   string
 	}{
 		"log-env": {
-			dir: "/tmp/test/k9s/logs",
-			e:   "/tmp/test/k9s/logs/k9s.log",
+			dir: "/tmp/test/g1t/logs",
+			e:   "/tmp/test/g1t/logs/g1t.log",
 		},
 		"xdg-env": {
 			dir: "/tmp/test/xdg-state",
-			e:   "/tmp/test/xdg-state/k9s/k9s.log",
+			e:   "/tmp/test/xdg-state/g1t/g1t.log",
 		},
 		"cfg-env": {
-			dir: "/tmp/test/k9s-test",
-			e:   filepath.Join(tmp, "k9s.log"),
+			dir: "/tmp/test/g1t-test",
+			e:   filepath.Join(tmp, "g1t.log"),
 		},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			require.NoError(t, os.Unsetenv(config.K9sEnvLogsDir))
+			require.NoError(t, os.Unsetenv(config.G1tEnvLogsDir))
 			require.NoError(t, os.Unsetenv("XDG_STATE_HOME"))
-			require.NoError(t, os.Unsetenv(config.K9sEnvConfigDir))
+			require.NoError(t, os.Unsetenv(config.G1tEnvConfigDir))
 			switch k {
 			case "log-env":
-				require.NoError(t, os.Setenv(config.K9sEnvLogsDir, u.dir))
+				require.NoError(t, os.Setenv(config.G1tEnvLogsDir, u.dir))
 			case "xdg-env":
 				require.NoError(t, os.Setenv("XDG_STATE_HOME", u.dir))
 				xdg.Reload()
 			case "cfg-env":
-				require.NoError(t, os.Setenv(config.K9sEnvConfigDir, u.dir))
+				require.NoError(t, os.Setenv(config.G1tEnvConfigDir, u.dir))
 			}
 			err := config.InitLogLoc()
 			require.NoError(t, err)
@@ -60,58 +61,85 @@ func TestInitLogLoc(t *testing.T) {
 	}
 }
 
-func TestEnsureBenchmarkCfg(t *testing.T) {
-	require.NoError(t, os.Setenv(config.K9sEnvConfigDir, "/tmp/test-config"))
+func TestInitLocs_SetsACreatableLogFileUnderTheXDGStateHome(t *testing.T) {
+	// given
+	isolateLocations(t)
+
+	// when
 	require.NoError(t, config.InitLocs())
-	defer require.NoError(t, os.RemoveAll("/tmp/test-config"))
 
-	require.NoError(t, data.EnsureFullPath("/tmp/test-config/clusters/cl-1/ct-2", data.DefaultDirMod))
-	require.NoError(t, os.WriteFile("/tmp/test-config/clusters/cl-1/ct-2/benchmarks.yaml", []byte{}, data.DefaultFileMod))
+	// then
+	assert.Equal(t, filepath.Join(os.Getenv("XDG_STATE_HOME"), "g1t", "g1t.log"), config.AppLogFile)
+	require.NoError(t, openLogFile(config.AppLogFile))
+}
 
-	uu := map[string]struct {
-		cluster, context string
-		f, e             string
-	}{
-		"not-exist": {
-			cluster: "cl-1",
-			context: "ct-1",
-			f:       "/tmp/test-config/clusters/cl-1/ct-1/benchmarks.yaml",
-			e:       "benchmarks:\n  defaults:\n    concurrency: 2\n    requests: 200",
-		},
-		"exist": {
-			cluster: "cl-1",
-			context: "ct-2",
-			f:       "/tmp/test-config/clusters/cl-1/ct-2/benchmarks.yaml",
-		},
+func TestInitLocs_SetsACreatableLogFileUnderTheLogsEnvDir(t *testing.T) {
+	// given
+	isolateLocations(t)
+	logsDir := t.TempDir()
+	t.Setenv(config.G1tEnvLogsDir, logsDir)
+
+	// when
+	require.NoError(t, config.InitLocs())
+
+	// then
+	assert.Equal(t, filepath.Join(logsDir, "g1t.log"), config.AppLogFile)
+	require.NoError(t, openLogFile(config.AppLogFile))
+}
+
+func TestInitLocs_FallsBackToATmpLogFileUnderTheConfigEnvDir(t *testing.T) {
+	// given
+	isolateLocations(t)
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Setenv(config.G1tEnvConfigDir, t.TempDir())
+	tmpDir, err := config.UserTmpDir()
+	require.NoError(t, err)
+
+	// when
+	require.NoError(t, config.InitLocs())
+
+	// then
+	assert.Equal(t, filepath.Join(tmpDir, "g1t.log"), config.AppLogFile)
+	require.NoError(t, openLogFile(config.AppLogFile))
+}
+
+// isolateLocations points every XDG root and both loc env vars at fresh temp dirs, so a test reads no real HOME.
+func isolateLocations(t *testing.T) {
+	t.Helper()
+	t.Cleanup(xdg.Reload)
+	t.Setenv("HOME", t.TempDir())
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("XDG_DATA_HOME", t.TempDir())
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv(config.G1tEnvConfigDir, "")
+	t.Setenv(config.G1tEnvLogsDir, "")
+	xdg.Reload()
+}
+
+func openLogFile(path string) error {
+	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, data.DefaultFileMod)
+	if err != nil {
+		return err
 	}
 
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			f, err := config.EnsureBenchmarksCfgFile(u.cluster, u.context)
-			require.NoError(t, err)
-			assert.Equal(t, u.f, f)
-			bb, err := os.ReadFile(f)
-			require.NoError(t, err)
-			assert.Equal(t, u.e, string(bb))
-		})
-	}
+	return f.Close()
 }
 
 func TestSkinFileFromName(t *testing.T) {
-	config.AppSkinsDir = "/tmp/k9s-test/skins"
-	defer require.NoError(t, os.RemoveAll("/tmp/k9s-test/skins"))
+	config.AppSkinsDir = "/tmp/g1t-test/skins"
+	defer require.NoError(t, os.RemoveAll("/tmp/g1t-test/skins"))
 
 	uu := map[string]struct {
 		n string
 		e string
 	}{
 		"empty": {
-			e: "/tmp/k9s-test/skins/stock.yaml",
+			e: "/tmp/g1t-test/skins/stock.yaml",
 		},
 		"happy": {
 			n: "fred-blee",
-			e: "/tmp/k9s-test/skins/fred-blee.yaml",
+			e: "/tmp/g1t-test/skins/fred-blee.yaml",
 		},
 	}
 

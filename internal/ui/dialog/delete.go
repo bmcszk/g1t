@@ -4,10 +4,10 @@
 package dialog
 
 import (
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tview"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 const (
@@ -16,14 +16,14 @@ const (
 )
 
 type (
-	okFunc     func(propagation *metav1.DeletionPropagation, force bool)
+	okFunc     func(propagation string, force bool)
 	cancelFunc func()
 )
 
 var propagationOptions []string = []string{
-	string(metav1.DeletePropagationBackground),
-	string(metav1.DeletePropagationForeground),
-	string(metav1.DeletePropagationOrphan),
+	"Background",
+	"Foreground",
+	"Orphan",
 	noDeletePropagation,
 }
 
@@ -42,10 +42,10 @@ func ShowDelete(styles *config.Dialog, pages *ui.Pages, msg string, ok okFunc, c
 	})
 	propField := f.GetFormItemByLabel("Propagation:").(*tview.DropDown)
 	propField.SetListStyles(
-		styles.FgColor.Color(), styles.BgColor.Color(),
-		styles.ButtonFocusFgColor.Color(), styles.ButtonFocusBgColor.Color(),
+		dropDownListStyle(styles.FgColor.Color(), styles.BgColor.Color()),
+		dropDownListStyle(styles.ButtonFocusFgColor.Color(), styles.ButtonFocusBgColor.Color()),
 	)
-	f.AddCheckbox("Force:", force, func(_ string, checked bool) {
+	f.AddCheckbox("Force:", force, func(checked bool) {
 		force = checked
 	})
 	f.AddButton("Cancel", func() {
@@ -53,13 +53,10 @@ func ShowDelete(styles *config.Dialog, pages *ui.Pages, msg string, ok okFunc, c
 		cancel()
 	})
 	f.AddButton("OK", func() {
-		switch propagation {
-		case noDeletePropagation:
-			ok(nil, force)
-		default:
-			p := metav1.DeletionPropagation(propagation)
-			ok(&p, force)
+		if propagation == noDeletePropagation {
+			propagation = ""
 		}
+		ok(propagation, force)
 		dismiss(pages)
 		cancel()
 	})
@@ -73,7 +70,7 @@ func ShowDelete(styles *config.Dialog, pages *ui.Pages, msg string, ok okFunc, c
 	}
 	f.SetFocus(2)
 
-	confirm := tview.NewModalForm("<Delete>", f)
+	confirm := ui.NewModalForm("<Delete>", f)
 	confirm.SetText(msg)
 	confirm.SetDoneFunc(func(int, string) {
 		dismiss(pages)

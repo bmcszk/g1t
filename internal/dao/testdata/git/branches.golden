@@ -1,0 +1,57 @@
+[
+  {
+    "Ref": "refs/heads/dev",
+    "Name": "dev",
+    "Section": "local",
+    "Head": false,
+    "Upstream": "origin/release",
+    "Ahead": 1,
+    "Behind": 0,
+    "OID": "413e3cbf1cd6cca699d2957c36c1fa6fb9215349",
+    "Subject": "dev work"
+  },
+  {
+    "Ref": "refs/heads/feature/x",
+    "Name": "feature/x",
+    "Section": "local",
+    "Head": false,
+    "Upstream": "",
+    "Ahead": 0,
+    "Behind": 0,
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Subject": "add both"
+  },
+  {
+    "Ref": "refs/heads/main",
+    "Name": "main",
+    "Section": "local",
+    "Head": true,
+    "Upstream": "origin/main",
+    "Ahead": 0,
+    "Behind": 0,
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Subject": "add both"
+  },
+  {
+    "Ref": "refs/remotes/origin/main",
+    "Name": "origin/main",
+    "Section": "remote",
+    "Head": false,
+    "Upstream": "",
+    "Ahead": 0,
+    "Behind": 0,
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Subject": "add both"
+  },
+  {
+    "Ref": "refs/remotes/origin/release",
+    "Name": "origin/release",
+    "Section": "remote",
+    "Head": false,
+    "Upstream": "",
+    "Ahead": 0,
+    "Behind": 0,
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Subject": "add both"
+  }
+]

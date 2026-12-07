@@ -11,5 +11,4 @@ assets
 README.md
 LICENSE
 cov.out
-/k9s
 .travis.yml

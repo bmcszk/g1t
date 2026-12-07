@@ -14,12 +14,13 @@ const (
 	DefaultCommand = ""
 )
 
-// Flags represents K9s configuration flags.
+// Flags holds the command line overrides.
 type Flags struct {
 	RefreshRate   *float32
 	LogLevel      *string
 	LogFile       *string
 	Headless      *bool
+	NoIcons       *bool
 	Logoless      *bool
 	Command       *string
 	AllNamespaces *bool
@@ -38,6 +39,7 @@ func NewFlags() *Flags {
 		LogLevel:      strPtr(DefaultLogLevel),
 		LogFile:       strPtr(AppLogFile),
 		Headless:      boolPtr(false),
+		NoIcons:       boolPtr(false),
 		Logoless:      boolPtr(false),
 		Command:       strPtr(DefaultCommand),
 		AllNamespaces: boolPtr(false),

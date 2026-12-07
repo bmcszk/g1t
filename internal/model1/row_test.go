@@ -8,8 +8,9 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/derailed/k9s/internal/model1"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
 func BenchmarkRowCustomize(b *testing.B) {
@@ -531,4 +532,23 @@ func TestLess(t *testing.T) {
 			assert.Equal(t, u.e, model1.Less(u.isNumber, u.isDuration, u.isCapacity, u.id1, u.id2, u.v1, u.v2))
 		})
 	}
+}
+
+func TestRowValues_NamesEachCellByItsLowercasedHeader(t *testing.T) {
+	// given
+	h := model1.Header{
+		{Name: "COMMIT"},
+		{Name: "SUBJECT"},
+	}
+	r := model1.Row{ID: "4f2a1c9", Fields: []string{"4f2a1c9", "commit two"}}
+
+	// when
+	vv := model1.RowValues(h, &r)
+
+	// then
+	assert.Equal(t, map[string]any{
+		"id":      "4f2a1c9",
+		"commit":  "4f2a1c9",
+		"subject": "commit two",
+	}, vv)
 }

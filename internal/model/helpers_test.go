@@ -6,30 +6,16 @@ package model_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/model"
 	"github.com/stretchr/testify/assert"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"github.com/bmcszk/g1t/internal/model"
 )
 
-func TestMetaFQN(t *testing.T) {
-	uu := map[string]struct {
-		meta metav1.ObjectMeta
-		e    string
-	}{
-		"all_namespaces": {
-			meta: metav1.ObjectMeta{Name: "fred"},
-			e:    "fred",
-		},
-		"namespaced": {
-			meta: metav1.ObjectMeta{Name: "fred", Namespace: "blee"},
-			e:    "blee/fred",
-		},
-	}
+func TestFQN(t *testing.T) {
+	// when
+	allNS, namespaced := model.FQN("", "fred"), model.FQN("blee", "fred")
 
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			assert.Equal(t, u.e, model.MetaFQN(&u.meta))
-		})
-	}
+	// then
+	assert.Equal(t, "fred", allNS)
+	assert.Equal(t, "blee/fred", namespaced)
 }

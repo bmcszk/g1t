@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: Apache-2.0
+// Copyright Authors of K9s
+
+package render
+
+import (
+	"fmt"
+
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
+)
+
+const (
+	diffKindContext = "context"
+
+	diffSideColumns = 6
+)
+
+var defaultDiffSideHeader = model1.Header{
+	model1.HeaderColumn{Name: diffColOld},
+	model1.HeaderColumn{Name: diffColNew},
+	model1.HeaderColumn{Name: diffColText},
+	model1.HeaderColumn{Name: diffColOld},
+	model1.HeaderColumn{Name: diffColNew},
+	model1.HeaderColumn{Name: diffColText},
+}
+
+// SideKinds names the role each half of one paired row plays, which is what colors that half.
+type SideKinds struct {
+	Old string
+	New string
+}
+
+// DiffSide renders one pair per row: the old half in the first three columns, the new half in the last three, so a
+// rewrite reads left to right. Color follows the half, which a single row color cannot express.
+type DiffSide struct {
+	Base
+
+	kinds map[string]SideKinds
+}
+
+// NewDiffSide returns a renderer over the kind each half of a row holds.
+func NewDiffSide(kinds map[string]SideKinds) *DiffSide {
+	return &DiffSide{kinds: kinds}
+}
+
+// Header returns a header row.
+func (DiffSide) Header(string) model1.Header {
+	return defaultDiffSideHeader
+}
+
+// Render renders one pair to screen; a single-sided row fills the old half only, which is where the unified text column
+// sits, so a header and a word-diff line still read in one place.
+func (*DiffSide) Render(o resource.Object, _ string, r *model1.Row) error {
+	res, ok := o.(SideRes)
+	if !ok {
+		return fmt.Errorf("expected SideRes, but got %T", o)
+	}
+	r.ID = res.ID
+	r.Fields = append(r.Fields, lineNumber(res.OldNo), "", res.OldText, "", lineNumber(res.NewNo), res.NewText)
+
+	return nil
+}
+
+// FieldColor colors one field of a pair by the kind its half holds, so the deletion half and the addition half of a
+// rewrite are painted differently.
+func (d *DiffSide) FieldColor(row model1.Row, col int) tcell.Color {
+	kinds, ok := d.kinds[row.ID]
+	if !ok {
+		return tcell.ColorDefault
+	}
+	if col < diffSideColumns/2 {
+		return halfColor(kinds.Old)
+	}
+
+	return halfColor(kinds.New)
+}
+
+// halfColor is the color of one half; a context half claims none, so the row color stands there.
+func halfColor(kind string) tcell.Color {
+	if kind == "" || kind == diffKindContext {
+		return tcell.ColorDefault
+	}
+
+	return diffColor(kind)
+}
+
+// SideRes is one row of a side-by-side patch. A paired row fills both halves; a single-sided row — a file or hunk header,
+// or a word-diff line — fills the old half only.
+type SideRes struct {
+	ID      string
+	OldNo   int
+	OldText string
+	NewNo   int
+	NewText string
+}

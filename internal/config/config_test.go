@@ -4,7 +4,6 @@
 package config_test
 
 import (
-	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -12,75 +11,66 @@ import (
 	"testing"
 
 	"github.com/adrg/xdg"
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/mock"
-	m "github.com/petergtz/pegomock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"k8s.io/cli-runtime/pkg/genericclioptions"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func init() {
 	slog.SetDefault(slog.New(slog.DiscardHandler))
 }
 
+// mountTestContexts copies the shared context fixtures into a temp dir, points the
+// config at it, and resets any previously activated context.
+func mountTestContexts(t *testing.T) *config.Config {
+	t.Helper()
+	dir := t.TempDir()
+	require.NoError(t, copyTree("../../internal/config/data/testdata/data/g1t/cl-1", dir))
+	config.AppContextsDir = dir
+	c := config.NewConfig()
+	t.Cleanup(c.Reset)
+
+	return c
+}
+
+// copyTree copies the fixture tree into dst. os.CopyFS picks its own modes (0666/0777 before umask);
+// the fixtures are read-only inputs.
+func copyTree(src, dst string) error {
+	return os.CopyFS(dst, os.DirFS(src))
+}
+
 func TestConfigSave(t *testing.T) {
-	config.AppConfigFile = "/tmp/k9s-test/k9s.yaml"
-	sd := "/tmp/k9s-test/screen-dumps"
-	cl, ct := "cl-1", "ct-1-1"
-	_ = os.RemoveAll(("/tmp/k9s-test"))
+	config.AppConfigFile = "/tmp/g1t-test/g1t.yaml"
+	sd := "/tmp/g1t-test/screen-dumps"
+	_ = os.RemoveAll("/tmp/g1t-test")
+	t.Cleanup(func() { _ = os.RemoveAll("/tmp/g1t-test") })
 
-	uu := map[string]struct {
-		ct       string
-		flags    *genericclioptions.ConfigFlags
-		k9sFlags *config.Flags
-	}{
-		"happy": {
-			ct: "ct-1-1",
-			flags: &genericclioptions.ConfigFlags{
-				ClusterName: &cl,
-				Context:     &ct,
-			},
-			k9sFlags: &config.Flags{
-				ScreenDumpDir: &sd,
-			},
-		},
-	}
+	// given
+	xdg.Reload()
+	c := mountTestContexts(t)
+	_, err := c.G1t.ActivateContext("ct-1-1")
+	require.NoError(t, err)
+	c.G1t.Override(&config.Flags{ScreenDumpDir: &sd})
 
-	for k, u := range uu {
-		xdg.Reload()
-		t.Run(k, func(t *testing.T) {
-			c := mock.NewMockConfig(t)
-			_, err := c.K9s.ActivateContext(u.ct)
-			require.NoError(t, err)
-			if u.flags != nil {
-				c.K9s.Override(u.k9sFlags)
-				require.NoError(t, c.Refine(u.flags, u.k9sFlags, client.NewConfig(u.flags)))
-			}
-			require.NoError(t, c.Save(true))
-			bb, err := os.ReadFile(config.AppConfigFile)
-			require.NoError(t, err)
-			ee, err := os.ReadFile("testdata/configs/default.yaml")
-			require.NoError(t, err)
-			assert.Equal(t, string(ee), string(bb))
-		})
-	}
+	// when
+	err = c.Save(true)
+
+	// then
+	require.NoError(t, err)
+	bb, err := os.ReadFile(config.AppConfigFile)
+	require.NoError(t, err)
+	ee, err := os.ReadFile("testdata/configs/default.yaml")
+	require.NoError(t, err)
+	assert.Equal(t, string(ee), string(bb))
 }
 
 func TestSetActiveView(t *testing.T) {
-	var (
-		cfgFile = "testdata/kubes/test.yaml"
-		view    = "dp"
-	)
-
 	uu := map[string]struct {
-		ct       string
-		flags    *genericclioptions.ConfigFlags
-		k9sFlags *config.Flags
-		view     string
-		e        string
+		ct   string
+		view string
+		e    string
 	}{
 		"empty": {
 			view: data.DefaultView,
@@ -96,128 +86,58 @@ func TestSetActiveView(t *testing.T) {
 			view: "xray",
 			e:    "xray",
 		},
-		"cli-override": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-			},
-			k9sFlags: &config.Flags{
-				Command: &view,
-			},
-			ct:   "ct-1-1",
-			view: "xray",
-			e:    "dp",
-		},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			c := mock.NewMockConfig(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
-			if u.flags != nil {
-				require.NoError(t, c.Refine(u.flags, nil, client.NewConfig(u.flags)))
-				c.K9s.Override(u.k9sFlags)
-			}
+			c := mountTestContexts(t)
+			_, _ = c.G1t.ActivateContext(u.ct)
+
+			// when
 			c.SetActiveView(u.view)
+
+			// then
 			assert.Equal(t, u.e, c.ActiveView())
 		})
 	}
 }
 
 func TestActiveContextName(t *testing.T) {
-	var (
-		cfgFile = "testdata/kubes/test.yaml"
-		ct2     = "ct-1-2"
-	)
+	// given
+	c := mountTestContexts(t)
+	_, err := c.G1t.ActivateContext("ct-1-1")
+	require.NoError(t, err)
 
-	uu := map[string]struct {
-		flags    *genericclioptions.ConfigFlags
-		k9sFlags *config.Flags
-		ct       string
-		e        string
-	}{
-		"empty": {},
-		"happy": {
-			ct: "ct-1-1",
-			e:  "ct-1-1",
-		},
-		"cli-override": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-				Context:    &ct2,
-			},
-			k9sFlags: &config.Flags{},
-			ct:       "ct-1-1",
-			e:        "ct-1-2",
-		},
-	}
+	// when
+	name := c.ActiveContextName()
 
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			c := mock.NewMockConfig(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
-			if u.flags != nil {
-				require.NoError(t, c.Refine(u.flags, nil, client.NewConfig(u.flags)))
-				c.K9s.Override(u.k9sFlags)
-			}
-			assert.Equal(t, u.e, c.ActiveContextName())
-		})
-	}
+	// then
+	assert.Equal(t, "ct-1-1", name)
 }
 
 func TestActiveView(t *testing.T) {
-	var (
-		cfgFile = "testdata/kubes/test.yaml"
-		view    = "dp"
-	)
-
 	uu := map[string]struct {
-		ct       string
-		flags    *genericclioptions.ConfigFlags
-		k9sFlags *config.Flags
-		e        string
+		ct string
+		e  string
 	}{
-		"empty": {
-			e: data.DefaultView,
-		},
-
-		"not-exists": {
-			ct: "fred",
-			e:  data.DefaultView,
-		},
-
-		"happy": {
-			ct: "ct-1-1",
-			e:  data.DefaultView,
-		},
-
-		"happy1": {
-			ct: "ct-1-2",
-			e:  data.DefaultView,
-		},
-
-		"cli-override": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-			},
-			k9sFlags: &config.Flags{
-				Command: &view,
-			},
-			e: "dp",
-		},
+		"empty":      {e: data.DefaultView},
+		"not-exists": {ct: "fred", e: data.DefaultView},
+		// fixture context ct-1-1 pins the deployment view.
+		"happy": {ct: "ct-1-1", e: "dp"},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			c := mock.NewMockConfig(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
-			if u.flags != nil {
-				require.NoError(t, c.Refine(u.flags, nil, client.NewConfig(u.flags)))
-				c.K9s.Override(u.k9sFlags)
-			}
-			assert.Equal(t, u.e, c.ActiveView())
+			c := mountTestContexts(t)
+			_, _ = c.G1t.ActivateContext(u.ct)
+
+			// when
+			view := c.ActiveView()
+
+			// then
+			assert.Equal(t, u.e, view)
 		})
 	}
 }
@@ -228,80 +148,55 @@ func TestFavNamespaces(t *testing.T) {
 		e  []string
 	}{
 		"empty": {},
-		"not-exists": {
-			ct: "fred",
-		},
-		"happy": {
-			ct: "ct-1-1",
-			e:  []string{client.DefaultNamespace},
-		},
+		// A context with no config on disk is generated, so it has the default favorite.
+		"blank-context": {ct: "fred", e: []string{data.DefaultNamespace}},
+		"happy":         {ct: "ct-1-1", e: []string{"default", "ns-1", "ns-2"}},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			c := mock.NewMockConfig(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
-			assert.Equal(t, u.e, c.FavNamespaces())
+			c := mountTestContexts(t)
+			_, _ = c.G1t.ActivateContext(u.ct)
+
+			// when
+			namespaces := c.FavNamespaces()
+
+			// then
+			assert.Equal(t, u.e, namespaces)
 		})
 	}
 }
 
 func TestContextAliasesPath(t *testing.T) {
-	uu := map[string]struct {
-		ct string
-		e  string
-	}{
-		"empty": {},
-		"not-exists": {
-			ct: "fred",
-		},
-		"happy": {
-			ct: "ct-1-1",
-			e:  "/tmp/test/cl-1/ct-1-1/aliases.yaml",
-		},
-	}
+	// given
+	c := mountTestContexts(t)
 
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			c := mock.NewMockConfig(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
-			assert.Equal(t, u.e, c.ContextAliasesPath())
-		})
-	}
+	// when
+	noContext := c.ContextAliasesPath()
+	_, err := c.G1t.ActivateContext("ct-1-1")
+	require.NoError(t, err)
+	withContext := c.ContextAliasesPath()
+
+	// then
+	assert.Empty(t, noContext)
+	assert.Equal(t, filepath.Join(config.AppContextsDir, "ct-1-1", "aliases.yaml"), withContext)
 }
 
 func TestContextPluginsPath(t *testing.T) {
-	uu := map[string]struct {
-		ct, e string
-		err   error
-	}{
-		"empty": {
-			err: errors.New(`no active context available`),
-		},
-		"happy": {
-			ct: "ct-1-1",
-			e:  "/tmp/test/cl-1/ct-1-1/plugins.yaml",
-		},
-		"not-exists": {
-			ct:  "fred",
-			err: errors.New(`no context found for: "fred"`),
-		},
-	}
+	// given
+	c := mountTestContexts(t)
 
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			c := mock.NewMockConfig(t)
-			_, _ = c.K9s.ActivateContext(u.ct)
-			s, err := c.ContextPluginsPath()
-			if err != nil {
-				assert.Equal(t, u.err, err)
-			}
-			assert.Equal(t, u.e, s)
-		})
-	}
+	// when
+	_, noContextErr := c.ContextPluginsPath()
+	_, err := c.G1t.ActivateContext("ct-1-1")
+	require.NoError(t, err)
+	withContext, err := c.ContextPluginsPath()
+
+	// then
+	require.EqualError(t, noContextErr, "no active context available")
+	require.NoError(t, err)
+	assert.Equal(t, filepath.Join(config.AppContextsDir, "ct-1-1", "plugins.yaml"), withContext)
 }
 
 func TestConfigLoader(t *testing.T) {
@@ -310,11 +205,11 @@ func TestConfigLoader(t *testing.T) {
 		err string
 	}{
 		"happy": {
-			f: "testdata/configs/k9s.yaml",
+			f: "testdata/configs/g1t.yaml",
 		},
 		"toast": {
-			f: "testdata/configs/k9s_toast.yaml",
-			err: `k9s config file "testdata/configs/k9s_toast.yaml" load failed:
+			f: "testdata/configs/g1t_toast.yaml",
+			err: `g1t config file "testdata/configs/g1t_toast.yaml" load failed:
 Additional property disablePodCounts is not allowed
 Additional property shellPods is not allowed
 Invalid type. Expected: boolean, given: string`,
@@ -324,8 +219,13 @@ Invalid type. Expected: boolean, given: string`,
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			cfg := config.NewConfig(nil)
-			if err := cfg.Load(u.f, true); err != nil {
+			cfg := config.NewConfig()
+
+			// when
+			err := cfg.Load(u.f, true)
+
+			// then
+			if u.err != "" {
 				assert.Equal(t, u.err, err.Error())
 			}
 		})
@@ -334,245 +234,105 @@ Invalid type. Expected: boolean, given: string`,
 
 func TestConfigActivateContext(t *testing.T) {
 	uu := map[string]struct {
-		cl, ct string
-		err    string
+		ct string
+		e  string
 	}{
 		"happy": {
 			ct: "ct-1-2",
-			cl: "cl-1",
+			e:  "ct-1-2",
 		},
-		"toast": {
-			ct:  "fred",
-			cl:  "cl-1",
-			err: `set current context failed. no context found for: "fred"`,
+		// An unknown context gets a generated config: nothing k8s-bound can reject it any more.
+		"generated": {
+			ct: "fred",
+			e:  "fred",
 		},
 	}
 
 	for k := range uu {
 		u := uu[k]
 		t.Run(k, func(t *testing.T) {
-			cfg := mock.NewMockConfig(t)
-			ct, err := cfg.ActivateContext(u.ct)
-			if err != nil {
-				assert.Equal(t, u.err, err.Error())
-				return
-			}
+			cfg := mountTestContexts(t)
+
+			// when
+			_, err := cfg.ActivateContext(u.ct)
+
+			// then
 			require.NoError(t, err)
-			assert.Equal(t, u.cl, ct.ClusterName)
+			assert.Equal(t, u.e, cfg.ActiveContextName())
 		})
 	}
 }
 
 func TestConfigCurrentContext(t *testing.T) {
-	var (
-		cfgFile = "testdata/kubes/test.yaml"
-		ct2     = "ct-1-2"
-	)
+	// given
+	cfg := mountTestContexts(t)
+	_, err := cfg.ActivateContext("ct-1-2")
+	require.NoError(t, err)
 
-	uu := map[string]struct {
-		flags     *genericclioptions.ConfigFlags
-		err       error
-		context   string
-		cluster   string
-		namespace string
-	}{
-		"override-context": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-				Context:    &ct2,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-2",
-			namespace: "ns-2",
-		},
-		"use-current-context": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-1",
-			namespace: client.DefaultNamespace,
-		},
-	}
+	// when
+	ct, err := cfg.CurrentContext()
 
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			cfg := mock.NewMockConfig(t)
-
-			err := cfg.Refine(u.flags, nil, client.NewConfig(u.flags))
-			require.NoError(t, err)
-			ct, err := cfg.CurrentContext()
-			require.NoError(t, err)
-			assert.Equal(t, u.cluster, ct.ClusterName)
-			assert.Equal(t, u.namespace, ct.Namespace.Active)
-		})
-	}
-}
-
-func TestConfigRefine(t *testing.T) {
-	var (
-		cfgFile       = "testdata/kubes/test.yaml"
-		cl1           = "cl-1"
-		ct2           = "ct-1-2"
-		ns1, ns2, nsx = "ns-1", "ns-2", "ns-x"
-		trueVal       = true
-	)
-
-	uu := map[string]struct {
-		flags     *genericclioptions.ConfigFlags
-		k9sFlags  *config.Flags
-		err       string
-		context   string
-		cluster   string
-		namespace string
-	}{
-		"no-override": {
-			namespace: "default",
-		},
-		"override-cluster": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig:  &cfgFile,
-				ClusterName: &cl1,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-1",
-			namespace: client.DefaultNamespace,
-		},
-		"override-cluster-context": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig:  &cfgFile,
-				ClusterName: &cl1,
-				Context:     &ct2,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-2",
-			namespace: "ns-2",
-		},
-		"override-bad-cluster": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig:  &cfgFile,
-				ClusterName: &ns1,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-1",
-			namespace: client.DefaultNamespace,
-		},
-		"override-ns": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-				Namespace:  &ns2,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-1",
-			namespace: "ns-2",
-		},
-		"all-ns": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-				Namespace:  &ns2,
-			},
-			k9sFlags: &config.Flags{
-				AllNamespaces: &trueVal,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-1",
-			namespace: client.NamespaceAll,
-		},
-
-		"override-bad-ns": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-				Namespace:  &nsx,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-1",
-			namespace: "ns-x",
-		},
-		"override-context": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-				Context:    &ct2,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-2",
-			namespace: "ns-2",
-		},
-		"override-bad-context": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-				Context:    &ns1,
-			},
-			err: `k8sflags. unable to activate context "ns-1": no context found for: "ns-1"`,
-		},
-		"use-current-context": {
-			flags: &genericclioptions.ConfigFlags{
-				KubeConfig: &cfgFile,
-			},
-			cluster:   "cl-1",
-			context:   "ct-1-1",
-			namespace: client.DefaultNamespace,
-		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			cfg := mock.NewMockConfig(t)
-
-			err := cfg.Refine(u.flags, u.k9sFlags, client.NewConfig(u.flags))
-			if err != nil {
-				assert.Equal(t, u.err, err.Error())
-			} else {
-				require.NoError(t, err)
-				assert.Equal(t, u.context, cfg.K9s.ActiveContextName())
-				assert.Equal(t, u.namespace, cfg.ActiveNamespace())
-			}
-		})
-	}
+	// then
+	require.NoError(t, err)
+	assert.Equal(t, "ct-1-2", cfg.ActiveContextName())
+	assert.Equal(t, "default", ct.Namespace.Active)
 }
 
 func TestConfigValidate(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
-	cfg.SetConnection(mock.NewMockConnection())
+	cfg := mountTestContexts(t)
+	require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
+	_, err := cfg.ActivateContext("ct-1-1")
+	require.NoError(t, err)
 
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-	cfg.Validate("ct-1-1", "cl-1")
+	// when
+	cfg.Validate()
+
+	// then
+	assert.Equal(t, "ct-1-1", cfg.ActiveContextName())
 }
 
 func TestConfigLoad(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
+	cfg := config.NewConfig()
 
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-	assert.InDelta(t, 2.0, cfg.K9s.RefreshRate, 0.001)
-	assert.Equal(t, int64(200), cfg.K9s.Logger.TailCount)
-	assert.Equal(t, 2000, cfg.K9s.Logger.BufferSize)
+	// when
+	require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
+
+	// then
+	assert.InDelta(t, 2.0, cfg.G1t.RefreshRate, 0.001)
+	assert.Equal(t, int64(200), cfg.G1t.Logger.TailCount)
+	assert.Equal(t, 2000, cfg.G1t.Logger.BufferSize)
 }
 
 func TestConfigLoadCrap(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
+	cfg := config.NewConfig()
 
-	assert.Error(t, cfg.Load("testdata/configs/k9s_not_there.yaml", true))
+	// when
+	err := cfg.Load("testdata/configs/g1t_not_there.yaml", true)
+
+	// then
+	assert.Error(t, err)
 }
 
 func TestConfigSaveFile(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
-
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-
-	cfg.K9s.RefreshRate = 100
-	cfg.K9s.GPUVendors = map[string]string{
+	// given
+	cfg := config.NewConfig()
+	require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
+	cfg.G1t.RefreshRate = 100
+	cfg.G1t.GPUVendors = map[string]string{
 		"bozo": "bozo/gpu.com",
 	}
-	cfg.K9s.APIServerTimeout = "30s"
-	cfg.K9s.ReadOnly = true
-	cfg.K9s.Logger.TailCount = 500
-	cfg.K9s.Logger.BufferSize = 800
-	cfg.K9s.UI.UseFullGVRTitle = true
-	cfg.Validate("ct-1-1", "cl-1")
+	cfg.G1t.APIServerTimeout = "30s"
+	cfg.G1t.ReadOnly = true
+	cfg.G1t.Logger.TailCount = 500
+	cfg.G1t.Logger.BufferSize = 800
+	cfg.G1t.UI.UseFullGVRTitle = true
+	cfg.Validate()
 
-	path := filepath.Join(os.TempDir(), "k9s.yaml")
+	// when
+	path := filepath.Join(os.TempDir(), "g1t.yaml")
 	require.NoError(t, cfg.SaveFile(path))
+
+	// then
 	raw, err := os.ReadFile(path)
 	require.NoError(t, err)
 	ee, err := os.ReadFile("testdata/configs/expected.yaml")
@@ -581,26 +341,119 @@ func TestConfigSaveFile(t *testing.T) {
 }
 
 func TestConfigReset(t *testing.T) {
-	cfg := mock.NewMockConfig(t)
-	require.NoError(t, cfg.Load("testdata/configs/k9s.yaml", true))
-	cfg.Reset()
-	cfg.Validate("ct-1-1", "cl-1")
+	// given
+	cfg := config.NewConfig()
+	require.NoError(t, cfg.Load("testdata/configs/g1t.yaml", true))
 
-	path := filepath.Join(os.TempDir(), "k9s.yaml")
+	// when
+	cfg.Reset()
+	cfg.Validate()
+	path := filepath.Join(os.TempDir(), "g1t.yaml")
 	require.NoError(t, cfg.SaveFile(path))
 
+	// then
 	bb, err := os.ReadFile(path)
 	require.NoError(t, err)
-	ee, err := os.ReadFile("testdata/configs/k9s.yaml")
+	ee, err := os.ReadFile("testdata/configs/g1t.yaml")
 	require.NoError(t, err)
 	assert.Equal(t, string(ee), string(bb))
 }
 
-// Helpers...
+func TestConfigLoadReadsTheG1tRoot(t *testing.T) {
+	// given
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  refreshRate: 5\n"), data.DefaultFileMod))
+	c := mountTestContexts(t)
 
-func TestSetup(t *testing.T) {
-	m.RegisterMockTestingT(t)
-	m.RegisterMockFailHandler(func(m string, i ...int) {
-		fmt.Println("Boom!", m, i)
-	})
+	// when
+	err := c.Load(path, false)
+
+	// then
+	require.NoError(t, err)
+	assert.InDelta(t, 5.0, c.G1t.RefreshRate, 0.001)
+}
+
+func TestConfigLoadRejectsTheLegacyRoot(t *testing.T) {
+	// given the root the config file carried before the g1t rename
+	path := filepath.Join(t.TempDir(), "config.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("k9s:\n  refreshRate: 5\n"), data.DefaultFileMod))
+	c := mountTestContexts(t)
+
+	// when
+	err := c.Load(path, false)
+
+	// then
+	require.Error(t, err)
+	assert.Equal(t, fmt.Sprintf("g1t config file %q load failed:\nAdditional property k9s is not allowed\ng1t is required", path), err.Error())
+}
+
+func TestConfigLoadKeepsIconsOffWhenTheDocumentOmitsNoIcons(t *testing.T) {
+	// given a config document that never names ui.noIcons
+	path := filepath.Join(t.TempDir(), "g1t.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  ui:\n    headless: true\n"), data.DefaultFileMod))
+	c := mountTestContexts(t)
+
+	// when
+	err := c.Load(path, false)
+
+	// then
+	require.NoError(t, err)
+	assert.True(t, c.G1t.IsNoIcons())
+}
+
+func TestConfigLoadHonoursAnExplicitNoIconsFalse(t *testing.T) {
+	// given a config document that opts into nerd-font icons
+	path := filepath.Join(t.TempDir(), "g1t.yaml")
+	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  ui:\n    noIcons: false\n"), data.DefaultFileMod))
+	c := mountTestContexts(t)
+
+	// when
+	err := c.Load(path, false)
+
+	// then
+	require.NoError(t, err)
+	assert.False(t, c.G1t.IsNoIcons())
+}
+
+func TestConfigLoadRepoOverrideMergesTheWorktreeDocument(t *testing.T) {
+	// given a worktree holding its own g1t.yml
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "g1t.yml"),
+		[]byte("g1t:\n  refreshRate: 7\n  readOnly: true\n"), data.DefaultFileMod))
+	c := config.NewConfig()
+
+	// when
+	err := c.LoadRepoOverride(dir)
+
+	// then
+	require.NoError(t, err)
+	assert.InDelta(t, 7.0, c.G1t.RefreshRate, 0.001)
+	assert.True(t, c.G1t.ReadOnly)
+}
+
+func TestConfigLoadRepoOverrideIgnoresAWorktreeWithoutTheDocument(t *testing.T) {
+	// given a worktree with no g1t.yml
+	c := config.NewConfig()
+
+	// when
+	err := c.LoadRepoOverride(t.TempDir())
+
+	// then
+	require.NoError(t, err)
+	assert.InDelta(t, config.NewConfig().G1t.RefreshRate, c.G1t.RefreshRate, 0.001)
+}
+
+func TestConfigLoadRepoOverrideRejectsABadDocument(t *testing.T) {
+	// given a worktree document the schema rejects
+	dir := t.TempDir()
+	path := filepath.Join(dir, "g1t.yml")
+	require.NoError(t, os.WriteFile(path, []byte("g1t:\n  shellPods:\n    image: busybox\n"), data.DefaultFileMod))
+	c := config.NewConfig()
+
+	// when
+	err := c.LoadRepoOverride(dir)
+
+	// then
+	require.Error(t, err)
+	assert.Equal(t, fmt.Sprintf("g1t config file %q load failed:\nAdditional property shellPods is not allowed", path), err.Error())
 }

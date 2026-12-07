@@ -10,16 +10,13 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// K9sBench the name of the benchmarks config file.
-var K9sBench = "bench"
-
 type (
-	// Bench tracks K9s styling options.
+	// Bench holds the benchmark configuration.
 	Bench struct {
 		Benchmarks *Benchmarks `yaml:"benchmarks"`
 	}
 
-	// Benchmarks tracks K9s benchmarks configuration.
+	// Benchmarks holds the defaults and the per-service and per-container overrides.
 	Benchmarks struct {
 		Defaults   Benchmark              `yaml:"defaults"`
 		Services   map[string]BenchConfig `yam':"services"`
@@ -109,7 +106,7 @@ func (s *Bench) Reload(path string) error {
 	return s.load(path)
 }
 
-// Load K9s benchmark configs from file.
+// load reads the benchmark configuration from path.
 func (s *Bench) load(path string) error {
 	f, err := os.ReadFile(path)
 	if err != nil {

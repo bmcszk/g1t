@@ -4,27 +4,65 @@
 package view
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"regexp"
 	"runtime/debug"
 	"strings"
 	"sync"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/k9s/internal/view/cmd"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/util/sets"
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/git"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/slogs"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 const (
 	podCmd = "v1/pods"
-	ctxCmd = "ctx"
+
+	commitShortCmd = "commits"
+
+	statusShortCmd = "status"
+
+	branchesShortCmd = "branches"
+
+	remotesShortCmd = "remotes"
+
+	remoteBranchesShortCmd = "remote-branches"
+
+	tagsShortCmd = "tags"
+
+	diffShortCmd = "diff"
+
+	stashesShortCmd = "stashes"
+
+	reflogShortCmd = "reflog"
+
+	treeShortCmd = "tree"
+
+	blobShortCmd = "blob"
+
+	blameShortCmd = "blame"
+
+	worktreesShortCmd = "worktrees"
+
+	aliasCmd resource.GVR = "aliases"
+
+	// outsideRepoHome is where a bare start lands outside a repository: no git view can read anything there, and the
+	// help screen still renders.
+	outsideRepoHome = string(helpCmdName)
 )
+
+// gitCommand is one line of the static command table: an address and the words that reach it.
+type gitCommand struct {
+	gvr   resource.GVR
+	names []string
+}
 
 var (
 	customViewers MetaViewers
@@ -46,25 +84,47 @@ func NewCommand(app *App) *Command {
 }
 
 // AliasesFor gather all known aliases for a given resource.
-func (c *Command) AliasesFor(gvr *client.GVR) sets.Set[string] {
+func (c *Command) AliasesFor(gvr resource.GVR) []string {
 	if c.alias == nil {
-		return sets.New[string]()
+		return nil
 	}
-	return c.alias.AliasesFor(gvr)
+	return c.alias.AliasesFor(string(gvr))
+}
+
+// gitCommands is the static command table: every git address with the words that reach it. The short forms stay clear
+// of the aliases still shipped in aliases.yaml (dp, sec, jo, cr, crb, ro, rb, np) and of the interpreter words.
+func gitCommands() []gitCommand {
+	return []gitCommand{
+		{gvr: commitCmd, names: []string{commitShortCmd, "c", "log"}},
+		{gvr: statusCmd, names: []string{statusShortCmd, "st"}},
+		{gvr: branchesCmd, names: []string{branchesShortCmd, "b"}},
+		{gvr: remotesCmd, names: []string{remotesShortCmd}},
+		{gvr: remoteBranchesCmd, names: []string{remoteBranchesShortCmd}},
+		{gvr: tagsCmd, names: []string{tagsShortCmd, "t"}},
+		{gvr: stashesCmd, names: []string{stashesShortCmd, "s", "stash"}},
+		{gvr: reflogCmd, names: []string{reflogShortCmd, "rl"}},
+		{gvr: blameCmd, names: []string{blameShortCmd, "bm"}},
+		{gvr: treeCmd, names: []string{treeShortCmd, "tr"}},
+		{gvr: blobCmd, names: []string{blobShortCmd, "bl"}},
+		{gvr: worktreesCmd, names: []string{worktreesShortCmd, "wt"}},
+		{gvr: diffCmd, names: []string{diffShortCmd}},
+		{gvr: pulseCmd, names: []string{"pulse", "pu"}},
+	}
 }
 
 // Init initializes the command.
 func (c *Command) Init(path string) error {
-	if c.app.factory != nil {
-		c.alias = dao.NewAlias(c.app.factory)
-		if _, err := c.alias.Ensure(path); err != nil {
-			slog.Error("Ensure aliases failed", slogs.Error, err)
-			return err
-		}
+	c.alias = dao.NewAlias(nil)
+	if err := c.alias.Load(path); err != nil {
+		slog.Error("Load aliases failed", slogs.Error, err)
+		return err
 	}
 	customViewers = loadCustomViewers()
+	defineGitCommands(c.alias)
+	c.mx.Lock()
+	defer c.mx.Unlock()
 
-	return nil
+	return c.alias.LoadFile(path)
 }
 
 // Reset resets Command and reload aliases.
@@ -79,24 +139,19 @@ func (c *Command) Reset(path string, nuke bool) error {
 	if nuke {
 		c.alias.Clear()
 	}
-	if _, err := c.alias.Ensure(path); err != nil {
+	if err := c.alias.Load(path); err != nil {
 		return err
 	}
+	defineGitCommands(c.alias)
 
 	return nil
 }
 
-var allowedCmds = sets.New[*client.GVR](
-	client.PodGVR,
-	client.SvcGVR,
-	client.DpGVR,
-	client.DsGVR,
-	client.StsGVR,
-	client.RsGVR,
-)
-
-func allowedXRay(gvr *client.GVR) bool {
-	return allowedCmds.Has(gvr)
+// defineGitCommands declares the static table, so a reload or a nuke brings it back with the files it reads.
+func defineGitCommands(a *dao.Alias) {
+	for _, c := range gitCommands() {
+		a.Define(string(c.gvr), append([]string{string(c.gvr)}, c.names...)...)
+	}
 }
 
 func (c *Command) contextCmd(p *cmd.Interpreter, pushCmd bool) error {
@@ -106,7 +161,7 @@ func (c *Command) contextCmd(p *cmd.Interpreter, pushCmd bool) error {
 	}
 
 	if ct != "" {
-		return useContext(c.app, ct)
+		return c.app.switchContextByName(ct)
 	}
 
 	gvr, v, comd, err := c.viewMetaFor(p)
@@ -127,7 +182,7 @@ func (*Command) namespaceCmd(p *cmd.Interpreter) bool {
 	}
 
 	if ns != "" {
-		_ = p.Reset(client.PodGVR.String(), "")
+		_ = p.Reset(podCmd, "")
 		p.SwitchNS(ns)
 	}
 
@@ -137,39 +192,24 @@ func (*Command) namespaceCmd(p *cmd.Interpreter) bool {
 func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 	filter, _ := p.FilterArg()
 
-	v := NewAlias(client.AliGVR)
+	v := NewAlias(aliasCmd)
 	v.SetFilter(filter, true)
 
-	return c.exec(p, client.AliGVR, v, false, pushCmd)
+	return c.exec(p, aliasCmd, v, false, pushCmd)
 }
 
+// xrayCmd opens the commit DAG, or one path's commit history when the argument names a tracked path.
 func (c *Command) xrayCmd(p *cmd.Interpreter, pushCmd bool) error {
-	arg, cns, ok := p.XrayArgs()
+	arg, ok := p.TopicArg()
 	if !ok {
-		return errors.New("invalid command. use `xray xxx`")
+		arg = ""
 	}
-	if c.alias == nil {
-		return fmt.Errorf("no connection available")
-	}
-	gvr, ok := c.alias.Resolve(cmd.NewInterpreter(arg))
-	if !ok {
-		return fmt.Errorf("invalid resource name: %q", arg)
-	}
-	if !allowedXRay(gvr) {
-		return fmt.Errorf("unsupported resource %q", arg)
-	}
-	ns := c.app.Config.ActiveNamespace()
-	if cns != "" {
-		ns = cns
-	}
-	if err := c.app.Config.SetActiveNamespace(client.CleanseNamespace(ns)); err != nil {
-		return err
-	}
-	if err := c.app.switchNS(ns); err != nil {
-		return err
+	v := NewXray(commitCmd)
+	if arg != "" {
+		v.SetInstance(arg)
 	}
 
-	return c.exec(p, client.XGVR, NewXray(gvr), true, pushCmd)
+	return c.exec(p, commitCmd, v, false, pushCmd)
 }
 
 // Run execs the command by showing associated display.
@@ -185,73 +225,106 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 		p.Merge(comd)
 	}
 
-	if context, ok := p.HasContext(); ok {
-		if context != c.app.Config.ActiveContextName() {
-			if err := c.app.Config.Save(true); err != nil {
-				slog.Error("Config save failed during command exec", slogs.Error, err)
-			} else {
-				slog.Debug("Successfully saved config", slogs.Context, context)
-			}
-		}
-		res, err := dao.AccessorFor(c.app.factory, client.CtGVR)
-		if err != nil {
-			return err
-		}
-		switcher, ok := res.(dao.Switchable)
-		if !ok {
-			return errors.New("expecting a switchable resource")
-		}
-		if err := switcher.Switch(context); err != nil {
-			slog.Error("Unable to switch context", slogs.Error, err)
-			return err
-		}
-		if err := c.app.switchContext(p, false); err != nil {
-			return err
-		}
-	}
-
-	ns := c.app.Config.ActiveNamespace()
-	if cns, ok := p.NSArg(); ok {
-		ns = cns
-	}
-	if ok, err := dao.MetaAccess.IsNamespaced(gvr); ok && err == nil {
-		if err := c.app.switchNS(ns); err != nil {
-			return err
-		}
-		p.SwitchNS(ns)
+	if gvr.IsGit() {
+		fqn = gitInstance(p, fqn)
 	} else {
-		p.ClearNS()
+		if err := c.switchContext(p); err != nil {
+			return err
+		}
+		if err := c.switchNamespace(p, gvr); err != nil {
+			return err
+		}
 	}
 
 	co := c.componentFor(gvr, fqn, v)
 	co.SetFilter("", true)
-	co.SetLabelSelector(labels.Everything(), true)
+	co.SetLabelSelector(nil, true)
 	if f, ok := p.FilterArg(); ok {
 		co.SetFilter(f, true)
 	}
 	if f, ok := p.FuzzyArg(); ok {
 		co.SetFilter("-f "+f, true)
 	}
-	if sel, err := p.LabelsSelector(); err == nil {
-		co.SetLabelSelector(sel, false)
-	} else {
-		slog.Error("Unable to grok labels selector", slogs.Error, err)
+	if sel, ok := p.LabelsSelector(); ok {
+		co.SetLabelSelector(model.LabelQuery(sel), false)
 	}
 
 	return c.exec(p, gvr, co, clearStack, pushCmd)
 }
 
-func (c *Command) defaultCmd(isRoot bool) error {
-	if c.app.Conn() == nil || !c.app.Conn().ConnectionOK() {
-		return c.run(cmd.NewInterpreter("context"), "", true, true)
+// gitInstance answers the instance a git command names in its one argument slot: a revision, or `<rev>:<path>`. A git
+// address has no context and no namespace, so that slot is the only place an instance can arrive from.
+func gitInstance(p *cmd.Interpreter, fqn string) string {
+	if inst, ok := p.NSArg(); ok {
+		return inst
 	}
 
-	defCmd := podCmd
-	if isRoot {
-		defCmd = ctxCmd
+	return fqn
+}
+
+// switchContext honors the `@context` argument of a k8s command.
+func (c *Command) switchContext(p *cmd.Interpreter) error {
+	ctxName, ok := p.HasContext()
+	if !ok {
+		return nil
 	}
+	if ctxName != c.app.Config.ActiveContextName() {
+		if err := c.app.Config.Save(true); err != nil {
+			slog.Error("Config save failed during command exec", slogs.Error, err)
+		} else {
+			slog.Debug("Successfully saved config", slogs.Context, ctxName)
+		}
+	}
+
+	return c.app.switchContext(p, false)
+}
+
+// switchNamespace honors the namespace argument of a k8s command and drops it for a cluster-scoped address.
+func (c *Command) switchNamespace(p *cmd.Interpreter, gvr resource.GVR) error {
+	ns := c.app.Config.ActiveNamespace()
+	if cns, ok := p.NSArg(); ok {
+		ns = cns
+	}
+	if !dao.MetaAccess.MetaFor(gvr).Namespaced {
+		p.ClearNS()
+		return nil
+	}
+	if err := c.app.switchNS(ns); err != nil {
+		return err
+	}
+	p.SwitchNS(ns)
+
+	return nil
+}
+
+// homeCmd picks the view a bare start lands on: the repository history when the session sits in a repo, the
+// directory browser otherwise.
+func (c *Command) homeCmd() string {
+	if c.inRepo() {
+		return commitShortCmd
+	}
+	c.app.Flash().Warn("not a git repository, showing help")
+
+	return outsideRepoHome
+}
+
+// inRepo reports whether the working directory sits inside a worktree.
+func (*Command) inRepo() bool {
+	wd, err := os.Getwd()
+	if err != nil {
+		return false
+	}
+	_, err = git.OpenWorktree(context.Background(), wd)
+
+	return err == nil
+}
+
+// defaultCmd opens the session home view; being inside a repository is the one thing that outranks the
+// configured view, so a bare start lands on the history rather than on a command this build cannot serve.
+func (c *Command) defaultCmd(bool) error {
+	defCmd := c.homeCmd()
 	p := cmd.NewInterpreter(c.app.Config.ActiveView())
-	if p.IsBlank() {
+	if p.IsBlank() || defCmd == outsideRepoHome {
 		return c.run(p.Reset(defCmd, ""), "", true, true)
 	}
 
@@ -287,12 +360,6 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 		if err := c.xrayCmd(p, pushCmd); err != nil {
 			c.app.Flash().Err(err)
 		}
-	case p.IsRBACCmd():
-		if cat, sub, ok := p.RBACArgs(); !ok {
-			c.app.Flash().Errf("Invalid command. Use `can [u|g|s]:xxx`")
-		} else if err := c.app.inject(NewPolicy(c.app, cat, sub), true); err != nil {
-			c.app.Flash().Err(err)
-		}
 	case p.IsContextCmd():
 		if err := c.contextCmd(p, pushCmd); err != nil {
 			c.app.Flash().Err(err)
@@ -312,19 +379,18 @@ func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 	return true
 }
 
-func (c *Command) viewMetaFor(p *cmd.Interpreter) (*client.GVR, *MetaViewer, *cmd.Interpreter, error) {
+func (c *Command) viewMetaFor(p *cmd.Interpreter) (resource.GVR, *MetaViewer, *cmd.Interpreter, error) {
 	if c.alias == nil {
-		return client.NoGVR, nil, nil, fmt.Errorf("no connection available")
+		return "", nil, nil, errors.New("no command registry available")
 	}
-	gvr, ok := c.alias.Resolve(p)
+	target, ok := c.alias.Resolve(p.Cmd())
 	if !ok {
-		return client.NoGVR, nil, nil, fmt.Errorf("`%s` command not found", p.Cmd())
+		return "", nil, nil, fmt.Errorf("`%s` command not found", p.Cmd())
 	}
+	gvr := resource.GVR(target)
 
 	v := MetaViewer{
-		viewerFn: func(gvr *client.GVR) ResourceViewer {
-			return NewScaleExtender(NewOwnerExtender(NewBrowser(gvr)))
-		},
+		viewerFn: NewBrowser,
 	}
 	if mv, ok := customViewers[gvr]; ok {
 		v = mv
@@ -333,7 +399,7 @@ func (c *Command) viewMetaFor(p *cmd.Interpreter) (*client.GVR, *MetaViewer, *cm
 	return gvr, &v, p, nil
 }
 
-func (*Command) componentFor(gvr *client.GVR, fqn string, v *MetaViewer) ResourceViewer {
+func (*Command) componentFor(gvr resource.GVR, fqn string, v *MetaViewer) ResourceViewer {
 	var view ResourceViewer
 	if v.viewerFn != nil {
 		view = v.viewerFn(gvr)
@@ -349,7 +415,7 @@ func (*Command) componentFor(gvr *client.GVR, fqn string, v *MetaViewer) Resourc
 	return view
 }
 
-func (c *Command) exec(p *cmd.Interpreter, gvr *client.GVR, comp model.Component, clearStack, pushCmd bool) (err error) {
+func (c *Command) exec(p *cmd.Interpreter, gvr resource.GVR, comp model.Component, clearStack, pushCmd bool) (err error) {
 	defer func() {
 		if e := recover(); e != nil {
 			slog.Error("Failure detected during command exec", slogs.Error, e)

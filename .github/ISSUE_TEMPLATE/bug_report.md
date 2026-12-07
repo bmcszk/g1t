@@ -8,12 +8,6 @@ assignees: ''
 ---
 
 
-<img src="https://raw.githubusercontent.com/derailed/k9s/master/assets/k9s_err.png" align="right" width="100" height="auto"/>
-
-<br/>
-<br/>
-<br/>
-
 **Describe the bug**
 A clear and concise description of what the bug is.
 
@@ -26,7 +20,7 @@ Steps to reproduce the behavior:
 4. See error
 
 **Historical Documents**
-When applicable please include any supporting artifacts: k9s debug logs, configurations, resource manifests, ...
+When applicable please include any supporting artifacts: g1t debug logs (~/.local/state/g1t/g1t.log), your config files, and the commands that reproduce it.
 
 **Expected behavior**
 A clear and concise description of what you expected to happen.
@@ -36,9 +30,9 @@ If applicable, add screenshots to help explain your problem.
 
 **Versions (please complete the following information):**
 
-- OS: [e.g. OSX]
-- K9s: [e.g. 0.1.0]
-- K8s: [e.g. 1.11.0]
+- OS: [e.g. Linux 6.12]
+- g1t: [e.g. 0.1.0]
+- git: [e.g. 2.47.0]
 
 **Additional context**
 Add any other context about the problem here.

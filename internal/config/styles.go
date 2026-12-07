@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/derailed/k9s/internal/config/data"
-	"github.com/derailed/k9s/internal/config/json"
-	"github.com/derailed/tcell/v2"
-	"github.com/derailed/tview"
+	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/config/data"
+	"github.com/bmcszk/g1t/internal/config/json"
 )
 
 // StyleListener represents a skin's listener.
@@ -43,6 +44,7 @@ const (
 	colorGreen        = "green"
 	colorLightSkyBlue = "lightskyblue"
 	colorOrange       = "orange"
+	colorOrangeRed    = "orangered"
 )
 
 // ToShortString returns a short string representation of the text style.
@@ -60,13 +62,13 @@ func (ts TextStyle) ToShortString() string {
 }
 
 type (
-	// Styles tracks K9s styling options.
+	// Styles holds every color a skin defines.
 	Styles struct {
-		K9s       Style `json:"k9s" yaml:"k9s"`
+		G1t       Style `json:"k9s" yaml:"k9s"`
 		listeners []StyleListener
 	}
 
-	// Style tracks K9s styles.
+	// Style groups the colors of one skin section.
 	Style struct {
 		Body   Body   `json:"body" yaml:"body"`
 		Prompt Prompt `json:"prompt" yaml:"prompt"`
@@ -135,11 +137,25 @@ type (
 	// Views tracks individual view styles.
 	Views struct {
 		Table  Table  `json:"table" yaml:"table"`
+		Graph  Graph  `json:"graph" yaml:"graph"`
+		Diff   Diff   `json:"diff" yaml:"diff"`
 		Xray   Xray   `json:"xray" yaml:"xray"`
 		Charts Charts `json:"charts" yaml:"charts"`
 		Yaml   Yaml   `json:"yaml" yaml:"yaml"`
 		Picker Picker `json:"picker" yaml:"picker"`
 		Log    Log    `json:"logs" yaml:"logs"`
+	}
+
+	// Graph tracks commit graph styles.
+	Graph struct {
+		Lanes Colors `json:"lanes" yaml:"lanes"`
+	}
+
+	// Diff tracks diff view styles.
+	Diff struct {
+		AddColor     Color `json:"addColor" yaml:"addColor"`
+		DelColor     Color `json:"delColor" yaml:"delColor"`
+		ContextColor Color `json:"contextColor" yaml:"contextColor"`
 	}
 
 	// Status tracks resource status styles.
@@ -198,7 +214,7 @@ type (
 		FgColor      Color `json:"fgColor" yaml:"fgColor"`
 		CPUColor     Color `json:"cpuColor" yaml:"cpuColor"`
 		MEMColor     Color `json:"memColor" yaml:"memColor"`
-		K9sRevColor  Color `json:"k9sRevColor" yaml:"k9sRevColor"`
+		G1tRevColor  Color `json:"k9sRevColor" yaml:"k9sRevColor"`
 	}
 
 	// Border tracks border styles.
@@ -307,8 +323,14 @@ func newCharts() Charts {
 		DefaultDialColors:  Colors{Color("palegreen"), Color("orangered")},
 		DefaultChartColors: Colors{Color("palegreen"), Color("orangered")},
 		ResourceColors: map[string]Colors{
-			CPU: {Color(colorDodgerBlue), Color("darkslateblue")},
-			MEM: {Color("yellow"), Color("goldenrod")},
+			CPU:          {Color(colorDodgerBlue), Color("darkslateblue")},
+			MEM:          {Color("yellow"), Color("goldenrod")},
+			"dirty":      {Color("orangered"), Color("firebrick")},
+			"ahead":      {Color("palegreen"), Color("seagreen")},
+			"behind":     {Color("goldenrod"), Color("darkgoldenrod")},
+			"stashes":    {Color("mediumpurple"), Color("plum")},
+			"unpushed":   {Color("aquamarine"), Color("cadetblue")},
+			"commits/7d": {Color(colorDodgerBlue), Color("steelblue")},
 		},
 		FocusFgColor: colorWhite,
 		FocusBgColor: colorOrange,
@@ -318,11 +340,25 @@ func newCharts() Charts {
 func newViews() Views {
 	return Views{
 		Table:  newTable(),
+		Graph:  newGraph(),
+		Diff:   newDiff(),
 		Xray:   newXray(),
 		Charts: newCharts(),
 		Yaml:   newYaml(),
 		Picker: newPicker(),
 		Log:    newLog(),
+	}
+}
+
+func newGraph() Graph {
+	return Graph{Lanes: Colors{colorDodgerBlue, colorGreen, colorFuchsia, "goldenrod", colorAqua, colorOrange}}
+}
+
+func newDiff() Diff {
+	return Diff{
+		AddColor:     "limegreen",
+		DelColor:     colorOrangeRed,
+		ContextColor: "lightslategray",
 	}
 }
 
@@ -364,7 +400,7 @@ func newStatus() Status {
 		ModifyColor:    "greenyellow",
 		AddColor:       colorDodgerBlue,
 		PendingColor:   "darkorange",
-		ErrorColor:     "orangered",
+		ErrorColor:     colorOrangeRed,
 		HighlightColor: colorAqua,
 		KillColor:      "mediumpurple",
 		CompletedColor: "lightslategray",
@@ -420,7 +456,7 @@ func newInfo() Info {
 		FgColor:      colorOrange,
 		CPUColor:     "lawngreen",
 		MEMColor:     "darkturquoise",
-		K9sRevColor:  colorAqua,
+		G1tRevColor:  colorAqua,
 	}
 }
 
@@ -485,17 +521,17 @@ func NewStyles() *Styles {
 	}
 
 	return &Styles{
-		K9s: newStyle(),
+		G1t: newStyle(),
 	}
 }
 
 // Reset resets styles.
 func (s *Styles) Reset(invert bool) {
 	if err := yaml.Unmarshal(stockSkinTpl, s); err != nil {
-		s.K9s = newStyle()
+		s.G1t = newStyle()
 	}
 	if invert {
-		s.K9s.Invert()
+		s.G1t.Invert()
 	}
 }
 
@@ -537,17 +573,17 @@ func (s *Styles) fireStylesChanged() {
 
 // Body returns body styles.
 func (s *Styles) Body() Body {
-	return s.K9s.Body
+	return s.G1t.Body
 }
 
 // Prompt returns prompt styles.
 func (s *Styles) Prompt() Prompt {
-	return s.K9s.Prompt
+	return s.G1t.Prompt
 }
 
 // Frame returns frame styles.
 func (s *Styles) Frame() Frame {
-	return s.K9s.Frame
+	return s.G1t.Frame
 }
 
 // Crumb returns crumb styles.
@@ -562,27 +598,27 @@ func (s *Styles) Title() Title {
 
 // Charts returns charts styles.
 func (s *Styles) Charts() Charts {
-	return s.K9s.Views.Charts
+	return s.G1t.Views.Charts
 }
 
 // Dialog returns dialog styles.
 func (s *Styles) Dialog() Dialog {
-	return s.K9s.Dialog
+	return s.G1t.Dialog
 }
 
 // Table returns table styles.
 func (s *Styles) Table() Table {
-	return s.K9s.Views.Table
+	return s.G1t.Views.Table
 }
 
 // Xray returns xray styles.
 func (s *Styles) Xray() Xray {
-	return s.K9s.Views.Xray
+	return s.G1t.Views.Xray
 }
 
 // Views returns views styles.
 func (s *Styles) Views() Views {
-	return s.K9s.Views
+	return s.G1t.Views
 }
 
 // Invert inverts all colors in the Style.
@@ -698,17 +734,31 @@ func (i *Info) Invert() {
 	i.FgColor = i.FgColor.InvertColor()
 	i.CPUColor = i.CPUColor.InvertColor()
 	i.MEMColor = i.MEMColor.InvertColor()
-	i.K9sRevColor = i.K9sRevColor.InvertColor()
+	i.G1tRevColor = i.G1tRevColor.InvertColor()
 }
 
 // Invert inverts all colors in Views.
 func (v *Views) Invert() {
 	v.Table.Invert()
+	v.Graph.Invert()
+	v.Diff.Invert()
 	v.Xray.Invert()
 	v.Charts.Invert()
 	v.Yaml.Invert()
 	v.Picker.Invert()
 	v.Log.Invert()
+}
+
+// Invert inverts all colors in Graph.
+func (g *Graph) Invert() {
+	g.Lanes = g.Lanes.Invert()
+}
+
+// Invert inverts all colors in Diff.
+func (d *Diff) Invert() {
+	d.AddColor = d.AddColor.InvertColor()
+	d.DelColor = d.DelColor.InvertColor()
+	d.ContextColor = d.ContextColor.InvertColor()
 }
 
 // Invert inverts all colors in Table.
@@ -781,7 +831,7 @@ func (l *LogIndicator) Invert() {
 	l.ToggleOffColor = l.ToggleOffColor.InvertColor()
 }
 
-// Load K9s configuration from file.
+// Load reads and validates a skin file and applies its colors.
 func (s *Styles) Load(path string, invert bool) error {
 	bb, err := os.ReadFile(path)
 	if err != nil {
@@ -795,7 +845,7 @@ func (s *Styles) Load(path string, invert bool) error {
 	}
 
 	if invert {
-		s.K9s.Invert()
+		s.G1t.Invert()
 	}
 
 	return nil
@@ -807,14 +857,21 @@ func (s *Styles) Update() {
 	tview.Styles.ContrastBackgroundColor = s.BgColor()
 	tview.Styles.MoreContrastBackgroundColor = s.BgColor()
 	tview.Styles.PrimaryTextColor = s.FgColor()
-	tview.Styles.BorderColor = s.K9s.Frame.Border.FgColor.Color()
-	tview.Styles.FocusColor = s.K9s.Frame.Border.FocusColor.Color()
+	tview.Styles.BorderColor = s.G1t.Frame.Border.FgColor.Color()
 	tview.Styles.TitleColor = s.FgColor()
 	tview.Styles.GraphicsColor = s.FgColor()
 	tview.Styles.SecondaryTextColor = s.FgColor()
 	tview.Styles.TertiaryTextColor = s.FgColor()
 	tview.Styles.InverseTextColor = s.FgColor()
 	tview.Styles.ContrastSecondaryTextColor = s.FgColor()
+	// Focused borders keep the base glyphs and signal focus by color, as the
+	// pre-convergence fork did (upstream draws double lines on focus).
+	tview.Borders.HorizontalFocus = tview.Borders.Horizontal
+	tview.Borders.VerticalFocus = tview.Borders.Vertical
+	tview.Borders.TopLeftFocus = tview.Borders.TopLeft
+	tview.Borders.TopRightFocus = tview.Borders.TopRight
+	tview.Borders.BottomLeftFocus = tview.Borders.BottomLeft
+	tview.Borders.BottomRightFocus = tview.Borders.BottomRight
 
 	s.fireStylesChanged()
 }

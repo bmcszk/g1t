@@ -1,6 +1,6 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "title": "K9s context config schema",
+  "title": "g1t context config schema",
   "type": "object",
   "additionalProperties": false,
   "properties": {

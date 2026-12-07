@@ -6,8 +6,9 @@ package cmd
 import (
 	"fmt"
 
-	"github.com/derailed/k9s/internal/color"
 	"github.com/spf13/cobra"
+
+	"github.com/bmcszk/g1t/internal/color"
 )
 
 func versionCmd() *cobra.Command {
@@ -22,7 +23,7 @@ func versionCmd() *cobra.Command {
 		},
 	}
 
-	command.PersistentFlags().BoolVarP(&short, "short", "s", false, "Prints K9s version info in short format")
+	command.PersistentFlags().BoolVarP(&short, "short", "s", false, "Prints g1t version info in short format")
 
 	return &command
 }

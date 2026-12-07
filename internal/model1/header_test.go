@@ -6,8 +6,9 @@ package model1_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/model1"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model1"
 )
 
 func TestHeaderMapIndices(t *testing.T) {

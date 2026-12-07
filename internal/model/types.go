@@ -5,21 +5,14 @@ package model
 
 import (
 	"context"
-	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/dao"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/view/cmd"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
 	"github.com/sahilm/fuzzy"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
-)
 
-const (
-	maxReaderRetryInterval   = 2 * time.Minute
-	defaultReaderRefreshRate = 5 * time.Second
+	"github.com/bmcszk/g1t/internal/dao"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/resource"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 // ResourceViewerListener listens to viewing resource events.
@@ -35,7 +28,7 @@ type ViewerToggleOpts map[string]bool
 type ResourceViewer interface {
 	GetPath() string
 	Filter(string)
-	GVR() *client.GVR
+	GVR() resource.GVR
 	ClearFilter()
 	Peek() []string
 	SetOptions(context.Context, ViewerToggleOpts)
@@ -109,17 +102,17 @@ type Filterer interface {
 	// SetFilter sets the filter text.
 	SetFilter(string, bool)
 
-	// SetLabelSelector sets the label selector.
-	SetLabelSelector(labels.Selector, bool)
+	// SetLabelSelector sets the row matcher.
+	SetLabelSelector(Matcher, bool)
 }
 
 // Cruder performs crud operations.
 type Cruder interface {
 	// List returns a collection of resources.
-	List(ctx context.Context, ns string) ([]runtime.Object, error)
+	List(ctx context.Context, ns string) ([]any, error)
 
 	// Get returns a resource instance.
-	Get(ctx context.Context, path string) (runtime.Object, error)
+	Get(ctx context.Context, path string) (any, error)
 }
 
 // Lister represents a resource lister.
@@ -127,7 +120,7 @@ type Lister interface {
 	Cruder
 
 	// Init initializes a resource.
-	Init(ns, gvr string, f dao.Factory)
+	Init(ns string, gvr resource.GVR, f dao.Factory)
 }
 
 // Describer represents a resource describer.
@@ -136,12 +129,12 @@ type Describer interface {
 	ToYAML(ctx context.Context, path string) (string, error)
 
 	// Describe returns a resource description.
-	Describe(client client.Connection, gvr, path string) (string, error)
+	Describe(gvr resource.GVR, path string) (string, error)
 }
 
 // TreeRenderer represents an xray node.
 type TreeRenderer interface {
-	Render(ctx context.Context, ns string, o any) error
+	Render(ctx context.Context, ns string, o resource.Object) error
 }
 
 // ResourceMeta represents model info about a resource.

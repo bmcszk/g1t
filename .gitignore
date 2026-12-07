@@ -4,7 +4,6 @@
 .envrc
 cov.out
 execs
-/k9s
 /k8s
 dist
 notes
@@ -26,3 +25,10 @@ kind
 /stresser
 __debug_bin*
 fg.yaml
+# agent state dirs (machine-local, never committed)
+.hermes/
+.worktrees/
+.pi/
+.opencode/
+.beans/
+.beans.yml

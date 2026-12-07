@@ -1,0 +1,23 @@
+ |  | mixed changes
+ |  | a.txt | +2 -2
+ |  | 1 files changed, 2 insertions(+), 2 deletions(-)
+ |  | diff --git a/a.txt b/a.txt
+ |  | index 4de6ffc..9df17d5 100644
+ |  | --- a/a.txt
+ |  | +++ b/a.txt
+1 | 1 | @@ -1,13 +1,13 @@
+1 | 1 |  line01
+2 | 2 |  LINE02
+3 | 3 |  line03
+4 |  | -line04
+ | 4 | +line04
+5 | 5 |  line05
+6 | 6 |  line06
+7 | 7 |  line07
+8 | 8 |  line08
+9 | 9 |  line09
+10 |  | -line10
+ | 10 | +LINE10
+11 | 11 |  line11
+12 | 12 |  line12
+13 | 13 |  line13

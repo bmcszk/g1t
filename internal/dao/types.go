@@ -5,74 +5,48 @@ package dao
 
 import (
 	"context"
-	"io"
 	"time"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/watch"
-	v1 "k8s.io/api/core/v1"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/labels"
-	"k8s.io/apimachinery/pkg/runtime"
-	"k8s.io/client-go/informers"
-	restclient "k8s.io/client-go/rest"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 // Factory represents a resource factory.
 type Factory interface {
-	// Client retrieves an api client.
-	Client() client.Connection
+	// Client retrieves the repo handle.
+	Client() any
 
 	// Get fetch a given resource.
-	Get(gvr *client.GVR, path string, wait bool, sel labels.Selector) (runtime.Object, error)
+	Get(gvr resource.GVR, path string, wait bool, sel any) (any, error)
 
 	// List fetch a collection of resources.
-	List(gvr *client.GVR, ns string, wait bool, sel labels.Selector) ([]runtime.Object, error)
-
-	// ForResource fetch an informer for a given resource.
-	ForResource(ns string, gvr *client.GVR) (informers.GenericInformer, error)
-
-	// CanForResource fetch an informer for a given resource if authorized
-	CanForResource(ns string, gvr *client.GVR, verbs []string) (informers.GenericInformer, error)
+	List(gvr resource.GVR, ns string, wait bool, sel any) ([]any, error)
 
 	// WaitForCacheSync synchronize the cache.
 	WaitForCacheSync()
-
-	// DeleteForwarder deletes a pod forwarder.
-	DeleteForwarder(path string)
-
-	// Forwarders returns all portforwards.
-	Forwarders() watch.Forwarders
-}
-
-// ImageLister tracks resources with container images.
-type ImageLister interface {
-	// ListImages lists container images.
-	ListImages(ctx context.Context, path string) ([]string, error)
 }
 
 // Getter represents a resource getter.
 type Getter interface {
 	// Get return a given resource.
-	Get(ctx context.Context, path string) (runtime.Object, error)
+	Get(ctx context.Context, path string) (any, error)
 }
 
 // Lister represents a resource lister.
 type Lister interface {
 	// List returns a resource collection.
-	List(ctx context.Context, ns string) ([]runtime.Object, error)
+	List(ctx context.Context, ns string) ([]any, error)
 }
 
-// Accessor represents an accessible k8s resource.
+// Accessor represents an accessible resource.
 type Accessor interface {
 	Lister
 	Getter
 
 	// Init the resource with a factory object.
-	Init(Factory, *client.GVR)
+	Init(Factory, resource.GVR)
 
-	// GVR returns a gvr a string.
-	GVR() string
+	// GVR returns the resource identity.
+	GVR() resource.GVR
 
 	// SetIncludeObject toggles object inclusion.
 	SetIncludeObject(bool)
@@ -86,21 +60,6 @@ type DrainOptions struct {
 	DeleteEmptyDirData  bool
 	Force               bool
 	DisableEviction     bool
-}
-
-// NodeMaintainer performs node maintenance operations.
-type NodeMaintainer interface {
-	// ToggleCordon toggles cordon/uncordon a node.
-	ToggleCordon(path string, cordon bool) error
-
-	// Drain drains the given node.
-	Drain(path string, opts DrainOptions, w io.Writer) error
-}
-
-// Loggable represents resources with logs.
-type Loggable interface {
-	// TailLogs streams resource logs.
-	TailLogs(ctx context.Context, opts *LogOptions) ([]LogChan, error)
 }
 
 // Describer describes a resource.
@@ -124,16 +83,10 @@ type ReplicasGetter interface {
 	Replicas(ctx context.Context, path string) (int32, error)
 }
 
-// Controller represents a pod controller.
-type Controller interface {
-	// Pod returns a pod instance matching the selector.
-	Pod(path string) (string, error)
-}
-
 // Nuker represents a resource deleter.
 type Nuker interface {
 	// Delete removes a resource from the api server.
-	Delete(context.Context, string, *metav1.DeletionPropagation, Grace) error
+	Delete(context.Context, string, any, Grace) error
 }
 
 // Switchable represents a switchable resource.
@@ -142,31 +95,10 @@ type Switchable interface {
 	Switch(ctx string) error
 }
 
-// Restartable represents a restartable resource.
-type Restartable interface {
-	// Restart performs a rollout restart.
-	Restart(context.Context, string, *metav1.PatchOptions) error
-}
-
 // Runnable represents a runnable resource.
 type Runnable interface {
 	// Run triggers a run.
 	Run(path string) error
-}
-
-// Logger represents a resource that exposes logs.
-type Logger interface {
-	// Logs tails a resource logs.
-	Logs(path string, opts *v1.PodLogOptions) (*restclient.Request, error)
-}
-
-// ContainsPodSpec represents a resource with a pod template.
-type ContainsPodSpec interface {
-	// GetPodSpec returns a podspec for the resource.
-	GetPodSpec(path string) (*v1.PodSpec, error)
-
-	// SetImages sets container image.
-	SetImages(ctx context.Context, path string, imageSpecs ImageSpecs) error
 }
 
 // Sanitizer represents a resource sanitizer.
@@ -179,4 +111,26 @@ type Sanitizer interface {
 type Valuer interface {
 	// GetValues returns values for a resource.
 	GetValues(path string, allValues bool) ([]byte, error)
+}
+
+// ResourceMeta represents model info about a resource.
+type ResourceMeta struct {
+	// GVR is the resource identifier.
+	GVR resource.GVR
+
+	// Kind is the resource kind.
+	Kind string
+
+	// Namespaced reports whether the resource is namespaced.
+	Namespaced bool
+}
+
+// MetaAccess resolves resource metadata.
+var MetaAccess = metaAccessor{}
+
+type metaAccessor struct{}
+
+// MetaFor returns the metadata for a resource id.
+func (metaAccessor) MetaFor(gvr resource.GVR) ResourceMeta {
+	return ResourceMeta{GVR: gvr, Kind: string(gvr), Namespaced: true}
 }

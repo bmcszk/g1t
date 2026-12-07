@@ -8,9 +8,10 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config/json"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config/json"
 )
 
 func TestValidatePluginSnippet(t *testing.T) {
@@ -63,6 +64,7 @@ func TestValidatePluginDir(t *testing.T) {
 	plugDir := "../../../plugins"
 	ee, err := os.ReadDir(plugDir)
 	require.NoError(t, err)
+	walked := 0
 	for _, e := range ee {
 		if e.IsDir() {
 			continue
@@ -78,7 +80,9 @@ func TestValidatePluginDir(t *testing.T) {
 
 		p := json.NewValidator()
 		require.NoError(t, p.Validate(json.PluginsSchema, bb), e.Name())
+		walked++
 	}
+	require.Positive(t, walked, "the sample plugin dir holds no yaml")
 }
 
 func TestValidateSkinDir(t *testing.T) {
@@ -126,16 +130,16 @@ func TestValidateSkin(t *testing.T) {
 	}
 }
 
-func TestValidateK9s(t *testing.T) {
+func TestValidateG1t(t *testing.T) {
 	uu := map[string]struct {
 		f   string
 		err string
 	}{
 		"happy": {
-			f: "testdata/k9s/cool.yaml",
+			f: "testdata/g1t/cool.yaml",
 		},
 		"toast": {
-			f:   "testdata/k9s/toast.yaml",
+			f:   "testdata/g1t/toast.yaml",
 			err: `Additional property shellPods is not allowed`,
 		},
 	}
@@ -146,7 +150,7 @@ func TestValidateK9s(t *testing.T) {
 		t.Run(k, func(t *testing.T) {
 			bb, err := os.ReadFile(u.f)
 			require.NoError(t, err)
-			if err := v.Validate(json.K9sSchema, bb); err != nil {
+			if err := v.Validate(json.G1tSchema, bb); err != nil {
 				assert.Equal(t, u.err, err.Error())
 			}
 		})
@@ -262,5 +266,22 @@ func TestValidateSkinViewsTypes(t *testing.T) {
 			require.Error(t, err)
 			assert.Equal(t, "Invalid type. Expected: string, given: integer", err.Error())
 		})
+	}
+}
+
+func TestValidateJumpsDir(t *testing.T) {
+	jumpDir := "../../../jumps"
+	ee, err := os.ReadDir(jumpDir)
+	require.NoError(t, err)
+	p := json.NewValidator()
+	for _, e := range ee {
+		if e.IsDir() {
+			continue
+		}
+		ext := filepath.Ext(e.Name())
+		assert.Equal(t, ".yaml", ext, "expected yaml file: %q", e.Name())
+		bb, err := os.ReadFile(filepath.Join(jumpDir, e.Name()))
+		require.NoError(t, err)
+		require.NoError(t, p.Validate(json.JumpsSchema, bb), e.Name())
 	}
 }

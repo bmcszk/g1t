@@ -8,9 +8,10 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 type (
@@ -27,6 +28,8 @@ type (
 		Plugin    bool
 		HotKey    bool
 		Dangerous bool
+		// Applies gates the hint listing on state that belongs to the view instance; nil always applies.
+		Applies func() bool
 	}
 
 	// KeyAction represents a keyboard action.
@@ -190,12 +193,27 @@ func (a *KeyActions) Delete(kk ...tcell.Key) {
 
 // Hints returns a collection of hints.
 func (a *KeyActions) Hints() model.MenuHints {
+	return a.hints(hintable)
+}
+
+// hintable reports whether a binding earns a menu line: shared keys are listed once for every view, and a binding whose
+// rationale is absent on this view instance has nothing to offer.
+func hintable(k KeyAction) bool {
+	return !k.Opts.Shared && (k.Opts.Applies == nil || k.Opts.Applies())
+}
+
+// HotKeyHints returns the hints of the actions bound from the hotkeys file.
+func (a *KeyActions) HotKeyHints() model.MenuHints {
+	return a.hints(func(k KeyAction) bool { return k.Opts.HotKey })
+}
+
+func (a *KeyActions) hints(keep func(KeyAction) bool) model.MenuHints {
 	a.mx.RLock()
 	defer a.mx.RUnlock()
 
 	kk := make([]tcell.Key, 0, len(a.actions))
 	for k := range a.actions {
-		if !a.actions[k].Opts.Shared {
+		if keep(a.actions[k]) {
 			kk = append(kk, k)
 		}
 	}
@@ -209,6 +227,7 @@ func (a *KeyActions) Hints() model.MenuHints {
 					Mnemonic:    name,
 					Description: a.actions[k].Description,
 					Visible:     a.actions[k].Opts.Visible,
+					Dangerous:   a.actions[k].Opts.Dangerous,
 				},
 			)
 		} else {

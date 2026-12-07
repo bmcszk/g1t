@@ -1,0 +1,8 @@
+[
+  {
+    "Ref": "stash@{0}",
+    "OID": "ee8f10fd73901f591766fd10c36ad018efb2f83e",
+    "Date": "2026-01-02T03:04:05Z",
+    "Message": "On main: wip"
+  }
+]

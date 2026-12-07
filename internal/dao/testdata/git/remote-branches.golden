@@ -1,0 +1,24 @@
+[
+  {
+    "Ref": "refs/remotes/origin/main",
+    "Name": "main",
+    "Section": "remote",
+    "Head": true,
+    "Upstream": "main",
+    "Ahead": 0,
+    "Behind": 0,
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Subject": "add both"
+  },
+  {
+    "Ref": "refs/remotes/origin/release",
+    "Name": "release",
+    "Section": "remote",
+    "Head": false,
+    "Upstream": "dev",
+    "Ahead": 1,
+    "Behind": 0,
+    "OID": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Subject": "add both"
+  }
+]

@@ -7,11 +7,12 @@ import (
 	"fmt"
 	"log/slog"
 	"regexp"
+	"strings"
 
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/slogs"
-	"github.com/derailed/tview"
-	"k8s.io/kubectl/pkg/cmd/get"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
 
 var fullRX = regexp.MustCompile(`^([\w\s%/-]+):?([\w\W]*?)(?:\|([NTWSLRH]{0,3}))?$`)
@@ -19,6 +20,8 @@ var fullRX = regexp.MustCompile(`^([\w\s%/-]+):?([\w\W]*?)(?:\|([NTWSLRH]{0,3}))
 type colAttr byte
 
 const (
+	jqMarker = "|"
+
 	number     colAttr = 'N'
 	age        colAttr = 'T'
 	wide       colAttr = 'W'
@@ -75,24 +78,28 @@ type colDef struct {
 	name string
 	idx  int
 	spec string
+	jq   bool
 }
 
 func parse(s string) (colDef, error) {
 	mm := fullRX.FindStringSubmatch(s)
-	if len(mm) == 4 {
-		spec, err := get.RelaxedJSONPathExpression(mm[2])
-		if err != nil {
-			return colDef{idx: -1}, err
-		}
-		return colDef{
-			name:     mm[1],
-			idx:      -1,
-			spec:     spec,
-			colAttrs: newColFlags(mm[3]),
-		}, nil
+	if len(mm) != 4 {
+		return colDef{idx: -1}, fmt.Errorf("invalid column definition %q", s)
 	}
 
-	return colDef{idx: -1}, fmt.Errorf("invalid column definition %q", s)
+	return colDef{
+		name:     mm[1],
+		idx:      -1,
+		spec:     strings.TrimSuffix(mm[2], jqMarker),
+		jq:       isJQSpec(s),
+		colAttrs: newColFlags(mm[3]),
+	}, nil
+}
+
+// isJQSpec reports whether a column definition carries the two-pipe jq marker, the way a jq expression is told apart
+// from a bare column name: the expression may itself use `|`, so one more pipe closes it.
+func isJQSpec(def string) bool {
+	return len(strings.Split(def, "|")) > 2
 }
 
 func (c colDef) toHeaderCol() model1.HeaderColumn {

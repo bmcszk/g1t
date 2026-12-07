@@ -4,13 +4,13 @@
 package dialog
 
 import (
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tview"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
-type RestartFn func(*metav1.PatchOptions) bool
+type RestartFn func(fieldManager string) bool
 
 type RestartDialogOpts struct {
 	Title, Message string
@@ -32,17 +32,15 @@ func ShowRestart(styles *config.Dialog, pages *ui.Pages, opts *RestartDialogOpts
 		opts.Cancel()
 	})
 
-	modal := tview.NewModalForm("<"+opts.Title+">", f)
+	modal := ui.NewModalForm("<"+opts.Title+">", f)
 
-	args := metav1.PatchOptions{
-		FieldManager: opts.FieldManager,
-	}
-	f.AddInputField("FieldManager:", args.FieldManager, 40, nil, func(v string) {
-		args.FieldManager = v
+	fieldManager := opts.FieldManager
+	f.AddInputField("FieldManager:", fieldManager, 40, nil, func(v string) {
+		fieldManager = v
 	})
 
 	f.AddButton("OK", func() {
-		if !opts.Ack(&args) {
+		if !opts.Ack(fieldManager) {
 			return
 		}
 		dismissConfirm(pages)

@@ -6,41 +6,42 @@ package cmd
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func Test_getScreenDumpDirForInfo(t *testing.T) {
 	tests := map[string]struct {
-		k9sConfigFile         string
+		configFile            string
 		expectedScreenDumpDir string
 	}{
-		"withK9sConfigFile": {
-			k9sConfigFile:         "testdata/k9s.yaml",
+		"withG1tConfigFile": {
+			configFile:            "testdata/g1t.yaml",
 			expectedScreenDumpDir: "/tmp",
 		},
-		"withEmptyK9sConfigFile": {
-			k9sConfigFile:         "",
+		"withEmptyG1tConfigFile": {
+			configFile:            "",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
-		"withInvalidK9sConfigFilePath": {
-			k9sConfigFile:         "invalid",
+		"withInvalidG1tConfigFilePath": {
+			configFile:            "invalid",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
-		"withScreenDumpDirEmptyInK9sConfigFile": {
-			k9sConfigFile:         "testdata/k9s1.yaml",
+		"withScreenDumpDirEmptyInG1tConfigFile": {
+			configFile:            "testdata/g1t1.yaml",
 			expectedScreenDumpDir: config.AppDumpsDir,
 		},
 	}
 	for k := range tests {
 		u := tests[k]
 		t.Run(k, func(t *testing.T) {
-			initK9sConfigFile := config.AppConfigFile
-			config.AppConfigFile = u.k9sConfigFile
+			initConfigFile := config.AppConfigFile
+			config.AppConfigFile = u.configFile
 
 			assert.Equal(t, u.expectedScreenDumpDir, getScreenDumpDirForInfo())
 
-			config.AppConfigFile = initK9sConfigFile
+			config.AppConfigFile = initConfigFile
 		})
 	}
 }

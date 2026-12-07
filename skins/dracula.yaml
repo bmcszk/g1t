@@ -74,6 +74,19 @@ k9s:
       counterColor: *purple
       filterColor: *pink
   views:
+    # Commit graph lanes and diff colours.
+    graph:
+      lanes:
+        - *purple
+        - *cyan
+        - *green
+        - *yellow
+        - *pink
+        - *orange
+    diff:
+      addColor: *green
+      delColor: *red
+      contextColor: *comment
     # Charts skins...
     charts:
       bgColor: default

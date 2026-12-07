@@ -8,24 +8,25 @@ import (
 	"testing"
 	"time"
 
-	"github.com/derailed/k9s/internal/config/mock"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/ui"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/ui"
 )
 
 func TestFlash(t *testing.T) {
 	const delay = 10 * time.Millisecond
 	uu := map[string]struct {
-		l    model.FlashLevel
-		i, e string
+		l            model.FlashLevel
+		i, nerd, asc string
 	}{
-		"info": {l: model.FlashInfo, i: "hello", e: "😎 hello\n"},
-		"warn": {l: model.FlashWarn, i: "hello", e: "😗 hello\n"},
-		"err":  {l: model.FlashErr, i: "hello", e: "😡 hello\n"},
+		"info": {l: model.FlashInfo, i: "hello", nerd: "\uea74 hello", asc: "i hello"},
+		"warn": {l: model.FlashWarn, i: "hello", nerd: "\uea6c hello", asc: "! hello"},
+		"err":  {l: model.FlashErr, i: "hello", nerd: "\uea87 hello", asc: "x hello"},
 	}
 
-	a := ui.NewApp(mock.NewMockConfig(t), "test")
+	a := ui.NewApp(config.NewConfig(), "test")
 	f := ui.NewFlash(a)
 	f.SetTestMode(true)
 	ctx, cancel := context.WithCancel(context.Background())
@@ -34,10 +35,30 @@ func TestFlash(t *testing.T) {
 
 	for k := range uu {
 		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			a.Flash().SetMessage(u.l, u.i)
-			time.Sleep(delay)
-			assert.Equal(t, u.e, f.GetText(false))
-		})
+		for _, noIcons := range []bool{false, true} {
+			t.Run(k+"/"+variant(noIcons), func(t *testing.T) {
+				// given
+				a.Config.G1t.UI.NoIcons = noIcons
+				e := u.nerd
+				if noIcons {
+					e = u.asc
+				}
+
+				// when
+				a.Flash().SetMessage(u.l, u.i)
+				time.Sleep(delay)
+
+				// then
+				assert.Equal(t, e, f.GetText(false))
+			})
+		}
 	}
+}
+
+func variant(noIcons bool) string {
+	if noIcons {
+		return "ascii"
+	}
+
+	return "nerd"
 }

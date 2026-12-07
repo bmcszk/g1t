@@ -9,10 +9,11 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config/data"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gopkg.in/yaml.v3"
+
+	"github.com/bmcszk/g1t/internal/config/data"
 )
 
 func TestSanitizeFileName(t *testing.T) {
@@ -65,9 +66,9 @@ func TestHelperInList(t *testing.T) {
 }
 
 func TestEnsureDirPathNone(t *testing.T) {
-	const mod = 0744
+	const mod = 0o744
 
-	dir := filepath.Join(os.TempDir(), "k9s-test")
+	dir := filepath.Join(os.TempDir(), "g1t-test")
 	_ = os.Remove(dir)
 
 	path := filepath.Join(dir, "duh.yaml")
@@ -102,8 +103,8 @@ func TestSaveYAML(t *testing.T) {
 }
 
 func TestEnsureDirPathNoOpt(t *testing.T) {
-	var mod os.FileMode = 0744
-	dir := filepath.Join(os.TempDir(), "k9s-test")
+	var mod os.FileMode = 0o744
+	dir := filepath.Join(os.TempDir(), "g1t-test")
 	require.NoError(t, os.RemoveAll(dir))
 	require.NoError(t, os.Mkdir(dir, mod))
 
@@ -113,4 +114,28 @@ func TestEnsureDirPathNoOpt(t *testing.T) {
 	p, err := os.Stat(dir)
 	require.NoError(t, err)
 	assert.Equal(t, "drwxr--r--", p.Mode().String())
+}
+
+func TestContextValidateReadsTheNodeShellGateFromTheG1tEnv(t *testing.T) {
+	// given
+	t.Setenv("G1T_FEATURE_GATE_NODE_SHELL", "true")
+	c := data.NewContext()
+
+	// when
+	c.Validate()
+
+	// then
+	assert.True(t, c.FeatureGates.NodeShell)
+}
+
+func TestContextValidateIgnoresTheG1tNodeShellGateEnv(t *testing.T) {
+	// given
+	t.Setenv("K9S_FEATURE_GATE_NODE_SHELL", "true")
+	c := data.NewContext()
+
+	// when
+	c.Validate()
+
+	// then
+	assert.False(t, c.FeatureGates.NodeShell)
 }

@@ -7,14 +7,14 @@ import (
 	"sort"
 	"testing"
 
-	"github.com/derailed/k9s/internal/client"
-	"github.com/derailed/k9s/internal/config/mock"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
 func TestBrowserSuggestFilter(t *testing.T) {
-	b := NewBrowser(client.PodGVR).(*Browser)
-	b.app = NewApp(mock.NewMockConfig(t))
+	b := NewBrowser("v1/pods").(*Browser)
+	b.app = NewApp(config.NewConfig())
 	b.app.filterHistory.Push("-l app=MyApp")
 	b.app.filterHistory.Push("nginx")
 

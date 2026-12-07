@@ -8,19 +8,50 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/ui"
-	"github.com/derailed/tcell/v2"
+	"github.com/gdamore/tcell/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/ui"
 )
+
+// expectedSmallArt pins the g1t wordmark (g1t-lkuv, 2026-12-05). The lockup is a
+// fixed rectangle: the splash centers every line on its own, so a ragged line would
+// tear the art apart.
+const (
+	expectedSmallArt = `            _      |
+  __ _     /|     _|_
+ / _' |     |      |
+| (_| |     |      |
+ \__, |    _|_     |_
+ |___/`
+	expectedSmallWidth = 21
+)
+
+func paddedArt(art string, width int) []string {
+	lines := strings.Split(art, "\n")
+	for i, line := range lines {
+		lines[i] = line + strings.Repeat(" ", width-len(line))
+	}
+
+	return lines
+}
+
+func expectedLogoText(color string) string {
+	lines := paddedArt(expectedSmallArt, expectedSmallWidth)
+	for i := range lines {
+		lines[i] = "[" + color + "::b]" + lines[i]
+	}
+
+	return strings.Join(lines, "\n")
+}
 
 func TestNewLogoView(t *testing.T) {
 	v := ui.NewLogo(config.NewStyles())
 	v.Reset()
 
-	const elogo = "[#ffa500::b] ____  __ ________       \n[#ffa500::b]|    |/  /   __   \\______\n[#ffa500::b]|       /\\____    /  ___/\n[#ffa500::b]|    \\   \\  /    /\\___  \\\n[#ffa500::b]|____|\\__ \\/____//____  /\n[#ffa500::b]         \\/           \\/ \n"
-	assert.Equal(t, elogo, v.Logo().GetText(false))
+	assert.Equal(t, expectedLogoText("#ffa500"), v.Logo().GetText(false))
 	assert.Empty(t, v.Status().GetText(false))
 }
 
@@ -28,7 +59,7 @@ func TestLogoCustomArt(t *testing.T) {
 	v := ui.NewLogo(config.NewStyles())
 	v.SetLogo("AB\n C")
 
-	assert.Equal(t, "[#ffa500::b]AB\n[#ffa500::b] C\n", v.Logo().GetText(false))
+	assert.Equal(t, "[#ffa500::b]AB\n[#ffa500::b] C", v.Logo().GetText(false))
 }
 
 func TestLogoRendering(t *testing.T) {
@@ -137,8 +168,7 @@ func TestLogoCustomArtFallsBack(t *testing.T) {
 	v := ui.NewLogo(config.NewStyles())
 	v.SetLogo(" \n\t\n")
 
-	const elogo = "[#ffa500::b] ____  __ ________       \n[#ffa500::b]|    |/  /   __   \\______\n[#ffa500::b]|       /\\____    /  ___/\n[#ffa500::b]|    \\   \\  /    /\\___  \\\n[#ffa500::b]|____|\\__ \\/____//____  /\n[#ffa500::b]         \\/           \\/ \n"
-	assert.Equal(t, elogo, v.Logo().GetText(false))
+	assert.Equal(t, expectedLogoText("#ffa500"), v.Logo().GetText(false))
 }
 
 func TestLogoStatus(t *testing.T) {
@@ -146,19 +176,19 @@ func TestLogoStatus(t *testing.T) {
 		logo, msg, e string
 	}{
 		"info": {
-			"[#008000::b] ____  __ ________       \n[#008000::b]|    |/  /   __   \\______\n[#008000::b]|       /\\____    /  ___/\n[#008000::b]|    \\   \\  /    /\\___  \\\n[#008000::b]|____|\\__ \\/____//____  /\n[#008000::b]         \\/           \\/ \n",
+			expectedLogoText("#008000"),
 			"blee",
-			"[#ffffff::b]blee\n",
+			"[#ffffff::b]blee",
 		},
 		"warn": {
-			"[#c71585::b] ____  __ ________       \n[#c71585::b]|    |/  /   __   \\______\n[#c71585::b]|       /\\____    /  ___/\n[#c71585::b]|    \\   \\  /    /\\___  \\\n[#c71585::b]|____|\\__ \\/____//____  /\n[#c71585::b]         \\/           \\/ \n",
+			expectedLogoText("#c71585"),
 			"blee",
-			"[#ffffff::b]blee\n",
+			"[#ffffff::b]blee",
 		},
 		"err": {
-			"[#ff0000::b] ____  __ ________       \n[#ff0000::b]|    |/  /   __   \\______\n[#ff0000::b]|       /\\____    /  ___/\n[#ff0000::b]|    \\   \\  /    /\\___  \\\n[#ff0000::b]|____|\\__ \\/____//____  /\n[#ff0000::b]         \\/           \\/ \n",
+			expectedLogoText("#ff0000"),
 			"blee",
-			"[#ffffff::b]blee\n",
+			"[#ffffff::b]blee",
 		},
 	}
 

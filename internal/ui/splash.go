@@ -7,28 +7,29 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/tview"
+	"github.com/rivo/tview"
+
+	"github.com/bmcszk/g1t/internal/config"
 )
 
-// LogoSmall K9s small log.
+// LogoSmall is the g1t wordmark printed by the info command and shown in the header.
 var LogoSmall = []string{
-	` ____  __ ________       `,
-	`|    |/  /   __   \______`,
-	`|       /\____    /  ___/`,
-	`|    \   \  /    /\___  \`,
-	`|____|\__ \/____//____  /`,
-	`         \/           \/ `,
+	`            _      | `,
+	`  __ _     /|     _|_`,
+	` / _' |     |      | `,
+	`| (_| |     |      | `,
+	` \__, |    _|_     |_`,
+	` |___/               `,
 }
 
-// LogoBig K9s big logo for splash page.
+// LogoBig is the splash page wordmark: the same letterforms, set roomier.
 var LogoBig = []string{
-	` ____  __ ________        _______  ____     ___ `,
-	`|    |/  /   __   \______/   ___ \|    |   |   |`,
-	`|       /\____    /  ___/    \  \/|    |   |   |`,
-	`|    \   \  /    /\___  \     \___|    |___|   |`,
-	`|____|\__ \/____//____  /\______  /_______ \___|`,
-	`         \/           \/        \/        \/    `,
+	`                 _           | `,
+	`  __ _          /|          _|_`,
+	` / _' |          |           | `,
+	`| (_| |          |           | `,
+	` \__, |         _|_          |_`,
+	` |___/                         `,
 }
 
 // Splash represents a splash screen.
@@ -67,5 +68,5 @@ func (*Splash) layoutLogo(t *tview.TextView, styles *config.Styles) {
 }
 
 func (*Splash) layoutRev(t *tview.TextView, rev string, styles *config.Styles) {
-	_, _ = fmt.Fprintf(t, "[%s::b]Revision [red::b]%s", styles.Body().FgColor, rev)
+	_, _ = fmt.Fprintf(t, "[%s::b]Revision [%s::b]%s", styles.Body().FgColor, styles.Body().LogoColor, rev)
 }

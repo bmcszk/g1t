@@ -1,0 +1,26 @@
+[
+  {
+    "Path": "/repo/work",
+    "Head": "1111111111111111111111111111111111111111",
+    "Branch": "main",
+    "Detached": false,
+    "Bare": false,
+    "Current": false
+  },
+  {
+    "Path": "/repo/detached",
+    "Head": "2222222222222222222222222222222222222222",
+    "Branch": "",
+    "Detached": true,
+    "Bare": false,
+    "Current": false
+  },
+  {
+    "Path": "/repo/bare.git",
+    "Head": "",
+    "Branch": "",
+    "Detached": false,
+    "Bare": true,
+    "Current": false
+  }
+]

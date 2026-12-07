@@ -6,8 +6,9 @@ package model_test
 import (
 	"testing"
 
-	"github.com/derailed/k9s/internal/model"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/bmcszk/g1t/internal/model"
 )
 
 func TestNewSemVer(t *testing.T) {

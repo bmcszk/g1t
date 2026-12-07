@@ -7,12 +7,6 @@ assignees: ''
 
 ---
 
-<img src="https://raw.githubusercontent.com/derailed/k9s/master/assets/k9s_small.png" align="right" width="100" height="auto"/>
-
-<br/>
-<br/>
-<br/>
-
 **Is your feature request related to a problem? Please describe.**
 A clear and concise description of what the problem is.
 

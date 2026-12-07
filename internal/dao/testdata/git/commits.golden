@@ -1,0 +1,38 @@
+[
+  {
+    "SHA": "eb177c73cbaec5b25112a1e9f07e514a6ce01f13",
+    "Parents": [
+      "9dcc9a33630dcec39d518af3540e20d654362ab6"
+    ],
+    "Refs": [
+      "HEAD -> main",
+      "tag: v2.0.0",
+      "tag: v1.0.0",
+      "origin/release",
+      "origin/main",
+      "origin/HEAD",
+      "feature/x"
+    ],
+    "Author": "G1t Test",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "add both"
+  },
+  {
+    "SHA": "9dcc9a33630dcec39d518af3540e20d654362ab6",
+    "Parents": [
+      "a404ff7e95a34d4bd6f64aa7de95f863b07101ce"
+    ],
+    "Refs": null,
+    "Author": "G1t Test",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "add readme"
+  },
+  {
+    "SHA": "a404ff7e95a34d4bd6f64aa7de95f863b07101ce",
+    "Parents": [],
+    "Refs": null,
+    "Author": "G1t Test",
+    "Date": "2026-01-02T03:04:05Z",
+    "Subject": "root commit"
+  }
+]

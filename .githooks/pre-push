@@ -1,0 +1,14 @@
+#!/bin/sh
+set -eu
+
+cd "$(git rev-parse --show-toplevel)"
+
+if [ -n "$(git status --porcelain)" ]; then
+	echo "pre-push: working tree dirty — commit first (or use --no-verify)" >&2
+	exit 1
+fi
+
+if ! go test ./... -count=1; then
+	echo "pre-push: go test failed — fix the failing tests above" >&2
+	exit 1
+fi

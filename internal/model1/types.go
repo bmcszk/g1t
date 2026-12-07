@@ -6,9 +6,10 @@ package model1
 import (
 	"context"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/tcell/v2"
-	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"github.com/gdamore/tcell/v2"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/resource"
 )
 
 const (
@@ -42,7 +43,7 @@ type Renderer interface {
 	IsGeneric() bool
 
 	// Render converts raw resources to tabular data.
-	Render(o any, ns string, row *Row) error
+	Render(o resource.Object, ns string, row *Row) error
 
 	// Header returns the resource header.
 	Header(ns string) Header
@@ -54,17 +55,5 @@ type Renderer interface {
 	SetViewSetting(vs *config.ViewSetting)
 
 	// Healthy checks if the resource is healthy.
-	Healthy(ctx context.Context, o any) error
-}
-
-// Generic represents a generic resource.
-type Generic interface {
-	// SetTable sets up the resource tabular definition.
-	SetTable(ns string, table *metav1.Table)
-
-	// Header returns a resource header.
-	Header(ns string) Header
-
-	// Render renders the resource.
-	Render(o any, ns string, row *Row) error
+	Healthy(ctx context.Context, o resource.Object) error
 }

@@ -11,20 +11,23 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/derailed/k9s/internal/config"
-	"github.com/derailed/k9s/internal/model"
-	"github.com/derailed/k9s/internal/model1"
-	"github.com/derailed/k9s/internal/slogs"
 	"github.com/fsnotify/fsnotify"
+
+	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/model1"
+	"github.com/bmcszk/g1t/internal/slogs"
 )
+
+const envSkin = "G1T_SKIN"
 
 // Synchronizer manages ui event queue.
 type synchronizer interface {
 	Flash() *model.Flash
 	Logo() *Logo
-	UpdateClusterInfo()
 	QueueUpdateDraw(func())
 	QueueUpdate(func())
+	ConfigChanged()
 }
 
 // Configurator represents an application configuration.
@@ -33,7 +36,6 @@ type Configurator struct {
 	Styles      *config.Styles
 	customView  *config.CustomView
 	customJumps *config.CustomJumps
-	BenchFile   string
 	skinFile    string
 }
 
@@ -202,17 +204,18 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 					slog.Debug("ConfigWatcher file changed", slogs.FileName, evt.Name)
 					if evt.Name == config.AppConfigFile {
 						if err := c.Config.Load(evt.Name, false); err != nil {
-							slog.Error("K9s config reload failed", slogs.Error, err)
-							s.Flash().Warn("k9s config reload failed. Check k9s logs!")
-							s.Logo().Warn("K9s config reload failed!")
+							slog.Error("g1t config reload failed", slogs.Error, err)
+							s.Flash().Warn("g1t config reload failed. Check g1t logs!")
+							s.Logo().Warn("g1t config reload failed!")
 						}
 					} else {
-						if err := c.Config.K9s.Reload(); err != nil {
-							slog.Error("K9s context config reload failed", slogs.Error, err)
-							s.Flash().Warn("Context config reload failed. Check k9s logs!")
+						if err := c.Config.G1t.Reload(); err != nil {
+							slog.Error("g1t context config reload failed", slogs.Error, err)
+							s.Flash().Warn("Context config reload failed. Check g1t logs!")
 							s.Logo().Warn("Context config reload failed!")
 						}
 					}
+					s.ConfigChanged()
 					s.QueueUpdateDraw(func() {
 						c.RefreshStyles(s)
 					})
@@ -235,11 +238,11 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 		return err
 	}
 
-	cl, ct, ok := c.activeConfig()
+	ct, ok := c.activeConfig()
 	if !ok {
 		return nil
 	}
-	ctConfigFile := config.AppContextConfig(cl, ct)
+	ctConfigFile := config.AppContextConfig(ct)
 	slog.Debug("ConfigWatcher watching", slogs.FileName, ctConfigFile)
 
 	return w.Add(ctConfigFile)
@@ -247,30 +250,30 @@ func (c *Configurator) ConfigWatcher(ctx context.Context, s synchronizer) error 
 
 func (c *Configurator) activeSkin() (string, bool) {
 	var skin string
-	if c.Config == nil || c.Config.K9s == nil {
+	if c.Config == nil || c.Config.G1t == nil {
 		return skin, false
 	}
 
-	if env_skin := os.Getenv("K9S_SKIN"); env_skin != "" {
-		if _, err := os.Stat(config.SkinFileFromName(env_skin)); err == nil {
-			skin = env_skin
+	if sk := os.Getenv(envSkin); sk != "" {
+		if _, err := os.Stat(config.SkinFileFromName(sk)); err == nil {
+			skin = sk
 			slog.Debug("Loading env skin", slogs.Skin, skin)
 			return skin, true
 		}
 	}
 
-	if ct, err := c.Config.K9s.ActiveContext(); err == nil && ct.Skin != "" {
+	if ct, err := c.Config.G1t.ActiveContext(); err == nil && ct.Skin != "" {
 		if _, err := os.Stat(config.SkinFileFromName(ct.Skin)); err == nil {
 			skin = ct.Skin
 			slog.Debug("Loading context skin",
 				slogs.Skin, skin,
-				slogs.Context, c.Config.K9s.ActiveContextName(),
+				slogs.Context, c.Config.G1t.ActiveContextName(),
 			)
 			return skin, true
 		}
 	}
 
-	if sk := c.Config.K9s.UI.Skin; sk != "" {
+	if sk := c.Config.G1t.UI.Skin; sk != "" {
 		if _, err := os.Stat(config.SkinFileFromName(sk)); err == nil {
 			skin = sk
 			slog.Debug("Loading global skin", slogs.Skin, skin)
@@ -281,53 +284,35 @@ func (c *Configurator) activeSkin() (string, bool) {
 	return skin, skin != ""
 }
 
-func (c *Configurator) activeConfig() (cluster, contxt string, ok bool) {
-	if c.Config == nil || c.Config.K9s == nil {
+func (c *Configurator) activeConfig() (contxt string, ok bool) {
+	if c.Config == nil || c.Config.G1t == nil {
 		return
 	}
-	ct, err := c.Config.K9s.ActiveContext()
-	if err != nil {
+	if _, err := c.Config.G1t.ActiveContext(); err != nil {
 		return
 	}
-	cluster, contxt = ct.GetClusterName(), c.Config.K9s.ActiveContextName()
-	if cluster != "" && contxt != "" {
-		ok = true
-	}
+	contxt = c.Config.G1t.ActiveContextName()
+	ok = contxt != ""
 
 	return
 }
 
 // RefreshStyles load for skin configuration changes.
 func (c *Configurator) RefreshStyles(s synchronizer) {
-	s.UpdateClusterInfo()
-	if c.Config != nil && c.Config.K9s != nil {
+	if c.Config != nil && c.Config.G1t != nil {
 		if l := s.Logo(); l != nil {
-			l.SetLogo(c.Config.K9s.Logo())
+			l.SetLogo(c.Config.G1t.Logo())
 		}
 	}
 	if c.Styles == nil {
 		c.Styles = config.NewStyles()
 	}
-	defer c.loadSkinFile(s)
 
-	cl, ct, ok := c.activeConfig()
-	if !ok {
-		return
-	}
-	// !!BOZO!! Lame move out!
-	if bc, err := config.EnsureBenchmarksCfgFile(cl, ct); err != nil {
-		slog.Warn("No benchmark config file found",
-			slogs.Cluster, cl,
-			slogs.Context, ct,
-			slogs.Error, err,
-		)
-	} else {
-		c.BenchFile = bc
-	}
+	c.loadSkinFile(s)
 }
 
 func (c *Configurator) loadSkinFile(synchronizer) {
-	invert := c.Config.K9s.IsInvert()
+	invert := c.Config.G1t.IsInvert()
 	skin, ok := c.activeSkin()
 	if !ok {
 		slog.Debug("No custom skin found. Using stock skin")

@@ -3,7 +3,7 @@
 
 package ui
 
-import "github.com/derailed/tcell/v2"
+import "github.com/gdamore/tcell/v2"
 
 func init() {
 	initKeys()
@@ -18,6 +18,7 @@ func initKeys() {
 	initStdKeys()
 	initShiftKeys()
 	initShiftNumKeys()
+	initCtrlKeys()
 }
 
 // Defines numeric keys for container actions.
@@ -115,6 +116,27 @@ const (
 	KeyShiftZ
 )
 
+// Control keys keep the ASCII control codes tcell reported before v2.9; AsKey
+// folds upstream's KeyCtrlA+64 range back onto them so Ctrl-S cannot alias S.
+const (
+	KeyCtrlSpace     tcell.Key = 0
+	KeyCtrlA         tcell.Key = 1
+	KeyCtrlC         tcell.Key = 3
+	KeyCtrlD         tcell.Key = 4
+	KeyCtrlE         tcell.Key = 5
+	KeyCtrlF         tcell.Key = 6
+	KeyCtrlG         tcell.Key = 7
+	KeyCtrlL         tcell.Key = 12
+	KeyCtrlP         tcell.Key = 16
+	KeyCtrlQ         tcell.Key = 17
+	KeyCtrlR         tcell.Key = 18
+	KeyCtrlS         tcell.Key = 19
+	KeyCtrlU         tcell.Key = 21
+	KeyCtrlW         tcell.Key = 23
+	KeyCtrlZ         tcell.Key = 26
+	KeyCtrlBackslash tcell.Key = 28
+)
+
 // NumKeys tracks number keys.
 var NumKeys = map[int]tcell.Key{
 	0: Key0,
@@ -169,6 +191,25 @@ func initStdKeys() {
 	tcell.KeyNames[KeyX] = "x"
 	tcell.KeyNames[KeyY] = "y"
 	tcell.KeyNames[KeyZ] = "z"
+}
+
+func initCtrlKeys() {
+	tcell.KeyNames[KeyCtrlSpace] = "Ctrl-Space"
+	tcell.KeyNames[KeyCtrlA] = "Ctrl-A"
+	tcell.KeyNames[KeyCtrlC] = "Ctrl-C"
+	tcell.KeyNames[KeyCtrlD] = "Ctrl-D"
+	tcell.KeyNames[KeyCtrlE] = "Ctrl-E"
+	tcell.KeyNames[KeyCtrlF] = "Ctrl-F"
+	tcell.KeyNames[KeyCtrlG] = "Ctrl-G"
+	tcell.KeyNames[KeyCtrlL] = "Ctrl-L"
+	tcell.KeyNames[KeyCtrlP] = "Ctrl-P"
+	tcell.KeyNames[KeyCtrlQ] = "Ctrl-Q"
+	tcell.KeyNames[KeyCtrlR] = "Ctrl-R"
+	tcell.KeyNames[KeyCtrlS] = "Ctrl-S"
+	tcell.KeyNames[KeyCtrlU] = "Ctrl-U"
+	tcell.KeyNames[KeyCtrlW] = "Ctrl-W"
+	tcell.KeyNames[KeyCtrlZ] = "Ctrl-Z"
+	tcell.KeyNames[KeyCtrlBackslash] = "Ctrl-\\"
 }
 
 func initShiftNumKeys() {
