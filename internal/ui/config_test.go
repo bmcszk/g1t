@@ -47,8 +47,11 @@ func TestSkinnedConfig(t *testing.T) {
 	defer screen.Fini()
 	s.logo.SetRect(0, 0, ui.LogoWidth, ui.LogoArtHeight+1)
 	s.logo.Draw(screen)
-	r, _, style, _ := screen.GetContent(0, 0)
+	// the art is right-aligned (g1t-1gnc), so the six-column custom logo ends in the footprint's last column
+	r, _, style, _ := screen.GetContent(ui.LogoWidth-len("CUSTOM"), 0)
 	assert.Equal(t, 'C', r)
+	last, _, _, _ := screen.GetContent(ui.LogoWidth-1, 0)
+	assert.Equal(t, 'M', last)
 	fg, _, _ := style.Decompose()
 	assert.Equal(t, tcell.ColorWhite.TrueColor(), fg)
 }

@@ -30,8 +30,44 @@ func TestSplash_LogoDrawsTheOwnersCat(t *testing.T) {
 	s := ui.NewSplash(styles, "v9.9.9")
 
 	// then
-	art := strings.Join(paddedArt(expectedCatArt, expectedCatWidth), "\n[#ffa500::b]")
+	art := strings.Join(rightAlignedArt(expectedCatArt), "\n[#ffa500::b]")
 	assert.Equal(t, "\n\n[#ffa500::b]"+art+"\n", splashLogo(s).GetText(false))
+}
+
+// TestSplash_LogoRowsCarryNoTrailingSpace pins the owner's order (g1t-1gnc, 2026-12-07): alignment pads the left side,
+// so no rendered art row ends in whitespace.
+func TestSplash_LogoRowsCarryNoTrailingSpace(t *testing.T) {
+	// given a splash page
+	s := ui.NewSplash(config.NewStyles(), "v9.9.9")
+
+	// when the art text it renders is read line by line
+	// then no row carries a space past its last glyph
+	for y, line := range strings.Split(splashLogo(s).GetText(false), "\n") {
+		assert.Equal(t, strings.TrimRight(line, " "), line, "art row %d carries trailing whitespace", y)
+	}
+}
+
+// TestSplash_ArtHugsTheRightEdge pins the same order at the screen (g1t-1gnc, 2026-12-07): the centered block left more
+// than half the terminal blank after the art. Every art row now ends in the terminal's last column.
+func TestSplash_ArtHugsTheRightEdge(t *testing.T) {
+	// given a splash drawn on a terminal wide enough to show the gap
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	defer screen.Fini()
+	screen.SetSize(splashFrameWidth, splashFrameHeight)
+	s := ui.NewSplash(config.NewStyles(), "v9.9.9")
+	s.SetRect(0, 0, splashFrameWidth, splashFrameHeight)
+
+	// when it draws
+	s.Draw(screen)
+
+	// then every art row ends in the last column, with nothing after it
+	_, logoY, _, _ := splashLogo(s).GetRect()
+	for i, want := range rightAlignedArt(expectedCatArt) {
+		line := strings.TrimRight(screenRow(screen, logoY+2+i), " ")
+		assert.Len(t, line, splashFrameWidth, "art row %d must reach the last column", i)
+		assert.True(t, strings.HasSuffix(line, want), "art row %d: %q", i, line)
+	}
 }
 
 // TestSplash_ArtStaysOutOfTheMenuBand pins the first-frames fix (g1t-swwj, 2026-12-07). The main page's menu occupies
