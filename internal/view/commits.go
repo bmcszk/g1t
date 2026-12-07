@@ -89,7 +89,7 @@ func (c *Commits) bindKeys(aa *ui.KeyActions) {
 		ui.KeyZ:        ui.NewKeyAction("Stop Loading", c.stopLoadCmd, true),
 		ui.KeyT:        ui.NewKeyAction("View Tree", c.treeCmd, true),
 		ui.KeyE:        ui.NewKeyAction("Rebase From Here", c.rebaseCmd, true),
-		ui.KeyI:        ui.NewKeyAction("Rebase From Here", c.rebaseCmd, true),
+		ui.KeyI:        ui.NewKeyAction("Rebase From Here (alias of e)", c.rebaseCmd, true),
 		ui.KeyShiftS:   ui.NewKeyAction("Autosquash From Here", c.autosquashCmd, true),
 		ui.KeyShiftC:   ui.NewKeyAction("Copy For Cherry-pick", c.cherryCopyCmd, true),
 		ui.KeyShiftV:   ui.NewKeyAction("Cherry-pick Paste", c.cherryPasteCmd, true),

@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
@@ -160,8 +161,55 @@ func TestCommits_ColorerHighlightsTheHeadRow(t *testing.T) {
 	assert.Equal(t, model1.StdColor, commitRowColor(t, screen, "commit two"))
 }
 
+func TestCommits_MenuTextsAreDistinct(t *testing.T) {
+	// given a commits view with every binding in place
+	dir := buildCommitRepo(t, 2)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	hh := v.Actions().Hints()
+
+	// then every menu line reads differently, so two keys never look like one action
+	for _, hint := range hh {
+		for _, other := range hh {
+			if other.Mnemonic == hint.Mnemonic {
+				continue
+			}
+			require.NotEqualf(t, hint.Description, other.Description,
+				"%s and %s both read %q", hint.Mnemonic, other.Mnemonic, hint.Description)
+		}
+	}
+}
+
+func TestCommits_NamesTheRebaseAliasApart(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 2)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	hh := v.Actions().Hints()
+
+	// then each rebase key says which rebase it starts
+	assert.Equal(t, "Rebase From Here", menuText(t, hh, "e"))
+	assert.Equal(t, "Rebase From Here (alias of e)", menuText(t, hh, "i"))
+}
+
 // ----------------------------------------------------------------------------
 // Helpers...
+
+func menuText(t *testing.T, hh model.MenuHints, mnemonic string) string {
+	t.Helper()
+	for _, hint := range hh {
+		if hint.Mnemonic == mnemonic {
+			return hint.Description
+		}
+	}
+	require.FailNowf(t, "no menu line for that key", "mnemonic %q", mnemonic)
+
+	return ""
+}
 
 func newViewApp(t *testing.T) *App {
 	t.Helper()
