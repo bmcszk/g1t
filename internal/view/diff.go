@@ -34,16 +34,18 @@ const (
 	// diffOldCol and diffNewCol are the number gutters the unified layout keeps left of the patch text.
 	diffOldCol = 0
 	diffNewCol = 1
+	// diffUnifiedSeparators is the cells the three column unified layout spends between its columns.
+	diffUnifiedSeparators = 2
 
 	// diffSideTextCol and diffSideNewTextCol are the text columns of the two halves the side-by-side layout draws; the
-	// four columns between them hold one half's line numbers each.
-	diffSideTextCol    = 2
-	diffSideNewTextCol = 5
+	// column before each of them holds that half's own file's line numbers.
+	diffSideTextCol    = 1
+	diffSideNewTextCol = 3
 	// diffSideOldNoCol and diffSideNewNoCol are the columns holding the two halves' line numbers.
 	diffSideOldNoCol = 0
-	diffSideNewNoCol = 4
-	// diffSideSeparators is the cells the six column layout spends between its columns.
-	diffSideSeparators = 5
+	diffSideNewNoCol = 2
+	// diffSideSeparators is the cells the four column layout spends between its columns.
+	diffSideSeparators = 3
 
 	diffKindMessage = "message"
 	diffKindStat    = "stat"
@@ -522,35 +524,46 @@ func (d *Diff) wrap() bool {
 	return d.toggle[diffWrapOpt]
 }
 
-// wrapWidth is the cells the TEXT column holds in a drawn row, or zero when the wrap is off: read off the table on every
-// paint, so a resize wraps at the width the draw really has.
+// wrapWidth is the cells the TEXT column holds in a drawn row, or zero when the wrap is off: planned against the width
+// this draw has and the patch's own widest numbers, so a flip between layouts wraps for the columns it is about to build
+// instead of for the ones it replaces.
 func (d *Diff) wrapWidth() int {
 	if !d.wrap() {
 		return 0
 	}
 
-	return d.GetTable().TextWidth(diffOldCol, diffNewCol)
+	return d.unifiedTextWidth()
 }
 
-// sideTextWidth is the cells each half's text column holds at the width this draw has: the row less the four number
-// gutters and the cells between the six columns is split in half, so a long line in one half can never push the other
-// half off the row.
+// unifiedTextWidth is the cells the unified layout's TEXT column holds: the row less its two number gutters, the cells
+// between the three columns, and the padding cell a text column carries.
+func (d *Diff) unifiedTextWidth() int {
+	widths := render.NewDiff(nil).Header("")
+	oldNo, newNo := d.widestNumbers()
+	gutters := numberGutterWidth(widths[diffOldCol].Name, oldNo) + numberGutterWidth(widths[diffNewCol].Name, newNo)
+
+	return max(d.GetTable().InnerWidth()-gutters-diffUnifiedSeparators-1, 0)
+}
+
+// sideTextWidth is the cells each half's text column holds at the width this draw has: the row less the two number
+// gutters and the cells between the four columns is split in half, so a long line in one half can never push the other
+// half off the row. The trimmed gutters go to the text columns.
 func (d *Diff) sideTextWidth() int {
 	room := d.GetTable().InnerWidth() - d.sideGutters() - diffSideSeparators
 
 	return max(room/2-1, 0)
 }
 
-// sideGutters is the cells the four number columns of the side-by-side layout draw with, each keeping the width of its
+// sideGutters is the cells the two number columns of the side-by-side layout draw with, each keeping the width of its
 // header or of the widest number it holds.
 func (d *Diff) sideGutters() int {
-	oldNo, newNo := d.widestSideNumbers()
+	oldNo, newNo := d.widestNumbers()
 	gutters := 0
 	for col, column := range render.NewDiffSide(nil).Header("") {
 		if col == diffSideTextCol || col == diffSideNewTextCol {
 			continue
 		}
-		gutters += sideGutterWidth(column.Name, widestSideNumber(col, oldNo, newNo))
+		gutters += numberGutterWidth(column.Name, widestSideNumber(col, oldNo, newNo))
 	}
 
 	return gutters
@@ -568,9 +581,8 @@ func widestSideNumber(col, oldNo, newNo int) int {
 	}
 }
 
-// widestSideNumbers is the widest old and new line number the patch holds, which is what the layout's number gutters
-// must fit.
-func (d *Diff) widestSideNumbers() (oldNo, newNo int) {
+// widestNumbers is the widest old and new line number the patch holds, which is what a layout's number gutters must fit.
+func (d *Diff) widestNumbers() (oldNo, newNo int) {
 	for _, side := range d.sides {
 		oldNo, newNo = max(oldNo, side.OldNo), max(newNo, side.NewNo)
 	}
@@ -578,9 +590,9 @@ func (d *Diff) widestSideNumbers() (oldNo, newNo int) {
 	return oldNo, newNo
 }
 
-// sideGutterWidth is the drawn width of one number column: its header, or its widest number plus the padding cell the
+// numberGutterWidth is the drawn width of one number column: its header, or its widest number plus the padding cell the
 // table gives every cell.
-func sideGutterWidth(name string, widest int) int {
+func numberGutterWidth(name string, widest int) int {
 	if widest == 0 {
 		return len(name)
 	}

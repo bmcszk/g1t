@@ -15,14 +15,12 @@ import (
 const (
 	diffKindContext = "context"
 
-	diffSideColumns = 6
+	diffSideColumns = 4
 )
 
 var defaultDiffSideHeader = model1.Header{
 	model1.HeaderColumn{Name: diffColOld},
-	model1.HeaderColumn{Name: diffColNew},
 	model1.HeaderColumn{Name: diffColText},
-	model1.HeaderColumn{Name: diffColOld},
 	model1.HeaderColumn{Name: diffColNew},
 	model1.HeaderColumn{Name: diffColText},
 }
@@ -33,8 +31,10 @@ type SideKinds struct {
 	New string
 }
 
-// DiffSide renders one pair per row: the old half in the first three columns, the new half in the last three, so a
-// rewrite reads left to right. Color follows the half, which a single row color cannot express.
+// DiffSide renders one pair per row: the old half in the first two columns, the new half in the last two, so a rewrite
+// reads left to right. Each half carries its own file's line number - the left half is the old file, the right half the
+// new one - so the other file's number would stand over a side it does not describe. Color follows the half, which a
+// single row color cannot express.
 type DiffSide struct {
 	Base
 
@@ -59,7 +59,7 @@ func (*DiffSide) Render(o resource.Object, _ string, r *model1.Row) error {
 		return fmt.Errorf("expected SideRes, but got %T", o)
 	}
 	r.ID = res.ID
-	r.Fields = append(r.Fields, lineNumber(res.OldNo), "", res.OldText, "", lineNumber(res.NewNo), res.NewText)
+	r.Fields = append(r.Fields, lineNumber(res.OldNo), res.OldText, lineNumber(res.NewNo), res.NewText)
 
 	return nil
 }

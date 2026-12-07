@@ -775,9 +775,9 @@ func TestDiff_SideBySideFlipPaintsBothHalvesOfARewrite(t *testing.T) {
 
 	// then the header names both halves and the rewrite reads left to right on one row, while a hunk header keeps the
 	// unified text column
-	assert.Equal(t, []string{"OLD", "NEW", "TEXT", "OLD", "NEW", "TEXT"}, diffHeaderNames(v, 6))
-	assert.Contains(t, diffSideCells(v), diffSideRow{"2", "", "line02", "", "2", "LINE02"})
-	assert.Contains(t, diffSideCells(v), diffSideRow{"", "", "@@ -1,5 +1,5 @@", "", "", ""})
+	assert.Equal(t, []string{"OLD", "TEXT", "NEW", "TEXT"}, diffHeaderNames(v, 4))
+	assert.Contains(t, diffSideCells(v), diffSideRow{"2", "line02", "2", "LINE02"})
+	assert.Contains(t, diffSideCells(v), diffSideRow{"", "@@ -1,5 +1,5 @@", "", ""})
 }
 
 func TestDiff_SideBySideFlipPutsAnAdditionOnItsOwnHalf(t *testing.T) {
@@ -791,7 +791,48 @@ func TestDiff_SideBySideFlipPutsAnAdditionOnItsOwnHalf(t *testing.T) {
 	pressDiffKey(t, v, ui.KeyS)
 
 	// then the new half carries the line alone
-	assert.Contains(t, diffSideCells(v), diffSideRow{"", "", "", "", "3", "three"})
+	assert.Contains(t, diffSideCells(v), diffSideRow{"", "", "3", "three"})
+}
+
+// buildShiftedRepo commits four lines, then the same four under one added line, so every context row of the patch
+// carries an old number the addition above has shifted by one.
+func buildShiftedRepo(t *testing.T) (dir, rev string) {
+	t.Helper()
+	dir = t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"config", "user.name", "G1t Test"},
+		{"config", "user.email", "test@example.com"},
+		{"config", "commit.gpgsign", "false"},
+	} {
+		runGit(t, dir, args...)
+	}
+	writeFile(t, dir, "s.txt", numberedFile(4))
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "base")
+	writeFile(t, dir, "s.txt", "head\n"+numberedFile(4))
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "shift the numbers")
+
+	return dir, commitSHA(t, dir, "HEAD")
+}
+
+// TestDiff_SideBySideKeepsEachHalfOnItsOwnFilesLineNumbers pins what the trimmed halves still say: the left gutter is
+// the old file's number and the right one the new file's, which differ once an added line above shifts them.
+func TestDiff_SideBySideKeepsEachHalfOnItsOwnFilesLineNumbers(t *testing.T) {
+	// given a patch that adds a line above four unchanged ones
+	dir, rev := buildShiftedRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+
+	// when
+	pressDiffKey(t, v, ui.KeyS)
+
+	// then a context row carries the old number on the left and the new one on the right
+	assert.Contains(t, diffSideCells(v), diffSideRow{"1", "line01", "2", "line01"})
+	// and the added line carries the new number alone, with nothing standing over the old file's gutter
+	assert.Contains(t, diffSideCells(v), diffSideRow{"", "", "1", "head"})
 }
 
 // ----------------------------------------------------------------------------
@@ -801,12 +842,12 @@ const (
 	sideNarrowWidth  = 80
 	sideWideWidth    = 120
 	sideScreenHeight = 24
-	// sideMinHalf is the ruled floor for one half of the layout at an 80 column row: its number gutters, the cells
-	// between them, and its text column.
-	sideMinHalf = 30
-	// sideMinText is the floor for that half's text column: half of the room the four number gutters and the cells
-	// between the six columns leave in an 80 column row.
-	sideMinText = 29
+	// sideMinHalf is the ruled floor for one half of the layout at an 80 column row: its own file's number gutter, the
+	// cell after it, and its text column.
+	sideMinHalf = 36
+	// sideMinText is the floor for that half's text column: half of the room the two number gutters and the cells
+	// between the four columns leave in an 80 column row, which is where the trimmed gutters went.
+	sideMinText = 32
 )
 
 // sideLongOld and sideLongNew are one rewritten line wider than half of an 80 column row, so each half of a
@@ -840,11 +881,11 @@ func buildLongLineRepo(t *testing.T) (dir, rev string) {
 	return dir, commitSHA(t, dir, "HEAD")
 }
 
-// sideColumnWidths reports the cells each of the six columns asks for, which is the width the draw gives that column.
+// sideColumnWidths reports the cells each of the four columns asks for, which is the width the draw gives that column.
 func sideColumnWidths(v *Diff) []int {
-	widths := make([]int, 6)
+	widths := make([]int, 4)
 	for row := range v.GetTable().GetRowCount() {
-		for col := range 6 {
+		for col := range 4 {
 			cell := v.GetTable().GetCell(row, col)
 			if cell == nil {
 				continue
@@ -856,7 +897,7 @@ func sideColumnWidths(v *Diff) []int {
 	return widths
 }
 
-// sideColumns sums the six columns and the cells the draw keeps between them, which is the room the layout asks for.
+// sideColumns sums the four columns and the cells the draw keeps between them, which is the room the layout asks for.
 func sideColumns(widths []int) int {
 	return sumOf(widths) + len(widths) - 1
 }
@@ -880,14 +921,14 @@ func TestDiff_SideBySideFitsBothHalvesIntoAn80ColumnRow(t *testing.T) {
 	// when
 	pressDiffKey(t, v, ui.KeyS)
 
-	// then the six columns and the five cells between them fit the row, so the second half is never off screen
+	// then the four columns and the three cells between them fit the row, so the second half is never off screen
 	widths := sideColumnWidths(v)
 	_, _, room, _ := v.GetTable().GetInnerRect()
 	assert.LessOrEqual(t, sideColumns(widths), room)
-	// and the two halves split the row evenly, each of them keeping at least the ruled thirty cells
+	// and the two halves split the row evenly, each of them keeping at least the ruled thirty-six cells
 	assert.Equal(t, widths[diffSideTextCol], widths[diffSideNewTextCol])
 	assert.GreaterOrEqual(t, widths[diffSideTextCol], sideMinText)
-	assert.GreaterOrEqual(t, sumOf(widths[:3])+2, sideMinHalf)
+	assert.GreaterOrEqual(t, sumOf(widths[:2])+1, sideMinHalf)
 }
 
 func TestDiff_SideBySideDrawsBothGroupsAt80Columns(t *testing.T) {
@@ -901,15 +942,18 @@ func TestDiff_SideBySideDrawsBothGroupsAt80Columns(t *testing.T) {
 	// when the view is drawn on an 80 column terminal
 	screen := drawDiffScreen(t, v, sideNarrowWidth)
 
-	// then the header names both groups on the one drawn row, each its own OLD, NEW and TEXT, in order
+	// then the header names both halves on the one drawn row, the left OLD over its TEXT and the right NEW over its
+	// TEXT, in order, with no gutter standing in for the other half's file
 	header := drawnRowLine(t, screen, v.GetTable(), 0, sideNarrowWidth)
+	assert.Equal(t, 1, strings.Count(header, "OLD"))
+	assert.Equal(t, 1, strings.Count(header, "NEW"))
 	starts := headerGroupStarts(t, header)
-	// and each half is at least the ruled thirty cells wide, so the second one is a column group and not an edge case
-	assert.GreaterOrEqual(t, starts[3]-starts[0], sideMinHalf)
+	// and each half is at least the ruled thirty-six cells wide, so the second one is a column group and not an edge case
+	assert.GreaterOrEqual(t, starts[2]-starts[0], sideMinHalf)
 	// and the rewritten line shows its old half left of the second group and its new half inside it
 	row := drawnLineShowing(t, screen, sideNarrowWidth, sideLongOld[:12])
-	assert.LessOrEqual(t, strings.Index(row, sideLongOld[:12]), starts[3])
-	assert.GreaterOrEqual(t, strings.Index(row, sideLongNew[:12]), starts[3])
+	assert.LessOrEqual(t, strings.Index(row, sideLongOld[:12]), starts[2])
+	assert.GreaterOrEqual(t, strings.Index(row, sideLongNew[:12]), starts[2])
 	// and both halves say they were cut rather than stopping bare
 	assert.Equal(t, 2, strings.Count(row, ellipsisMark))
 }
@@ -925,14 +969,14 @@ func TestDiff_SideBySideDrawsBothGroupsAt120Columns(t *testing.T) {
 	// when the view is drawn on a 120 column terminal
 	screen := drawDiffScreen(t, v, sideWideWidth)
 
-	// then both groups are on the row, in order, and each of them holds at least half the extra room
+	// then both halves are on the row, in order, and each of them holds at least half the extra room
 	header := drawnRowLine(t, screen, v.GetTable(), 0, sideWideWidth)
 	starts := headerGroupStarts(t, header)
-	assert.GreaterOrEqual(t, starts[3]-starts[0], sideMinHalf+20)
+	assert.GreaterOrEqual(t, starts[2]-starts[0], sideMinHalf+20)
 	// and the rewritten line reads left to right across the two halves
 	row := drawnLineShowing(t, screen, sideWideWidth, sideLongOld[:12])
-	assert.LessOrEqual(t, strings.Index(row, sideLongOld[:12]), starts[3])
-	assert.GreaterOrEqual(t, strings.Index(row, sideLongNew[:12]), starts[3])
+	assert.LessOrEqual(t, strings.Index(row, sideLongOld[:12]), starts[2])
+	assert.GreaterOrEqual(t, strings.Index(row, sideLongNew[:12]), starts[2])
 }
 
 func TestDiff_SideBySideRefitsBothHalvesWhenTheViewportNarrows(t *testing.T) {
@@ -955,11 +999,11 @@ func TestDiff_SideBySideRefitsBothHalvesWhenTheViewportNarrows(t *testing.T) {
 	assert.LessOrEqual(t, sideColumns(widths), room)
 }
 
-// headerGroupStarts reports where each of the six side-by-side headers starts on a drawn header row, so a test can name
-// the two group boundaries.
+// headerGroupStarts reports where each of the four side-by-side headers starts on a drawn header row, so a test can name
+// the two half boundaries.
 func headerGroupStarts(t *testing.T, header string) []int {
 	t.Helper()
-	names := []string{"OLD", "NEW", "TEXT", "OLD", "NEW", "TEXT"}
+	names := []string{"OLD", "TEXT", "NEW", "TEXT"}
 	starts := make([]int, 0, len(names))
 	at := 0
 	for _, name := range names {
@@ -1087,8 +1131,8 @@ func TestDiff_SideBySideStagesTheSameRefsAsUnified(t *testing.T) {
 func diffSideCells(v *Diff) []diffSideRow {
 	rows := make([]diffSideRow, 0, v.GetTable().GetRowCount())
 	for row := 1; row < v.GetTable().GetRowCount(); row++ {
-		cells := make(diffSideRow, 0, 6)
-		for col := range 6 {
+		cells := make(diffSideRow, 0, 4)
+		for col := range 4 {
 			cells = append(cells, strings.TrimSpace(v.GetTable().GetCell(row, col).Text))
 		}
 		rows = append(rows, cells)
@@ -1098,6 +1142,16 @@ func diffSideCells(v *Diff) []diffSideRow {
 }
 
 type diffSideRow []string
+
+// diffSideTexts lists one side-by-side text column of every row, which is where a half's patch line reads.
+func diffSideTexts(v *Diff, col int) []string {
+	texts := make([]string, 0, v.GetTable().GetRowCount())
+	for row := 1; row < v.GetTable().GetRowCount(); row++ {
+		texts = append(texts, strings.TrimSpace(v.GetTable().GetCell(row, col).Text))
+	}
+
+	return texts
+}
 
 // diffHeaderNames lists the column names the loaded layout drew in its header row; the row carries the header style as
 // tags, so they come off before the names are compared.
@@ -1207,9 +1261,10 @@ func TestDiff_SideBySideLayoutKeepsAWordDiffRowInTheUnifiedSlot(t *testing.T) {
 	// put its tokens in
 	pressDiffKey(t, v, ui.KeyW)
 
-	// then both halves stay, the token row reads in the unified text column, and the table still has six columns
-	assert.Contains(t, diffRowTexts(v), "[-line02-]{+LINE02+}")
-	assert.Equal(t, []string{"OLD", "NEW", "TEXT", "OLD", "NEW", "TEXT"}, diffHeaderNames(v, 6))
+	// then both halves stay, the token row reads in the left half's text column - the unified slot a single-sided row
+	// takes - and the table still has four columns
+	assert.Contains(t, diffSideTexts(v, diffSideTextCol), "[-line02-]{+LINE02+}")
+	assert.Equal(t, []string{"OLD", "TEXT", "NEW", "TEXT"}, diffHeaderNames(v, 4))
 }
 
 func TestDiff_StagedDiffInheritsTheSideBySideLayout(t *testing.T) {
@@ -1223,8 +1278,8 @@ func TestDiff_StagedDiffInheritsTheSideBySideLayout(t *testing.T) {
 	pressDiffKey(t, v, ui.KeyS)
 
 	// then the same pairing path lays the staged patch out, and the staged side still shows its own line
-	assert.Equal(t, []string{"OLD", "NEW", "TEXT", "OLD", "NEW", "TEXT"}, diffHeaderNames(v, 6))
-	assert.Contains(t, diffSideCells(v), diffSideRow{"1", "", "base", "", "1", "staged"})
+	assert.Equal(t, []string{"OLD", "TEXT", "NEW", "TEXT"}, diffHeaderNames(v, 4))
+	assert.Contains(t, diffSideCells(v), diffSideRow{"1", "base", "1", "staged"})
 }
 
 func TestDiff_SideBySideLineModePicksTheSameChangedLine(t *testing.T) {
@@ -1263,8 +1318,8 @@ func selectDiffRowText(t *testing.T, v *Diff, text string) {
 func selectDiffPair(t *testing.T, v *Diff, oldText, newText string) {
 	t.Helper()
 	for row := 1; row < v.GetTable().GetRowCount(); row++ {
-		left := strings.TrimSpace(v.GetTable().GetCell(row, 2).Text)
-		right := strings.TrimSpace(v.GetTable().GetCell(row, 5).Text)
+		left := strings.TrimSpace(v.GetTable().GetCell(row, 1).Text)
+		right := strings.TrimSpace(v.GetTable().GetCell(row, 3).Text)
 		if left == oldText && right == newText {
 			v.GetTable().Select(row, 0)
 
@@ -1453,7 +1508,7 @@ func TestDiff_WrapFlipsSideBySideBackToUnified(t *testing.T) {
 	v := launchWideDiff(t)
 	v.GetTable().SetRect(0, 0, wrapScreenWidth, wrapScreenHeight)
 	pressDiffKey(t, v, ui.KeyS)
-	require.Equal(t, 6, v.GetTable().GetColumnCount())
+	require.Equal(t, 4, v.GetTable().GetColumnCount())
 
 	// when the wrap is turned on
 	pressDiffKey(t, v, ui.KeyL)

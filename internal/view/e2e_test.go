@@ -429,8 +429,8 @@ func buildWideRecordedRepo(t *testing.T) string {
 	return dir
 }
 
-// oldNewGroups counts the OLD/NEW groups on the header line of the named view as the screen draws it: a unified patch
-// has one, a side by side patch two.
+// oldNewGroups counts the halves the header line of the named view names: every half opens with its own file's number
+// gutter and closes with its text column, so a unified patch counts one and a side-by-side patch two.
 func (e *recordedApp) oldNewGroups(gvr resource.GVR) int {
 	e.t.Helper()
 
@@ -439,13 +439,13 @@ func (e *recordedApp) oldNewGroups(gvr resource.GVR) int {
 		if !ok || top.Name() != string(gvr) {
 			return -1
 		}
-		if top.GetTable().GetCell(0, 0).Text == "" {
+		table := top.GetTable()
+		if table.GetCell(0, 0).Text == "" {
 			return -1
 		}
 		groups := 0
-		for _, col := range []int{0, 3} {
-			cell := top.GetTable().GetCell(0, col)
-			if cell != nil && stripHeaderTags(cell.Text) == "OLD" {
+		for col := range table.GetColumnCount() {
+			if cell := table.GetCell(0, col); cell != nil && stripHeaderTags(cell.Text) == "TEXT" {
 				groups++
 			}
 		}
