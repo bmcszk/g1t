@@ -197,6 +197,7 @@ func (t *Tags) load() {
 		return
 	}
 	t.keepRows(events, rows)
+	t.GetTable().Extras = titleExtras(titleRepo, "", t.path, "")
 	t.model.Update(t.tableData(events))
 	t.draw()
 }

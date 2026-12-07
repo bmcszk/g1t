@@ -840,19 +840,22 @@ func (d *Diff) draw() {
 	table.UpdateUI(table.Update(data, false), data)
 }
 
+// subject names what this diff reads: the picked revision or path, and the worktree's own repo until one is picked.
 func (d *Diff) subject() string {
-	return d.request().subject()
+	req := d.request()
+	if req.rev == "" && req.file == "" {
+		return titleExtras(titleRepo, "", d.path, "")
+	}
+
+	return req.subject()
 }
 
 func (r diffRequest) subject() string {
-	if r.file != "" {
-		return fmt.Sprintf("%s (%s)", r.file, r.side())
-	}
-	if len(r.rev) <= 7 {
-		return r.rev
+	if r.file == "" {
+		return titleExtras(titleRev, shortSHA(r.rev), "", "")
 	}
 
-	return r.rev[:7]
+	return titleExtras(titleSide, "", r.file, r.side())
 }
 
 func (r diffRequest) side() string {

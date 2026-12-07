@@ -176,7 +176,7 @@ func (r *RemoteBranches) load() {
 		return
 	}
 	r.byName = indexRows(rows, func(row dao.BranchRow) string { return row.Name })
-	r.GetTable().Extras = r.remote
+	r.GetTable().Extras = titleExtras(titleRepo, "", r.remote, "")
 	paint(r.GetTable(), r.model, branchTable(remoteBranchesCmd, r.path, events))
 }
 

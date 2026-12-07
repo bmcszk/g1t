@@ -83,7 +83,7 @@ func TestWorktrees_EnterSwitchesTheSessionToTheSelectedWorktree(t *testing.T) {
 	home, ok := v.App().Content.Current().(*Commits)
 	require.True(t, ok, "the session lands on the home view of the new worktree")
 	assert.Contains(t, home.GetTable().GetTitle(), "git/commits(")
-	assert.Contains(t, home.GetTable().GetTitle(), linked)
+	assert.Contains(t, home.GetTable().GetTitle(), filepath.Base(linked))
 	assert.Equal(t, "topic", headBranch(v.App()))
 }
 

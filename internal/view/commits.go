@@ -350,6 +350,7 @@ func (c *Commits) load() {
 		return
 	}
 	c.GetTable().SetColorerFn(commitRenderer(page, lanes, c.GetTable().GetViewSetting()).ColorerFunc())
+	c.GetTable().Extras = titleExtras(titleRepo, "", c.path, "")
 	c.model.Update(c.tableData(events))
 	c.draw()
 }

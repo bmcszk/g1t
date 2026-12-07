@@ -169,6 +169,7 @@ func (w *Worktrees) load() {
 		return
 	}
 	w.byPath = indexRows(rows, func(row dao.WorktreeRow) string { return row.Path })
+	w.GetTable().Extras = titleExtras(titleRepo, "", w.path, "")
 	w.GetTable().SetColorerFn(render.NewWorktree(w.path).ColorerFunc())
 	paint(w.GetTable(), w.model, worktreeTable(w.path, events))
 }

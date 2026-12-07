@@ -275,7 +275,7 @@ func TestDiff_StagedToggleSwitchesToTheOtherWorktreeSide(t *testing.T) {
 	texts := diffRowTexts(v)
 	assert.Contains(t, texts, "+unstaged")
 	assert.NotContains(t, texts, "+staged")
-	assert.Contains(t, v.GetTable().GetTitle(), "README.md (unstaged)")
+	assert.Contains(t, v.GetTable().GetTitle(), "README.md · unstaged")
 }
 
 func TestDiff_EnterOnACommitOpensTheDiffView(t *testing.T) {

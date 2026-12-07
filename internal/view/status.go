@@ -481,11 +481,12 @@ func (s *Status) header(dirty int) string {
 
 // dirtyHeader marks the worktree path with the number of changed paths while the tree is dirty.
 func dirtyHeader(path string, dirty int, noIcons bool) string {
+	name := titleExtras(titleRepo, "", path, "")
 	if dirty == 0 {
-		return path
+		return name
 	}
 
-	return fmt.Sprintf("%s %s%d", path, icons.Glyph(icons.Dirty, noIcons), dirty)
+	return fmt.Sprintf("%s %s%d", name, icons.Glyph(icons.Dirty, noIcons), dirty)
 }
 
 func statusEvents(rows []dao.StatusRow) (*model1.RowEvents, error) {

@@ -211,6 +211,7 @@ func (r *Remotes) load() {
 		return
 	}
 	r.keepRows(events, rows)
+	r.GetTable().Extras = titleExtras(titleRepo, "", r.path, "")
 	r.model.Update(r.tableData(events))
 	r.draw()
 }

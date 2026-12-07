@@ -180,7 +180,7 @@ func (s *Stashes) load() {
 		return
 	}
 	s.byRef = indexRows(rows, func(row dao.StashRow) string { return row.Ref })
-	s.GetTable().Extras = s.path
+	s.GetTable().Extras = titleExtras(titleRepo, "", s.path, "")
 	paint(s.GetTable(), s.model, data)
 }
 

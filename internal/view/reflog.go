@@ -140,7 +140,7 @@ func (r *Reflog) load() {
 		return
 	}
 	r.byRef = indexRows(rows, func(row dao.ReflogRow) string { return row.Ref })
-	r.GetTable().Extras = r.path
+	r.GetTable().Extras = titleExtras(titleRepo, "", r.path, "")
 	paint(r.GetTable(), r.model, data)
 }
 

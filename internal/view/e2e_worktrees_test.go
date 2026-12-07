@@ -62,7 +62,7 @@ func TestRecorded_WorktreesAddSwitchAndRemove(t *testing.T) {
 		return viewer.GetTable().GetTitle()
 	})
 	assert.Contains(t, title, "git/commits(")
-	assert.Contains(t, title, added)
+	assert.Contains(t, title, filepath.Base(added))
 	assert.Equal(t, "added", branchOf(e.t, added))
 
 	// when the same view, opened from the new worktree, switches the session back to the repository it came from
