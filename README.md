@@ -89,7 +89,7 @@ The views below that bind `space` to their primary action drop marking.
 
 | View | Keys |
 |------|------|
-| Commits | `Enter` view the commit · `t` its file tree · `e` `i` rebase from here · `Shift-S` autosquash from here · `Shift-C` copy for cherry-pick · `Shift-V` paste cherry-pick · `Shift-T` revert · `g` reset menu |
+| Commits | `Enter` view the commit · `t` its file tree · `e` rebase from here · `i` the same rebase, an alias of `e` · `Shift-S` autosquash from here · `Shift-C` copy for cherry-pick · `Shift-V` paste cherry-pick · `Shift-T` revert · `g` reset menu |
 | Status | `space` `u` stage or unstage · `a` stage all · `d` discard · `c` commit · `Shift-A` amend · `s` stash · `m` merge and rebase menu · `r` resolve conflicts · `Shift-R` undo a resolution · `Enter` view the diff |
 | Diff | `Left` `Right` previous, next hunk · `space` stage or unstage · `v` range select · `a` hunk or line mode · `[` `]` less, more context · `w` word diff · `Shift-W` ignore whitespace · `t` staged or unstaged · `s` side by side · `l` wrap lines · `x` the focused line in full |
 | Branches | `space` checkout (a remote row checks out its upstream twin) · `n` new branch · `d` delete · `Shift-R` rename · `u` set upstream · `Shift-M` merge into the current branch |

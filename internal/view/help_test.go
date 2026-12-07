@@ -168,7 +168,7 @@ func TestHelp_HintsCoverEveryGitViewBinding(t *testing.T) {
 	// given
 	ctx := makeCtx(t)
 	uu := map[resource.GVR][]tcell.Key{
-		"git/commits":         {ui.KeyZ, ui.KeyT, tcell.KeyEnter},
+		"git/commits":         {ui.KeyZ, ui.KeyT, ui.KeyE, ui.KeyI, tcell.KeyEnter},
 		"git/diff":            {tcell.KeyLeft, tcell.KeyRight, ui.KeyLeftBracket, ui.KeyRightBracket, ui.KeyW, ui.KeyShiftW, ui.KeyT, ui.KeyS, ui.KeyX, ui.KeyL},
 		"git/status":          {ui.KeySpace, ui.KeyU, ui.KeyA, ui.KeyD, ui.KeyC, ui.KeyShiftA, ui.KeyS, tcell.KeyEnter},
 		"git/branches":        {ui.KeySpace, ui.KeyN, ui.KeyD, ui.KeyShiftR, ui.KeyU, tcell.KeyEnter},
