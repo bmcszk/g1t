@@ -210,15 +210,17 @@ func TestRecordedScript_HelpFromAView(t *testing.T) {
 	e := newRecordedApp(t)
 	e.awaitView(string(commitCmd))
 	e.awaitRows(4)
+	// the simulation screen inits at 80x24 and drops the harness's size, so restate it now that the loop is drawing:
+	// the help's columns only all fit at the intended width
+	e.screen.SetSize(recordedWidth, recordedHeight)
 
 	// when ? opens the help view
 	e.Run(runeEvent(ui.KeyHelp))
 
 	// then the help view names the first column after this view, splits the every-table keys out of it, and still lists
-	// this view's own keys. GENERAL moved one column right of the two the 80-column simulation screen draws, so its
-	// content is pinned in help_test.go and on the launch smoke instead.
+	// this view's own keys and the global ones
 	e.awaitView("help")
-	e.expectScreen("GIT/COMMITS", "EVERY TABLE", "Cherry-pick Paste", "Stop Loading")
+	e.expectScreen("GIT/COMMITS", "EVERY TABLE", "GENERAL", "Cherry-pick Paste", "Stop Loading")
 
 	// when escape walks back
 	e.Run(keyEvent(tcell.KeyEscape))
