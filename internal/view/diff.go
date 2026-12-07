@@ -116,11 +116,12 @@ type diffLoad struct {
 	lines []gitpipe.DiffLine
 }
 
-// rowAnchor is the cursor's place in the patch. A flip changes the row count, so the cursor is put back from the patch
-// position it stood on instead of from a row index that no longer means the same thing.
+// rowAnchor is the cursor's place in the patch: which hunk of it the cursor stands in, and how many rows into that hunk
+// it sits. A toggle renumbers every row and a word diff collapses a change's two rows into one, so a row index means
+// nothing across one; the hunk and the distance into it are what every layout and both word modes keep.
 type rowAnchor struct {
-	file     string
-	blockRow int
+	hunk   int
+	offset int
 }
 
 // NewDiff returns a new diff view.
@@ -459,6 +460,7 @@ func (d *Diff) moreContextCmd(*tcell.EventKey) *tcell.EventKey {
 }
 
 func (d *Diff) wordDiffCmd(*tcell.EventKey) *tcell.EventKey {
+	d.anchor = d.cursorAnchor()
 	d.opts.WordDiff = !d.opts.WordDiff
 	d.load()
 
@@ -483,16 +485,17 @@ func (d *Diff) stagedCmd(*tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-// sideCmd flips the layout. A word diff merges the two sides of a line into one row of tokens, so it has no halves to
-// put them in and the flip is refused rather than silently dropped. A wrap needs the whole width for one text column, so
-// it holds the layout unified.
+// sideCmd flips the layout. A word diff merges a line's two sides into one row of tokens, so the paired layout has no
+// halves to put them in: the flip INTO the paired layout is refused while the word diff is on, and the flip back out of
+// it is not, so the two toggles reach the same state in either order. A wrap needs the whole width for one text column,
+// so it holds the layout unified.
 func (d *Diff) sideCmd(*tcell.EventKey) *tcell.EventKey {
-	if d.opts.WordDiff {
-		d.App().Flash().Info("Word diff is unified-only; press s to go back")
-		return nil
-	}
 	if d.wrap() {
 		d.App().Flash().Info("Wrap is unified-only; press l to unwrap")
+		return nil
+	}
+	if d.wordDiff() && !d.sideBySide() {
+		d.App().Flash().Info("Word diff is unified-only; press s to go back")
 		return nil
 	}
 	d.anchor = d.cursorAnchor()
@@ -504,6 +507,12 @@ func (d *Diff) sideCmd(*tcell.EventKey) *tcell.EventKey {
 
 func (d *Diff) sideBySide() bool {
 	return d.toggle[diffSideOpt]
+}
+
+// wordDiff reports whether the patch is read with git's word diff, which merges a change's two rows into one row of
+// tokens: the layout knob then has no halves to split them onto.
+func (d *Diff) wordDiff() bool {
+	return d.opts.WordDiff
 }
 
 // wrapCmd turns the wrap on and off. The wrap wins over a side-by-side layout, which has two half-width text columns and
@@ -625,58 +634,68 @@ func (d *Diff) wrapStale() bool {
 	return width > 0 && width != d.paintedWrap
 }
 
-// cursorAnchor names the patch position the cursor stands on: the file and how far into that file's block it sits.
+// cursorAnchor names the patch position the cursor stands on, or nil when it stands above the first hunk, where no
+// toggle moves it.
 func (d *Diff) cursorAnchor() *rowAnchor {
-	id, ok := d.GetTable().GetRowID(d.GetTable().GetSelectedRowIndex())
-	if !ok {
+	row := d.GetTable().GetSelectedRowIndex()
+	places := d.rowPlaces()
+	if row < 1 || row >= len(places) || places[row].hunk < 0 {
 		return nil
 	}
-	file, blockRow, ok := splitRowID(id)
-	if !ok {
-		return nil
-	}
+	anchor := places[row]
 
-	return &rowAnchor{file: file, blockRow: blockRow}
+	return &anchor
 }
 
-// restoreCursor puts the cursor back on the row that covers the anchored patch position: the last row of the same file
-// whose block ordinal is not past it. Pairing collapses rows without renumbering what is left, so the row nearest above
-// the anchor is the one that now holds the line the cursor stood on.
+// rowPlaces names where every row of the drawn table stands in the patch: its hunk ordinal, counted from the first hunk
+// header of the patch, and how many rows it sits past that header. One walk, so the anchor a toggle captures and the row
+// it puts the cursor back on are read the same way, and a row above the first hunk keeps -1. A wrapped continuation
+// carries the identity of the row it continues, so it stands where that row stands.
+func (d *Diff) rowPlaces() []rowAnchor {
+	rows := d.GetTable().GetRowCount()
+	places := make([]rowAnchor, rows)
+	hunks := d.hunkSet()
+	at, prev := rowAnchor{hunk: -1}, ""
+	for row := 1; row < rows; row++ {
+		id, ok := d.GetTable().GetRowID(row)
+		if !ok || id == prev {
+			places[row] = at
+			continue
+		}
+		prev = id
+		if _, isHunk := hunks[id]; isHunk {
+			at = rowAnchor{hunk: at.hunk + 1}
+		} else {
+			at.offset++
+		}
+		places[row] = at
+	}
+
+	return places
+}
+
+// restoreCursor puts the cursor back on the row of the anchored hunk at the same distance from its header, or on the
+// hunk's last row when this layout holds fewer rows: pairing and the word diff collapse rows without renaming what is
+// left, so the hunk the cursor stood in always exists.
 func (d *Diff) restoreCursor() {
 	anchor := d.anchor
 	d.anchor = nil
 	if anchor == nil {
 		return
 	}
-	target := -1
-	for row := 1; row < d.GetTable().GetRowCount(); row++ {
-		id, ok := d.GetTable().GetRowID(row)
-		if !ok {
-			continue
-		}
-		file, blockRow, ok := splitRowID(id)
-		if !ok || file != anchor.file || blockRow > anchor.blockRow {
+	target := 0
+	for row, place := range d.rowPlaces() {
+		if row == 0 || place.hunk != anchor.hunk {
 			continue
 		}
 		target = row
+		if place.offset >= anchor.offset {
+			break
+		}
 	}
 	if target > 0 {
 		d.GetTable().Select(target, 0)
 	}
-}
-
-// splitRowID reads the file and the block ordinal out of the row identity patchRows writes.
-func splitRowID(id string) (file string, blockRow int, ok bool) {
-	at := strings.LastIndex(id, ":")
-	if at < 0 {
-		return "", 0, false
-	}
-	blockRow, err := strconv.Atoi(id[at+1:])
-	if err != nil {
-		return "", 0, false
-	}
-
-	return id[:at], blockRow, true
 }
 
 // selectHunk moves the cursor to the nearest hunk header step rows away; the edges hold instead of wrapping.
@@ -700,10 +719,7 @@ func (d *Diff) selectHunk(step int) {
 
 // hunkRows are the table rows holding a hunk header, in file order.
 func (d *Diff) hunkRows() []int {
-	hunks := make(map[string]struct{}, len(d.hunks))
-	for _, id := range d.hunks {
-		hunks[id] = struct{}{}
-	}
+	hunks := d.hunkSet()
 	rows := make([]int, 0, len(hunks))
 	for row := 1; row < d.GetTable().GetRowCount(); row++ {
 		if id, ok := d.GetTable().GetCell(row, 0).GetReference().(string); ok {
@@ -714,6 +730,16 @@ func (d *Diff) hunkRows() []int {
 	}
 
 	return rows
+}
+
+// hunkSet names the rows that open a hunk, which is what the hunk walk and the cursor anchor both count.
+func (d *Diff) hunkSet() map[string]struct{} {
+	hunks := make(map[string]struct{}, len(d.hunks))
+	for _, id := range d.hunks {
+		hunks[id] = struct{}{}
+	}
+
+	return hunks
 }
 
 // showCommit points the view at one commit's patch.
@@ -1129,7 +1155,7 @@ func patchSides(lines []gitpipe.DiffLine, ids []string) (sides []render.SideRes,
 			break
 		}
 		id := ids[at]
-		row, rowKinds := sideRow(id, pair)
+		row, rowKinds := sideRow(id, lines[at], pair)
 		sides, kinds[id] = append(sides, row), rowKinds
 		at += pairLines(pair)
 	}
@@ -1147,18 +1173,20 @@ func pairLines(pair gitpipe.Pair) int {
 }
 
 // sideRow lays one pair out with both line numbers, and records the kind each half holds so the field colorer can paint
-// a rewrite red on the old side and green on the new one.
-func sideRow(id string, pair gitpipe.Pair) (render.SideRes, render.SideKinds) {
-	row := render.SideRes{ID: id, OldText: pair.WordLine()}
+// a rewrite red on the old side and green on the new one. A word-diff row has no halves to hang a number or a role on,
+// so it keeps the ones its own patch line carries and reads in the unified text column.
+func sideRow(id string, line gitpipe.DiffLine, pair gitpipe.Pair) (render.SideRes, render.SideKinds) {
+	if pair.Tokens != nil {
+		return render.SideRes{ID: id, OldNo: line.OldNo, NewNo: line.NewNo, OldText: pair.WordLine()},
+			render.SideKinds{Old: line.Kind.String()}
+	}
+	row := render.SideRes{ID: id}
 	kinds := render.SideKinds{}
 	if pair.Old != nil {
 		row.OldNo, row.OldText, kinds.Old = pair.Old.No, pair.Old.Text, pair.Old.Kind.String()
 	}
 	if pair.New != nil {
 		row.NewNo, row.NewText, kinds.New = pair.New.No, pair.New.Text, pair.New.Kind.String()
-	}
-	if pair.Old == nil && pair.New == nil {
-		kinds.Old = pair.Kind.String()
 	}
 
 	return row, kinds

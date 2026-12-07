@@ -1,0 +1,31 @@
+OLD | TEXT | NEW | TEXT
+ | three hunks |  | 
+ | c.txt | +3 -3 |  | 
+ | 1 files changed, 3 insertions(+), 3 deletions(-) |  | 
+ | diff --git a/c.txt b/c.txt |  | 
+ | index bf4df60..70e759f 100644 |  | 
+ | --- a/c.txt |  | 
+ | +++ b/c.txt |  | 
+ | @@ -1,6 +1,6 @@ |  | 
+1 | line01 | 1 | line01
+2 | line02 | 2 | line02
+3 | line03 | 3 | LINE03
+4 | line04 | 4 | line04
+5 | line05 | 5 | line05
+6 | line06 | 6 | line06
+ | @@ -15,7 +15,7 @@ line14 |  | 
+15 | line15 | 15 | line15
+16 | line16 | 16 | line16
+17 | line17 | 17 | line17
+18 | line18 | 18 | LINE18
+19 | line19 | 19 | line19
+20 | line20 | 20 | line20
+21 | line21 | 21 | line21
+ | @@ -30,7 +30,7 @@ line29 |  | 
+30 | line30 | 30 | line30
+31 | line31 | 31 | line31
+32 | line32 | 32 | line32
+33 | line33 | 33 | LINE33
+34 | line34 | 34 | line34
+35 | line35 | 35 | line35
+36 | line36 | 36 | line36

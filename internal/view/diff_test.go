@@ -1267,6 +1267,152 @@ func TestDiff_SideBySideLayoutKeepsAWordDiffRowInTheUnifiedSlot(t *testing.T) {
 	assert.Equal(t, []string{"OLD", "TEXT", "NEW", "TEXT"}, diffHeaderNames(v, 4))
 }
 
+// diffCycleKeys is the cycle the owner reported: the two display toggles pressed in turn, so every layout meets every
+// word mode and a round trip comes back to the layout it left.
+func diffCycleKeys() []tcell.Key {
+	return []tcell.Key{ui.KeyS, ui.KeyW, ui.KeyS, ui.KeyW, ui.KeyS}
+}
+
+// diffCycleWidth is the viewport the cycle is drawn in: wide enough for two halves of a patch whose numbers are two cells.
+const diffCycleWidth = 120
+
+// diffCycleDump writes the drawn table as the cycle's golden: the header names, then every cell of every row, so one step
+// pins the layout (how many columns, which names) together with the text that landed in them.
+func diffCycleDump(v *Diff) string {
+	cols := v.GetTable().GetColumnCount()
+	var out strings.Builder
+	for row := range v.GetTable().GetRowCount() {
+		fields := make([]string, 0, cols)
+		for col := range cols {
+			fields = append(fields, strings.TrimRight(v.GetTable().GetCell(row, col).Text, " "))
+		}
+		if row == 0 {
+			fields = diffHeaderNames(v, cols)
+		}
+		out.WriteString(strings.Join(fields, " | "))
+		out.WriteString("\n")
+	}
+
+	return out.String()
+}
+
+// diffCursorRow is every cell of the row under the cursor, which is how a test names the patch line it stands on in any
+// layout: a patch line reads in whichever column the layout puts it.
+func diffCursorRow(t *testing.T, v *Diff) []string {
+	t.Helper()
+	row := v.GetTable().GetSelectedRowIndex()
+	require.Positive(t, row, "the cursor sits on no row")
+	cells := make([]string, 0, v.GetTable().GetColumnCount())
+	for col := range v.GetTable().GetColumnCount() {
+		cells = append(cells, strings.TrimSpace(v.GetTable().GetCell(row, col).Text))
+	}
+
+	return cells
+}
+
+// launchCycleDiff opens the three hunk patch at the cycle's viewport, with the cursor parked on the given hunk's header,
+// which is the patch position the whole cycle must hold.
+func launchCycleDiff(t *testing.T, hunk int) (view *Diff, header string) {
+	t.Helper()
+	dir, rev := buildThreeHunkRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+	v.GetTable().SetRect(0, 0, diffCycleWidth, wrapScreenHeight)
+	hunks := v.hunkRows()
+	require.Len(t, hunks, 3)
+	header = ""
+	for col := range v.GetTable().GetColumnCount() {
+		if text := strings.TrimSpace(v.GetTable().GetCell(hunks[hunk], col).Text); strings.HasPrefix(text, "@@") {
+			header = text
+		}
+	}
+	require.NotEmpty(t, header, "the hunk header reads in one of the layout's columns")
+	v.GetTable().Select(hunks[hunk], 0)
+
+	return v, header
+}
+
+func TestDiff_SideBySideWordDiffCycleRendersEveryStepAsGolden(t *testing.T) {
+	// given the three hunk patch with the cursor on the second hunk header
+	v, _ := launchCycleDiff(t, 1)
+	steps := []struct {
+		golden string
+		cols   int
+	}{
+		{"cycle-sbs", 4},
+		{"cycle-sbs-word", 4},
+		{"cycle-unified-word", 3},
+		{"cycle-unified", 3},
+		{"cycle-sbs-again", 4},
+	}
+	keys := diffCycleKeys()
+	require.Len(t, keys, len(steps))
+
+	// when every toggle of the cycle is pressed
+	for i, key := range keys {
+		pressDiffKey(t, v, key)
+
+		// then the step lands in the layout its own toggles name, drawn as its golden
+		assert.Equalf(t, steps[i].cols, v.GetTable().GetColumnCount(), "step %d (%s) layout", i+1, steps[i].golden)
+		assertDiffGolden(t, steps[i].golden, diffCycleDump(v))
+	}
+}
+
+func TestDiff_SideBySideWordDiffCycleKeepsTheCursorOnTheSameHunk(t *testing.T) {
+	// given the three hunk patch with the cursor on the last hunk header
+	v, header := launchCycleDiff(t, 2)
+
+	// when every toggle of the cycle is pressed
+	for i, key := range diffCycleKeys() {
+		pressDiffKey(t, v, key)
+
+		// then the cursor still stands on the hunk header it was parked on
+		assert.Containsf(t, diffCursorRow(t, v), header, "step %d moved the cursor off its hunk", i+1)
+	}
+}
+
+func TestDiff_SideBySideWordDiffCycleIsOrderIndependent(t *testing.T) {
+	// given two views of the same patch, parked on the same hunk, one cycling s first and one w first
+	sFirst, _ := launchCycleDiff(t, 1)
+	wFirst, _ := launchCycleDiff(t, 1)
+
+	// when each view takes the same two toggles in the other order
+	pressDiffKey(t, sFirst, ui.KeyS)
+	pressDiffKey(t, sFirst, ui.KeyW)
+	pressDiffKey(t, sFirst, ui.KeyS)
+	pressDiffKey(t, wFirst, ui.KeyW)
+	pressDiffKey(t, wFirst, ui.KeyS)
+
+	// then the view that pressed s first lands where the view that pressed w first already stood
+	assert.Equal(t, diffCycleDump(wFirst), diffCycleDump(sFirst), "the state after (s,w,s) is the state after (w,s)")
+}
+
+func TestDiff_WordDiffToggleKeepsTheCursorOnTheSameHunk(t *testing.T) {
+	// given the three hunk patch, with the cursor on the last hunk header
+	v, header := launchCycleDiff(t, 2)
+
+	// when the word diff is turned on
+	pressDiffKey(t, v, ui.KeyW)
+
+	// then the cursor stays on the hunk header it was parked on, which the rows above it collapsing must not move
+	assert.Contains(t, diffCursorRow(t, v), header)
+}
+
+func TestDiff_SideBySideKeepsAWordDiffRowsOwnLineNumbers(t *testing.T) {
+	// given a side-by-side view of a rewrite
+	f := buildDiffRepo(t)
+	t.Chdir(f.dir)
+	v := launchDiffCommit(t, f.second)
+	pressDiffKey(t, v, ui.KeyS)
+
+	// when the word diff is turned on from there
+	pressDiffKey(t, v, ui.KeyW)
+
+	// then the token row keeps its own file's line number in each half's gutter, so the round trip does not blank the
+	// numbers the plain layout showed
+	assert.Contains(t, diffSideCells(v), diffSideRow{"2", "[-line02-]{+LINE02+}", "2", ""})
+}
+
 func TestDiff_StagedDiffInheritsTheSideBySideLayout(t *testing.T) {
 	// given the staged side of a path that is also modified again in the worktree
 	f := buildDiffRepo(t)
