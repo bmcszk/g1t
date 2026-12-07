@@ -214,9 +214,11 @@ func TestRecordedScript_HelpFromAView(t *testing.T) {
 	// when ? opens the help view
 	e.Run(runeEvent(ui.KeyHelp))
 
-	// then the help view lists this view's bindings and the global keys
+	// then the help view names the first column after this view, splits the every-table keys out of it, and still lists
+	// this view's own keys. GENERAL moved one column right of the two the 80-column simulation screen draws, so its
+	// content is pinned in help_test.go and on the launch smoke instead.
 	e.awaitView("help")
-	e.expectScreen("RESOURCE", "GENERAL", "Cherry-pick Paste", "Stop Loading")
+	e.expectScreen("GIT/COMMITS", "EVERY TABLE", "Cherry-pick Paste", "Stop Loading")
 
 	// when escape walks back
 	e.Run(keyEvent(tcell.KeyEscape))

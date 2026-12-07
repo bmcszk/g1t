@@ -32,10 +32,10 @@ func TestHelp(t *testing.T) {
 	v := view.NewHelp(app)
 
 	require.NoError(t, v.Init(ctx))
-	// 15 rows: 13 reviewed GENERAL entries, the Undo and Redo pair this wave binds app-wide, and the table keys
-	// routed under the view column.
+	// 15 rows: 13 reviewed GENERAL entries and the Undo and Redo pair this wave binds app-wide, more than any other
+	// column holds. 5 columns: the view's own keys, the keys every table answers, GENERAL, NAVIGATION, the hotkeys.
 	assert.Equal(t, 16, v.GetRowCount())
-	assert.Equal(t, 8, v.GetColumnCount())
+	assert.Equal(t, 10, v.GetColumnCount())
 	// The first menu row names the screen dump view's first hint.
 	assert.NotEmpty(t, strings.TrimSpace(v.GetCell(1, 1).Text))
 }
@@ -224,7 +224,7 @@ func requireDangerCluster(t *testing.T, gvr resource.GVR, kk []tcell.Key) {
 }
 
 // requireDangerHintsGrouped refuses a listing where a clean key sits between two destructive ones, or where the group
-// is listed out of key order, which is what the menu and the help RESOURCE column both draw.
+// is listed out of key order, which is what the menu and the help view column both draw.
 func requireDangerHintsGrouped(t *testing.T, gvr resource.GVR, v view.ResourceViewer, want int) {
 	t.Helper()
 	hh := v.Hints()
@@ -317,7 +317,7 @@ func TestHelp_HintsCoverEveryGitViewBinding(t *testing.T) {
 	}
 }
 
-// TestHelp_ListsEachGitViewHintsInTaskOrder pins the order the menu column and the Help RESOURCE column draw: the keys
+// TestHelp_ListsEachGitViewHintsInTaskOrder pins the order the menu column and the Help view column draw: the keys
 // of one task sit together, the blocks follow the view's own task order, the chrome hints the table binds trail them, and
 // the danger cluster still ends the listing. Alphabetical-by-description sort scattered these keys (the status stage
 // family came out as Stage All / Stage/Unstage / Stash four rows apart); the keys themselves are untouched.
@@ -371,7 +371,7 @@ func TestHelp_ListsEachGitViewHintsInTaskOrder(t *testing.T) {
 	}
 }
 
-// visibleMnemonics lists the mnemonics the view draws in the menu and in the Help RESOURCE column, in listing order.
+// visibleMnemonics lists the mnemonics the view draws in the menu and in the Help view column, in listing order.
 func visibleMnemonics(t *testing.T, v view.ResourceViewer) []string {
 	t.Helper()
 	hh := v.Hints()
@@ -401,7 +401,7 @@ func TestHelp_ListsTheGlobalKeysEveryGitViewKeeps(t *testing.T) {
 	h := openGitHelp(t, "git/commits")
 
 	// when
-	general := helpColumn(t, h, 2)
+	general := helpColumn(t, h, 4)
 
 	// then
 	assert.Equal(t, map[string]string{
@@ -428,7 +428,7 @@ func TestHelp_ListsTheNavigationKeysTheGitTablesAnswer(t *testing.T) {
 	h := openGitHelp(t, "git/commits")
 
 	// when
-	nav := helpColumn(t, h, 4)
+	nav := helpColumn(t, h, 6)
 
 	// then
 	assert.Equal(t, map[string]string{
@@ -456,20 +456,69 @@ func openGitHelp(t *testing.T, gvr resource.GVR) *view.Help {
 	return h
 }
 
-func TestHelp_ShowsTheTableKeysInTheViewColumn(t *testing.T) {
+// TestHelp_NamesTheViewColumnAfterTheView pins the first heading: it names the view whose keys the column lists, so a
+// diff user reads GIT/DIFF over the staging keys instead of the constant RESOURCE that named nothing.
+func TestHelp_NamesTheViewColumnAfterTheView(t *testing.T) {
+	// given every view whose own keys the first column holds
+	ww := map[resource.GVR]string{
+		"git/commits": "GIT/COMMITS",
+		"git/diff":    "GIT/DIFF",
+		"git/status":  "GIT/STATUS",
+	}
+
+	for gvr, want := range ww {
+		t.Run(string(gvr), func(t *testing.T) {
+			// when
+			h := openGitHelp(t, gvr)
+
+			// then
+			assert.Equal(t, want, strings.TrimSpace(h.GetCell(0, 0).Text))
+		})
+	}
+}
+
+// TestHelp_ShowsTheEveryTableKeysUnderTheirOwnHeading pins the split the clutter cleanup asked for: the keys every table
+// answers leave the view's column for their own EVERY TABLE column, so the view column holds only the view's own keys.
+func TestHelp_ShowsTheEveryTableKeysUnderTheirOwnHeading(t *testing.T) {
 	// given
 	h := openGitHelp(t, "git/commits")
 
 	// when
-	res := helpColumn(t, h, 0)
+	every := helpColumn(t, h, 2)
+	viewColumn := helpColumn(t, h, 0)
 
 	// then
-	assert.Equal(t, "Mark", res["<space>"])
-	assert.Equal(t, "Mark Range", res["<ctrl-space>"])
-	assert.Equal(t, "Marks Clear", res["<ctrl-\\>"])
-	assert.Equal(t, "Save", res["<ctrl-s>"])
-	assert.Equal(t, "Select Previous Column", res["<shift-left>"])
-	assert.Equal(t, "Select Next Column", res["<shift-right>"])
+	assert.Equal(t, "EVERY TABLE", strings.TrimSpace(h.GetCell(0, 2).Text))
+	assert.Equal(t, map[string]string{
+		"<space>":       "Mark",
+		"<ctrl-space>":  "Mark Range",
+		"<ctrl-\\>":     "Marks Clear",
+		"<ctrl-s>":      "Save",
+		"<shift-left>":  "Select Previous Column",
+		"<shift-right>": "Select Next Column",
+	}, every)
+	for _, mnemonic := range []string{"<space>", "<ctrl-space>", "<ctrl-\\>", "<ctrl-s>", "<shift-left>", "<shift-right>"} {
+		assert.NotContains(t, viewColumn, mnemonic)
+	}
+}
+
+// TestHelp_LeadsGeneralWithTheDiscoveryKeys pins the GENERAL order: the three keys that open the command bar, the filter
+// and this help lead the column, and the rest read by task instead of by description.
+func TestHelp_LeadsGeneralWithTheDiscoveryKeys(t *testing.T) {
+	// given
+	h := openGitHelp(t, "git/commits")
+
+	// when
+	general := helpKeys(t, h, 4)
+
+	// then
+	assert.Equal(t, []string{
+		"<:cmd>", "</term>", "<?>",
+		"<q>", "<esc>", "<:q>",
+		"<ctrl-a>", "<ctrl-u>", "<ctrl-r>", "<ctrl-g>", "<ctrl-e>",
+		"<tab>", "<backtab>",
+		"<z>", "<shift-z>",
+	}, general)
 }
 
 // TestHelp_NoGitViewBindsAPhantomSortOrFaultKey pins the clutter cleanup: the k8s sort and fault keys left the shared
@@ -516,6 +565,23 @@ func TestHelp_DoesNotRepeatAKeyTheViewRebound(t *testing.T) {
 	assert.Equal(t, "Stage/Unstage", helpColumn(t, h, 0)["<space>"])
 }
 
+// helpKeys lists the mnemonics one column draws, in the order it draws them.
+func helpKeys(t *testing.T, h *view.Help, col int) []string {
+	t.Helper()
+	kk := make([]string, 0, h.GetRowCount())
+	for row := 1; row < h.GetRowCount(); row++ {
+		key := h.GetCell(row, col)
+		if key == nil {
+			continue
+		}
+		if mnemonic := strings.TrimSpace(key.Text); mnemonic != "" {
+			kk = append(kk, mnemonic)
+		}
+	}
+
+	return kk
+}
+
 func helpKeyCount(t *testing.T, h *view.Help, col int, mnemonic string) int {
 	t.Helper()
 	var n int
@@ -540,7 +606,7 @@ func TestHelp_ListsTheHotKeysBoundInTheView(t *testing.T) {
 	require.NoError(t, h.Init(ctx))
 
 	// when
-	hot := helpColumn(t, h, 6)
+	hot := helpColumn(t, h, 8)
 
 	// then
 	assert.Equal(t, "View Status", hot["<f5>"])
