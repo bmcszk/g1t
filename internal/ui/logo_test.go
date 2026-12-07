@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/mattn/go-runewidth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -16,19 +17,21 @@ import (
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
-// expectedSmallArt pins the g1t wordmark (g1t-lkuv, 2026-12-05). The lockup is a
-// fixed rectangle: the splash centers every line on its own, so a ragged line would
-// tear the art apart.
-const (
-	expectedSmallArt = `            _      |
-  __ _     /|     _|_
- / _' |     |      |
-| (_| |     |      |
- \__, |    _|_     |_
- |___/`
-	expectedSmallWidth = 21
-)
+// expectedCatArt is the owner's cat as the header prints it (g1t-swwj, 2026-12-07): the six owner-sent rows, verbatim
+// and ragged on the right, 17 columns at the widest - inside LogoWidth / LogoArtHeight. The header aligns the block
+// left, so the pin is the art itself and not a padded rectangle.
+const expectedCatArt = ` /\_/\      /\
+( o.o )    /o \
+ > ^ <    / |\ \
+/  |  \==(  | o )
+|  |  |   \ |  /
+(__|__)    \__/`
 
+// expectedCatWidth is the art's widest row, which is the rectangle the splash pads its rows to.
+const expectedCatWidth = 17
+
+// paddedArt right-pads every row to width: the splash centers each line on its own, so it needs the rectangle; the
+// header aligns left and does not.
 func paddedArt(art string, width int) []string {
 	lines := strings.Split(art, "\n")
 	for i, line := range lines {
@@ -39,12 +42,39 @@ func paddedArt(art string, width int) []string {
 }
 
 func expectedLogoText(color string) string {
-	lines := paddedArt(expectedSmallArt, expectedSmallWidth)
+	lines := strings.Split(expectedCatArt, "\n")
 	for i := range lines {
 		lines[i] = "[" + color + "::b]" + lines[i]
 	}
 
 	return strings.Join(lines, "\n")
+}
+
+// TestLogoArt_BothSizesCarryTheOwnersCat pins the two public art blocks the info/version printers and the splash read
+// (g1t-swwj, 2026-12-07): one cat, six rows, both sizes.
+func TestLogoArt_BothSizesCarryTheOwnersCat(t *testing.T) {
+	// given the art the owner sent
+	want := strings.Split(expectedCatArt, "\n")
+
+	// when the two public blocks are read
+	// then each one carries the cat
+	assert.Equal(t, want, ui.LogoSmall, "header/info art")
+	assert.Equal(t, want, ui.LogoBig, "splash art")
+}
+
+// TestLogoArt_FitsTheHeaderFootprint pins the measured art against the layout constants, which is what lets the header
+// column and the splash block keep their sizes (g1t-swwj, 2026-12-07).
+func TestLogoArt_FitsTheHeaderFootprint(t *testing.T) {
+	// given the two public art blocks
+
+	// when every row and the row count are measured
+	// then no row overflows LogoWidth and no block is taller than LogoArtHeight
+	for name, art := range map[string][]string{"small": ui.LogoSmall, "big": ui.LogoBig} {
+		assert.LessOrEqual(t, len(art), ui.LogoArtHeight, name)
+		for _, line := range art {
+			assert.LessOrEqual(t, runewidth.StringWidth(line), ui.LogoWidth, "%s %q", name, line)
+		}
+	}
 }
 
 func TestNewLogoView(t *testing.T) {

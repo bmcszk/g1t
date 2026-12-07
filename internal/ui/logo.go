@@ -21,6 +21,8 @@ const (
 	LogoWidth = 26
 	// LogoArtHeight is the fixed number of art rows, excluding status.
 	LogoArtHeight = 6
+	// LogoBandHeight is the whole header band: the art rows plus the status row under them.
+	LogoBandHeight = LogoArtHeight + 1
 )
 
 // Logo is the header art.
