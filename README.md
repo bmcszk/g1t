@@ -94,7 +94,7 @@ No bare letter destroys anything.
 
 | View | Keys |
 |------|------|
-| Commits | `Enter` view the commit · `t` its file tree · `Shift-D` rebase from here · `Shift-E` the same rebase, an alias of `Shift-D` · `Shift-F` autosquash from here · `Shift-C` copy for cherry-pick · `Shift-V` paste cherry-pick · `Shift-G` revert · `Shift-H` reset menu |
+| Commits | `Enter` view the commit · `t` its file tree · `Shift-D` rebase from here · `Shift-F` autosquash from here · `Shift-C` copy for cherry-pick · `Shift-V` paste cherry-pick · `Shift-G` revert · `Shift-H` reset menu |
 | Status | `space` `u` stage or unstage · `a` stage all · `Shift-D` discard · `c` commit · `Shift-E` amend · `s` stash · `m` merge and rebase menu · `r` resolve conflicts · `Shift-R` undo a resolution · `Enter` view the diff |
 | Diff | `Left` `Right` previous, next hunk · `space` stage or unstage · `v` range select · `a` hunk or line mode · `[` `]` less, more context · `w` word diff · `Shift-W` ignore whitespace · `t` staged or unstaged · `s` side by side · `l` wrap lines · `x` the focused line in full |
 | Branches | `space` checkout (a remote row checks out its upstream twin) · `n` new branch · `Shift-D` delete · `Shift-R` rename · `u` set upstream · `Shift-M` merge into the current branch |

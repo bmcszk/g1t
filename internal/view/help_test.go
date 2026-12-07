@@ -89,7 +89,7 @@ func TestHelp_OnlyTheDestructiveGitKeysAreMarkedDangerous(t *testing.T) {
 		gvr  resource.GVR
 		want []string
 	}{
-		"commits":         {gvr: "git/commits", want: []string{"Shift-D", "Shift-E", "Shift-F", "Shift-G", "Shift-H"}},
+		"commits":         {gvr: "git/commits", want: []string{"Shift-D", "Shift-F", "Shift-G", "Shift-H"}},
 		"diff":            {gvr: "git/diff"},
 		"status":          {gvr: "git/status", want: []string{"Shift-D", "Shift-E"}},
 		"branches":        {gvr: "git/branches", want: []string{"Shift-D"}},
@@ -164,9 +164,9 @@ func inDangerRegion(shortCut string) bool {
 }
 
 // TestHelp_EveryDestructiveBindingIsAShiftKeyInOneCluster pins the owner rule on every git view: a key that destroys
-// work carries a Shift or Ctrl modifier, a view's destructive keys are one run of adjacent keys, that run is the same
-// region in every view, and it is grouped together at the end of the menu/hint order. A new destructive binding
-// therefore cannot land on a bare letter, cannot scatter, and cannot hide among the clean keys.
+// work carries a Shift or Ctrl modifier, a view's destructive keys live inside the one shared danger band, that band is
+// the same region in every view, and it is grouped together at the end of the menu/hint order. A new destructive
+// binding therefore cannot land on a bare letter, cannot scatter, and cannot hide among the clean keys.
 func TestHelp_EveryDestructiveBindingIsAShiftKeyInOneCluster(t *testing.T) {
 	// given one session holding every git view
 	ctx := makeCtx(t)
@@ -199,7 +199,9 @@ func dangerousKeyCodes(t *testing.T, v view.ResourceViewer) []tcell.Key {
 }
 
 // requireDangerCluster refuses a destructive key outside the Shift/Ctrl bands, a cluster that starts anywhere but
-// Shift-D, and two destructive keys that are not neighbors.
+// Shift-D, and a destructive key outside the danger band that ends at Shift-H. The band, not an unbroken run, is the
+// bound: the commits view freed Shift-E when the rebase alias was dropped and no destructive action took it back, so
+// the run there has exactly one hole by design. The band is the same Shift-D … Shift-H region a plugin may not bind in.
 func requireDangerCluster(t *testing.T, gvr resource.GVR, kk []tcell.Key) {
 	t.Helper()
 	if len(kk) == 0 {
@@ -215,11 +217,9 @@ func requireDangerCluster(t *testing.T, gvr resource.GVR, kk []tcell.Key) {
 	if kk[0] != ui.KeyShiftD {
 		t.Fatalf("%s starts its destructive cluster at <%s>, want <Shift-D>", gvr, tcell.KeyNames[kk[0]])
 	}
-	for i := 1; i < len(kk); i++ {
-		if kk[i] != kk[i-1]+1 {
-			t.Fatalf("%s destructive keys <%s> and <%s> are not adjacent",
-				gvr, tcell.KeyNames[kk[i-1]], tcell.KeyNames[kk[i]])
-		}
+	if last := kk[len(kk)-1]; last > ui.KeyShiftH {
+		t.Fatalf("%s binds a destructive action to <%s>: the danger band ends at <Shift-H>",
+			gvr, tcell.KeyNames[last])
 	}
 }
 
@@ -287,7 +287,7 @@ func TestHelp_HintsCoverEveryGitViewBinding(t *testing.T) {
 	// given
 	ctx := makeCtx(t)
 	uu := map[resource.GVR][]tcell.Key{
-		"git/commits":         {ui.KeyZ, ui.KeyT, ui.KeyShiftD, ui.KeyShiftE, ui.KeyShiftF, ui.KeyShiftG, ui.KeyShiftH, ui.KeyShiftC, ui.KeyShiftV, tcell.KeyEnter},
+		"git/commits":         {ui.KeyZ, ui.KeyT, ui.KeyShiftD, ui.KeyShiftF, ui.KeyShiftG, ui.KeyShiftH, ui.KeyShiftC, ui.KeyShiftV, tcell.KeyEnter},
 		"git/diff":            {tcell.KeyLeft, tcell.KeyRight, ui.KeyLeftBracket, ui.KeyRightBracket, ui.KeyW, ui.KeyShiftW, ui.KeyT, ui.KeyS, ui.KeyX, ui.KeyL},
 		"git/status":          {ui.KeySpace, ui.KeyU, ui.KeyA, ui.KeyShiftD, ui.KeyC, ui.KeyShiftE, ui.KeyS, ui.KeyM, ui.KeyR, ui.KeyShiftR, tcell.KeyEnter},
 		"git/branches":        {ui.KeySpace, ui.KeyN, ui.KeyShiftD, ui.KeyShiftR, ui.KeyU, ui.KeyShiftM, tcell.KeyEnter},

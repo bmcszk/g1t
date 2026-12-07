@@ -182,7 +182,7 @@ func TestCommits_MenuTextsAreDistinct(t *testing.T) {
 	}
 }
 
-func TestCommits_NamesTheRebaseAliasApart(t *testing.T) {
+func TestCommits_ShowsOneRebaseHint(t *testing.T) {
 	// given
 	dir := buildCommitRepo(t, 2)
 	t.Chdir(dir)
@@ -191,9 +191,33 @@ func TestCommits_NamesTheRebaseAliasApart(t *testing.T) {
 	// when
 	hh := v.Actions().Hints()
 
-	// then each rebase key says which rebase it starts
+	// then the danger slot 1 is the only rebase key, and no line spells an alias or takes the freed Shift-E
 	assert.Equal(t, "Rebase From Here", menuText(t, hh, "Shift-D"))
-	assert.Equal(t, "Rebase From Here (alias of Shift-D)", menuText(t, hh, "Shift-E"))
+	assert.Equal(t, 1, rebaseHintCount(hh), "the menu shows %v", hintMnemonicsOf(hh))
+	assert.NotContains(t, hintMnemonicsOf(hh), "Shift-E")
+	for _, hint := range hh {
+		assert.NotContains(t, strings.ToLower(hint.Description), "alias")
+	}
+}
+
+func rebaseHintCount(hh model.MenuHints) int {
+	count := 0
+	for _, hint := range hh {
+		if strings.Contains(hint.Description, "Rebase") {
+			count++
+		}
+	}
+
+	return count
+}
+
+func hintMnemonicsOf(hh model.MenuHints) []string {
+	kk := make([]string, 0, len(hh))
+	for _, hint := range hh {
+		kk = append(kk, hint.Mnemonic)
+	}
+
+	return kk
 }
 
 // ----------------------------------------------------------------------------

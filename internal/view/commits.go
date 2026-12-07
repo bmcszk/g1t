@@ -91,7 +91,6 @@ func (c *Commits) bindKeys(aa *ui.KeyActions) {
 		ui.KeyShiftC:   ui.NewKeyAction("Copy For Cherry-pick", c.cherryCopyCmd, true),
 		ui.KeyShiftV:   ui.NewKeyAction("Cherry-pick Paste", c.cherryPasteCmd, true),
 		ui.KeyShiftD:   keyActionDanger("Rebase From Here", c.rebaseCmd),
-		ui.KeyShiftE:   keyActionDanger("Rebase From Here (alias of Shift-D)", c.rebaseCmd),
 		ui.KeyShiftF:   keyActionDanger("Autosquash From Here", c.autosquashCmd),
 		ui.KeyShiftG:   keyActionDanger("Revert", c.revertCmd),
 		ui.KeyShiftH:   keyActionDanger("Reset", c.resetMenuCmd),

@@ -30,19 +30,19 @@ func TestCommits_ShiftDStartsAnInteractiveRebase(t *testing.T) {
 	assert.Equal(t, "commit three", subjectOf(t, dir))
 }
 
-func TestCommits_ShiftEStartsAnInteractiveRebase(t *testing.T) {
-	// given
+func TestCommits_ShiftEIsAnUnboundKey(t *testing.T) {
+	// given a history of four commits, where Shift-E used to start the same rebase as Shift-D
 	dir := buildCommitRepo(t, 4)
 	t.Chdir(dir)
 	v := launchCommits(t)
-	v.sequenceEditor = noopSequenceStub(t)
+	head := commitSHA(t, dir, "HEAD")
 
-	// when
-	pressKey(t, v.Actions(), ui.KeyShiftE)
+	// when the freed slot is looked up on the commits bindings
+	_, bound := v.Actions().Get(ui.KeyShiftE)
 
-	// then the same rebase ran from the same commit
-	assert.Contains(t, lastReflog(t, dir), "rebase")
-	assert.Equal(t, "commit three", subjectOf(t, dir))
+	// then nothing answers it: one rebase key only, and the history is untouched
+	assert.False(t, bound, "Shift-E is free: Shift-D is the only rebase key")
+	assert.Equal(t, head, commitSHA(t, dir, "HEAD"))
 }
 
 func TestCommits_ShiftDOnADirtyTreeRefuses(t *testing.T) {
