@@ -27,8 +27,6 @@ import (
 const (
 	bigPatchLines = 5200
 	secondMessage = "second commit"
-	// diffSideNewTextCol is the TEXT column of the new half in the side-by-side layout.
-	diffSideNewTextCol = 5
 )
 
 var updateDiffGoldens = flag.Bool("update", false, "rewrite the diff view render goldens")
@@ -455,6 +453,7 @@ func launchDiffCommit(t *testing.T, sha string) *Diff {
 	v := newDiff(t)
 	v.showCommit(sha)
 	require.NoError(t, a.inject(v, false))
+	sizeDiffTable(v)
 
 	return v
 }
@@ -465,8 +464,15 @@ func launchDiffFile(t *testing.T, path string, staged bool) *Diff {
 	v := newDiff(t)
 	v.showFile(path, staged)
 	require.NoError(t, a.inject(v, false))
+	sizeDiffTable(v)
 
 	return v
+}
+
+// sizeDiffTable gives the view the terminal every diff fixture draws into: the layout is planned against the viewport, so
+// a test states the width it stands for.
+func sizeDiffTable(v *Diff) {
+	v.GetTable().SetRect(0, 0, fixtureWidth, fixtureHeight)
 }
 
 func pressDiffKey(t *testing.T, v *Diff, key tcell.Key) {
@@ -786,6 +792,185 @@ func TestDiff_SideBySideFlipPutsAnAdditionOnItsOwnHalf(t *testing.T) {
 
 	// then the new half carries the line alone
 	assert.Contains(t, diffSideCells(v), diffSideRow{"", "", "", "", "3", "three"})
+}
+
+// ----------------------------------------------------------------------------
+// Side-by-side: the two groups share the row.
+
+const (
+	sideNarrowWidth  = 80
+	sideWideWidth    = 120
+	sideScreenHeight = 24
+	// sideMinHalf is the ruled floor for one half of the layout at an 80 column row: its number gutters, the cells
+	// between them, and its text column.
+	sideMinHalf = 30
+	// sideMinText is the floor for that half's text column: half of the room the four number gutters and the cells
+	// between the six columns leave in an 80 column row.
+	sideMinText = 29
+)
+
+// sideLongOld and sideLongNew are one rewritten line wider than half of an 80 column row, so each half of a
+// side-by-side layout asks for the whole row and only a split lets both read at once.
+var (
+	sideLongOld = "old line " + strings.Repeat("x", 100)
+	sideLongNew = "new line " + strings.Repeat("y", 100)
+)
+
+// buildLongLineRepo commits a file whose changed line is wider than half of an 80 column row, which is what the owner's
+// patch holds when the two halves disappear.
+func buildLongLineRepo(t *testing.T) (dir, rev string) {
+	t.Helper()
+	dir = t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"config", "user.name", "G1t Test"},
+		{"config", "user.email", "test@example.com"},
+		{"config", "commit.gpgsign", "false"},
+	} {
+		runGit(t, dir, args...)
+	}
+	writeFile(t, dir, "long.txt", "head\n"+sideLongOld+"\ntail\n")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "a long line")
+	writeFile(t, dir, "long.txt", "head\n"+sideLongNew+"\ntail\n")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "an equally long line")
+
+	return dir, commitSHA(t, dir, "HEAD")
+}
+
+// sideColumnWidths reports the cells each of the six columns asks for, which is the width the draw gives that column.
+func sideColumnWidths(v *Diff) []int {
+	widths := make([]int, 6)
+	for row := range v.GetTable().GetRowCount() {
+		for col := range 6 {
+			cell := v.GetTable().GetCell(row, col)
+			if cell == nil {
+				continue
+			}
+			widths[col] = max(widths[col], tview.TaggedStringWidth(cell.Text))
+		}
+	}
+
+	return widths
+}
+
+// sideColumns sums the six columns and the cells the draw keeps between them, which is the room the layout asks for.
+func sideColumns(widths []int) int {
+	return sumOf(widths) + len(widths) - 1
+}
+
+func sumOf(values []int) int {
+	total := 0
+	for _, value := range values {
+		total += value
+	}
+
+	return total
+}
+
+func TestDiff_SideBySideFitsBothHalvesIntoAn80ColumnRow(t *testing.T) {
+	// given a patch whose lines are wider than half the row, on an 80 column viewport
+	dir, rev := buildLongLineRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+	v.GetTable().SetRect(0, 0, sideNarrowWidth, sideScreenHeight)
+
+	// when
+	pressDiffKey(t, v, ui.KeyS)
+
+	// then the six columns and the five cells between them fit the row, so the second half is never off screen
+	widths := sideColumnWidths(v)
+	_, _, room, _ := v.GetTable().GetInnerRect()
+	assert.LessOrEqual(t, sideColumns(widths), room)
+	// and the two halves split the row evenly, each of them keeping at least the ruled thirty cells
+	assert.Equal(t, widths[diffSideTextCol], widths[diffSideNewTextCol])
+	assert.GreaterOrEqual(t, widths[diffSideTextCol], sideMinText)
+	assert.GreaterOrEqual(t, sumOf(widths[:3])+2, sideMinHalf)
+}
+
+func TestDiff_SideBySideDrawsBothGroupsAt80Columns(t *testing.T) {
+	// given a side-by-side view of a patch whose lines are wider than half of an 80 column row
+	dir, rev := buildLongLineRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+	v.GetTable().SetRect(0, 0, sideNarrowWidth, sideScreenHeight)
+	pressDiffKey(t, v, ui.KeyS)
+
+	// when the view is drawn on an 80 column terminal
+	screen := drawDiffScreen(t, v, sideNarrowWidth)
+
+	// then the header names both groups on the one drawn row, each its own OLD, NEW and TEXT, in order
+	header := drawnRowLine(t, screen, v.GetTable(), 0, sideNarrowWidth)
+	starts := headerGroupStarts(t, header)
+	// and each half is at least the ruled thirty cells wide, so the second one is a column group and not an edge case
+	assert.GreaterOrEqual(t, starts[3]-starts[0], sideMinHalf)
+	// and the rewritten line shows its old half left of the second group and its new half inside it
+	row := drawnLineShowing(t, screen, sideNarrowWidth, sideLongOld[:12])
+	assert.LessOrEqual(t, strings.Index(row, sideLongOld[:12]), starts[3])
+	assert.GreaterOrEqual(t, strings.Index(row, sideLongNew[:12]), starts[3])
+	// and both halves say they were cut rather than stopping bare
+	assert.Equal(t, 2, strings.Count(row, ellipsisMark))
+}
+
+func TestDiff_SideBySideDrawsBothGroupsAt120Columns(t *testing.T) {
+	// given the same patch on a 120 column row, where each half has room to spare
+	dir, rev := buildLongLineRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+	v.GetTable().SetRect(0, 0, sideWideWidth, sideScreenHeight)
+	pressDiffKey(t, v, ui.KeyS)
+
+	// when the view is drawn on a 120 column terminal
+	screen := drawDiffScreen(t, v, sideWideWidth)
+
+	// then both groups are on the row, in order, and each of them holds at least half the extra room
+	header := drawnRowLine(t, screen, v.GetTable(), 0, sideWideWidth)
+	starts := headerGroupStarts(t, header)
+	assert.GreaterOrEqual(t, starts[3]-starts[0], sideMinHalf+20)
+	// and the rewritten line reads left to right across the two halves
+	row := drawnLineShowing(t, screen, sideWideWidth, sideLongOld[:12])
+	assert.LessOrEqual(t, strings.Index(row, sideLongOld[:12]), starts[3])
+	assert.GreaterOrEqual(t, strings.Index(row, sideLongNew[:12]), starts[3])
+}
+
+func TestDiff_SideBySideRefitsBothHalvesWhenTheViewportNarrows(t *testing.T) {
+	// given a side-by-side view laid out for a 120 column row
+	dir, rev := buildLongLineRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+	v.GetTable().SetRect(0, 0, sideWideWidth, sideScreenHeight)
+	pressDiffKey(t, v, ui.KeyS)
+	wide := sideColumnWidths(v)[diffSideTextCol]
+
+	// when the terminal narrows to 80 columns and the view draws
+	v.GetTable().SetRect(0, 0, sideNarrowWidth, sideScreenHeight)
+	_ = drawDiffScreen(t, v, sideNarrowWidth)
+
+	// then the halves are split again for the row they now have, and both of them still fit it
+	widths := sideColumnWidths(v)
+	_, _, room, _ := v.GetTable().GetInnerRect()
+	assert.Less(t, widths[diffSideTextCol], wide)
+	assert.LessOrEqual(t, sideColumns(widths), room)
+}
+
+// headerGroupStarts reports where each of the six side-by-side headers starts on a drawn header row, so a test can name
+// the two group boundaries.
+func headerGroupStarts(t *testing.T, header string) []int {
+	t.Helper()
+	names := []string{"OLD", "NEW", "TEXT", "OLD", "NEW", "TEXT"}
+	starts := make([]int, 0, len(names))
+	at := 0
+	for _, name := range names {
+		next := strings.Index(header[at:], name)
+		require.GreaterOrEqual(t, next, 0, "the drawn header row names %v: %q", names, header)
+		at += next
+		starts = append(starts, at)
+		at++
+	}
+
+	return starts
 }
 
 func TestDiff_SideBySideMarksOnlyTheRowTheViewportCuts(t *testing.T) {

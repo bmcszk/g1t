@@ -35,6 +35,16 @@ const (
 	diffOldCol = 0
 	diffNewCol = 1
 
+	// diffSideTextCol and diffSideNewTextCol are the text columns of the two halves the side-by-side layout draws; the
+	// four columns between them hold one half's line numbers each.
+	diffSideTextCol    = 2
+	diffSideNewTextCol = 5
+	// diffSideOldNoCol and diffSideNewNoCol are the columns holding the two halves' line numbers.
+	diffSideOldNoCol = 0
+	diffSideNewNoCol = 4
+	// diffSideSeparators is the cells the six column layout spends between its columns.
+	diffSideSeparators = 5
+
 	diffKindMessage = "message"
 	diffKindStat    = "stat"
 
@@ -71,6 +81,7 @@ type Diff struct {
 	sideKinds    map[string]render.SideKinds
 	anchor       *rowAnchor
 	paintedWrap  int
+	paintedSide  int
 }
 
 // diffRequest is one immutable load: the event loop owns the view state, and the loader goroutine only reads this.
@@ -508,13 +519,78 @@ func (d *Diff) wrapWidth() int {
 	return d.GetTable().TextWidth(diffOldCol, diffNewCol)
 }
 
-// Draw repaints the patch when the width the wrap painted for changed under it: the rows of the old width would be cut
-// at the new one. Without a wrap the draw's own clip reflows, so nothing is repainted.
+// sideTextWidth is the cells each half's text column holds at the width this draw has: the row less the four number
+// gutters and the cells between the six columns is split in half, so a long line in one half can never push the other
+// half off the row.
+func (d *Diff) sideTextWidth() int {
+	room := d.GetTable().InnerWidth() - d.sideGutters() - diffSideSeparators
+
+	return max(room/2-1, 0)
+}
+
+// sideGutters is the cells the four number columns of the side-by-side layout draw with, each keeping the width of its
+// header or of the widest number it holds.
+func (d *Diff) sideGutters() int {
+	oldNo, newNo := d.widestSideNumbers()
+	gutters := 0
+	for col, column := range render.NewDiffSide(nil).Header("") {
+		if col == diffSideTextCol || col == diffSideNewTextCol {
+			continue
+		}
+		gutters += sideGutterWidth(column.Name, widestSideNumber(col, oldNo, newNo))
+	}
+
+	return gutters
+}
+
+// widestSideNumber is the widest line number one column holds; the layout's other columns hold no number.
+func widestSideNumber(col, oldNo, newNo int) int {
+	switch col {
+	case diffSideOldNoCol:
+		return oldNo
+	case diffSideNewNoCol:
+		return newNo
+	default:
+		return 0
+	}
+}
+
+// widestSideNumbers is the widest old and new line number the patch holds, which is what the layout's number gutters
+// must fit.
+func (d *Diff) widestSideNumbers() (oldNo, newNo int) {
+	for _, side := range d.sides {
+		oldNo, newNo = max(oldNo, side.OldNo), max(newNo, side.NewNo)
+	}
+
+	return oldNo, newNo
+}
+
+// sideGutterWidth is the drawn width of one number column: its header, or its widest number plus the padding cell the
+// table gives every cell.
+func sideGutterWidth(name string, widest int) int {
+	if widest == 0 {
+		return len(name)
+	}
+
+	return max(len(name), len(strconv.Itoa(widest))+1)
+}
+
+// Draw repaints the patch when the width under the layout changed: the rows of the old width would be laid out or cut at
+// the new one. Without either a wrap or a side-by-side layout the draw's own clip reflows, so nothing is repainted.
 func (d *Diff) Draw(screen tcell.Screen) {
-	if d.wrapStale() {
+	if d.layoutStale() {
 		d.draw()
 	}
 	d.ResourceViewer.Draw(screen)
+}
+
+// layoutStale reports whether the painted rows were laid out for another width than the one this draw has.
+func (d *Diff) layoutStale() bool {
+	if d.sideBySide() {
+		return d.paintedSide != d.sideTextWidth()
+	}
+
+	return d.wrapStale()
 }
 
 // wrapStale reports whether the wrapped rows were painted for another width than the one this draw has.
@@ -747,6 +823,7 @@ func (d *Diff) draw() {
 	}
 	table.Extras = d.subject()
 	d.paintedWrap = d.wrapWidth()
+	d.paintedSide = d.sideTextWidth()
 	table.UpdateUI(table.Update(data, false), data)
 }
 
@@ -819,13 +896,28 @@ func (d *Diff) unifiedData() (*model1.TableData, error) {
 }
 
 func (d *Diff) sideData() (*model1.TableData, error) {
-	rows := objectsOf(d.sides)
+	rows := objectsOf(d.clippedSides())
 	rendered := make(model1.Rows, len(rows))
 	if err := model1.Hydrate("", rows, rendered, render.NewDiffSide(nil)); err != nil {
 		return nil, fmt.Errorf("render diff side by side: %w", err)
 	}
 
 	return d.dataOf(diffSideHeader(), rendered), nil
+}
+
+// clippedSides fits each half's text column to the width the two halves share, cutting a longer line with the table's own
+// marker: the halves split the row, so the row's widest line must not decide the split.
+func (d *Diff) clippedSides() []render.SideRes {
+	width := d.sideTextWidth()
+	table := d.GetTable()
+	sides := make([]render.SideRes, len(d.sides))
+	for i, side := range d.sides {
+		side.OldText = table.ClipText(side.OldText, width)
+		side.NewText = table.ClipText(side.NewText, width)
+		sides[i] = side
+	}
+
+	return sides
 }
 
 // dataOf appends the hidden load-order column and builds the table data both layouts share: the table sorts rows, and any
