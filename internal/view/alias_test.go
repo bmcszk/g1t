@@ -26,7 +26,8 @@ func TestAliasNew(t *testing.T) {
 
 	require.NoError(t, v.Init(makeContext(t)))
 	assert.Equal(t, "aliases", v.Name())
-	assert.Len(t, v.Hints(), 7)
+	// Seven minus the two phantom sort keys the shared table no longer binds; Shift-A sorts RESOURCE here.
+	assert.Len(t, v.Hints(), 5)
 }
 
 func TestAliasSearch(t *testing.T) {

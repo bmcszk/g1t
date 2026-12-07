@@ -17,5 +17,6 @@ func TestScreenDumpNew(t *testing.T) {
 
 	require.NoError(t, po.Init(makeCtx(t)))
 	assert.Equal(t, "screendump", po.Name())
-	assert.Len(t, po.Hints(), 7)
+	// The directory listing keeps Help and Toggle Wide; the phantom sort and fault keys left the shared table.
+	assert.Len(t, po.Hints(), 2)
 }

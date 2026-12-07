@@ -14,8 +14,6 @@ import (
 
 const (
 	ageCol      = "AGE"
-	nameCol     = "NAME"
-	statusCol   = "STATUS"
 	cpuCol      = "CPU"
 	memCol      = "MEM"
 	uptodateCol = "UP-TO-DATE"

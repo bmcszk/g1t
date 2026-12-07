@@ -17,6 +17,6 @@ func TestDir(t *testing.T) {
 
 	require.NoError(t, v.Init(makeCtx(t)))
 	assert.Equal(t, "dir", v.Name())
-	// The apply/delete manifest actions died with the k8s exec path.
-	assert.Len(t, v.Hints(), 6)
+	// The apply/delete manifest actions died with the k8s exec path, and the phantom sort keys left the shared table.
+	assert.Len(t, v.Hints(), 3)
 }

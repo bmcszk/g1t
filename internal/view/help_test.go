@@ -403,6 +403,38 @@ func TestHelp_ShowsTheTableKeysInTheViewColumn(t *testing.T) {
 	assert.Equal(t, "Select Next Column", res["<shift-right>"])
 }
 
+// TestHelp_NoGitViewBindsAPhantomSortOrFaultKey pins the clutter cleanup: the k8s sort and fault keys left the shared
+// table. They were bound on every git view at once, they sorted columns most views do not carry, and no menu, help
+// column or README line named them, so each one captured a stroke nobody could discover.
+func TestHelp_NoGitViewBindsAPhantomSortOrFaultKey(t *testing.T) {
+	// given every git view, and the descriptions the phantom keys carried
+	ctx := makeCtx(t)
+	phantom := []string{"Toggle Faults", "Sort Name", "Sort Age", "Sort Status", "Sort Selected Column"}
+
+	for gvr := range gitViews {
+		t.Run(string(gvr), func(t *testing.T) {
+			// when
+			v := initGitView(t, ctx, gvr)
+			bound := boundKeyNames(v)
+
+			// then
+			for _, desc := range phantom {
+				assert.NotContainsf(t, bound, desc, "%s still binds %q", gvr, desc)
+			}
+		})
+	}
+}
+
+// boundKeyNames lists the descriptions of the keys the view's table answers, whatever stroke carries them.
+func boundKeyNames(v view.ResourceViewer) []string {
+	var dd []string
+	v.GetTable().Actions().Range(func(_ tcell.Key, a ui.KeyAction) {
+		dd = append(dd, a.Description)
+	})
+
+	return dd
+}
+
 func TestHelp_DoesNotRepeatAKeyTheViewRebound(t *testing.T) {
 	// given
 	h := openGitHelp(t, "git/status")
