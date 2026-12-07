@@ -56,6 +56,8 @@ forms.
 | Blame | `:blame` `:bm` | the commit that last touched each line |
 | Pulse | `:pulse` `:pu` | repository health as six sparklines |
 | Xray | `:xray` `:x` `:xr` | the commit DAG; `:xray <path>` graphs one path's history |
+| Worktrees | `:worktrees` `:wt` | the repository's worktrees; switch, add, remove, prune |
+| Remote branches | `:remote-branches` | one remote's branches with the local twin's ahead/behind |
 | Dir | `:dir` `:d` `:ls` | the filesystem, and the repository switch |
 | Aliases | `:aliases` `:a` | the alias table |
 | Help | `:help` `:h` | every key of the current view |
@@ -89,14 +91,16 @@ The views below that bind `space` to their primary action drop marking.
 |------|------|
 | Commits | `Enter` view the commit · `t` its file tree · `e` `i` rebase from here · `Shift-S` autosquash from here · `Shift-C` copy for cherry-pick · `Shift-V` paste cherry-pick · `Shift-T` revert · `g` reset menu |
 | Status | `space` `u` stage or unstage · `a` stage all · `d` discard · `c` commit · `Shift-A` amend · `s` stash · `m` merge and rebase menu · `r` resolve conflicts · `Shift-R` undo a resolution · `Enter` view the diff |
-| Diff | `Left` `Right` previous, next hunk · `space` stage or unstage · `v` range select · `a` hunk or line mode · `[` `]` less, more context · `w` word diff · `Shift-W` ignore whitespace · `t` staged or unstaged |
-| Branches | `space` checkout · `n` new branch · `d` delete · `Shift-R` rename · `u` set upstream · `Shift-M` merge into the current branch |
-| Remotes | `f` fetch · `p` push · `Shift-F` prune |
+| Diff | `Left` `Right` previous, next hunk · `space` stage or unstage · `v` range select · `a` hunk or line mode · `[` `]` less, more context · `w` word diff · `Shift-W` ignore whitespace · `t` staged or unstaged · `s` side by side · `l` wrap lines · `x` the focused line in full |
+| Branches | `space` checkout (a remote row checks out its upstream twin) · `n` new branch · `d` delete · `Shift-R` rename · `u` set upstream · `Shift-M` merge into the current branch |
+| Remotes | `Enter` that remote's branches · `f` fetch · `p` push · `Shift-F` prune |
+| Remote branches | `space` check the branch out (creates the local twin) · `f` fetch · `Shift-F` prune (asks to type "prune") · `u` set upstream |
+| Worktrees | `Enter` switch to the worktree · `a` add · `d` remove · `p` prune |
 | Tags | `space` checkout · `n` new tag · `d` delete · `p` push |
 | Stashes | `space` apply · `g` pop · `d` drop · `n` branch from the stash |
 | Reflog | `space` checkout · `r` reset --hard |
 | Tree | `Enter` open the directory or the file |
-| Blob | `Enter` blame the file |
+| Blob | `Enter` blame the file · `l` wrap lines · `x` the focused line in full |
 | Blame | `Enter` view the commit |
 | Pulse | `Tab` `Shift-Tab` next, previous series · `h` `l` `j` `k` move · `Enter` drill into the source view |
 | Xray | `Enter` view the commit · `Esc` back |
