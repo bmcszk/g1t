@@ -91,14 +91,15 @@ func (c *Command) AliasesFor(gvr resource.GVR) []string {
 }
 
 // gitCommands is the static command table: every git address with the words that reach it. The short forms stay clear
-// of the aliases still shipped in aliases.yaml (dp, sec, jo, cr, crb, ro, rb, np) and of the interpreter words.
+// of the aliases still shipped in aliases.yaml (dp, sec, jo, cr, crb, ro, np) and of the interpreter words. `rb` left
+// that shipped list by the owner's order, so the remote-branches view answers to it here.
 func gitCommands() []gitCommand {
 	return []gitCommand{
 		{gvr: commitCmd, names: []string{commitShortCmd, "c", "log"}},
 		{gvr: statusCmd, names: []string{statusShortCmd, "st"}},
 		{gvr: branchesCmd, names: []string{branchesShortCmd, "b"}},
 		{gvr: remotesCmd, names: []string{remotesShortCmd}},
-		{gvr: remoteBranchesCmd, names: []string{remoteBranchesShortCmd}},
+		{gvr: remoteBranchesCmd, names: []string{remoteBranchesShortCmd, "rb"}},
 		{gvr: tagsCmd, names: []string{tagsShortCmd, "t"}},
 		{gvr: stashesCmd, names: []string{stashesShortCmd, "s", "stash"}},
 		{gvr: reflogCmd, names: []string{reflogShortCmd, "rl"}},
