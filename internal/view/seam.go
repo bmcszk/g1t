@@ -5,11 +5,25 @@ package view
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/gitops"
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/ui/dialog"
+)
+
+const (
+	// undoThis is what a recorded write tells the user about the key that takes it back.
+	undoThis = "z undoes this"
+
+	// undoPointer is the suffix a write's own flash gains, so the words the view already wrote stay readable.
+	undoPointer = " — " + undoThis
+
+	// committedFormat names a write that left no message of its own by the commit the worktree stands on.
+	committedFormat = "Committed %s — " + undoThis
 )
 
 // pickFunc answers the selection dialog; tests replace it to choose without a terminal.
@@ -50,20 +64,77 @@ func (w *writeSeam) write(work func(context.Context, *gitops.Ops) error) {
 }
 
 func (w *writeSeam) runWrite(work func(context.Context, *gitops.Ops) error) {
-	err := w.apply(work)
+	before := w.app.Flash().Last()
+	recorded, err := w.apply(work)
 	w.onLoop(w.reload)
 	if err != nil {
 		w.app.Flash().Err(err)
+		return
+	}
+	if recorded.Undoable {
+		w.reportUndoable(&recorded, before)
 	}
 }
 
-func (w *writeSeam) apply(work func(context.Context, *gitops.Ops) error) error {
+// apply runs one write op and returns the step it recorded, which is the one z would take back; an op the user
+// declined, or one that wrote nothing, records no step.
+func (w *writeSeam) apply(work func(context.Context, *gitops.Ops) error) (gitops.OpRecord, error) {
 	ops, err := w.writeOps()
 	if err != nil {
-		return err
+		return gitops.OpRecord{}, err
+	}
+	depth := len(ops.Journal())
+	if err := work(context.Background(), ops); err != nil {
+		return gitops.OpRecord{}, err
+	}
+	journal := ops.Journal()
+	if len(journal) == depth {
+		return gitops.OpRecord{}, nil
 	}
 
-	return work(context.Background(), ops)
+	return journal[0], nil
+}
+
+// reportUndoable ends the flash the write left with the pointer to the key that takes it back, so the undo stack is
+// known before it is pressed. A write that said nothing is named by the step it recorded; a write that shouted
+// something louder, a stopped operation for one, keeps its own words.
+func (w *writeSeam) reportUndoable(record *gitops.OpRecord, before model.LevelMessage) {
+	last := w.app.Flash().Last()
+	if last != before && !last.IsClear() {
+		if last.Level == model.FlashInfo {
+			w.onLoop(func() { w.app.Flash().Info(last.Text + undoPointer) })
+		}
+
+		return
+	}
+	message := w.recordMessage(record)
+	w.onLoop(func() { w.app.Flash().Info(message) })
+}
+
+// recordMessage names a silent write: the commit it landed HEAD on, or the bare step when HEAD stayed where it was,
+// because a stage must not read as the commit it never made.
+func (w *writeSeam) recordMessage(record *gitops.OpRecord) string {
+	if record.After.Head != record.Before.Head {
+		if subject := w.headSubject(); subject != "" {
+			return fmt.Sprintf(committedFormat, subject)
+		}
+	}
+
+	return string(record.Kind) + undoPointer
+}
+
+// headSubject names the commit the worktree stands on; an unborn branch names nothing.
+func (w *writeSeam) headSubject() string {
+	path, err := w.worktree()
+	if err != nil {
+		return ""
+	}
+	out, err := git.Repo{Path: path}.Command("log", "-1", "--format=%s").Output(context.Background())
+	if err != nil {
+		return ""
+	}
+
+	return strings.TrimSpace(string(out))
 }
 
 // onLoop runs f on the event loop while the app runs, and inline before it, which is how the tests drive the views.

@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
@@ -122,6 +123,57 @@ func TestStatus_ShiftZWithoutAnUndoneRecordSaysNothingToRedo(t *testing.T) {
 	assert.Equal(t, "readme change", subject(t, dir))
 }
 
+// TestStatus_CommitFlashSaysZUndoesIt pins the pointer every recorded write ends with (pinned 2026-12-07: a recorded
+// write said nothing about z, so the key that takes it back was undiscoverable until after it was pressed).
+func TestStatus_CommitFlashSaysZUndoesIt(t *testing.T) {
+	// given a staged change and a session that will commit it
+	dir := buildStatusRepo(t)
+	t.Chdir(dir)
+	writeFile(t, dir, "README.md", "changed\n")
+	runGit(t, dir, "add", "README.md")
+	v := launchStatus(t)
+	v.deps = (&fakeAnswers{message: "readme change"}).deps()
+
+	// when c records the commit
+	press(t, v, ui.KeyC)
+
+	// then the info flash names the commit and the key that takes it back
+	assert.Equal(t, model.FlashInfo, v.App().Flash().Last().Level)
+	assert.Equal(t, "Committed readme change — z undoes this", flashText(t, v))
+}
+
+// TestStatus_StageFlashSaysZUndoesIt covers the recorded write that leaves no message of its own and moves no HEAD: the
+// pointer names the step itself, because naming the commit underneath would read as a commit nobody made.
+func TestStatus_StageFlashSaysZUndoesIt(t *testing.T) {
+	// given a modified path in a session standing on the base commit
+	dir := buildStatusRepo(t)
+	t.Chdir(dir)
+	writeFile(t, dir, "README.md", "changed\n")
+	v := launchStatus(t)
+
+	// when space records the stage
+	press(t, v, ui.KeySpace)
+
+	// then the info flash names the recorded step and the key that takes it back
+	assert.Equal(t, model.FlashInfo, v.App().Flash().Last().Level)
+	assert.Equal(t, "stage — z undoes this", flashText(t, v))
+}
+
+// TestDiff_StageFlashKeepsItsOwnWordsAndGainsThePointer pins the suffix shape: a write that already said what it did
+// keeps that message and only gains the pointer.
+func TestDiff_StageFlashKeepsItsOwnWordsAndGainsThePointer(t *testing.T) {
+	// given one hunk picked in a worktree diff
+	v := launchStageDiff(t, false, stageChange)
+	v.GetTable().Select(diffRowWith(t, v, " line19"), 0)
+
+	// when space records the stage
+	pressDiffKey(t, v, ui.KeySpace)
+
+	// then the view's own count stands and the pointer is appended
+	assert.Equal(t, model.FlashInfo, v.App().Flash().Last().Level)
+	assert.Equal(t, "Staged 2 line(s) of f.txt — z undoes this", v.App().Flash().Last().Text)
+}
+
 func TestRemotes_ZAfterAPushSaysCannotUndo(t *testing.T) {
 	// given a branch the session pushed
 	dir, _ := buildRefsRepo(t)
@@ -134,12 +186,15 @@ func TestRemotes_ZAfterAPushSaysCannotUndo(t *testing.T) {
 	pressKey(t, v.Actions(), ui.KeyP)
 	pushed := revParse(t, dir, "HEAD")
 	require.Equal(t, pushed, remoteHeadOfMain(t, dir))
+	require.NotContains(t, flashText(t, v), "z undoes this", "a push cannot be undone, so no flash may promise it")
 
 	// when z tries to take the push back
 	pressApp(t, v.App(), ui.KeyZ)
 
-	// then the flash names the published operation and the remote still holds it
-	assert.Equal(t, "cannot undo: push (already published / ref deleted)", flashText(t, v))
+	// then the flash is an error naming the blocker and the steps it walls off (pinned 2026-12-07: it read as a
+	// warning with only "(already published / ref deleted)", which made a working wall look like broken undo)
+	assert.Equal(t, model.FlashErr, v.App().Flash().Last().Level)
+	assert.Equal(t, "cannot undo: push is not undoable; 0 earlier steps are blocked", flashText(t, v))
 	assert.Equal(t, pushed, revParse(t, dir, "HEAD"))
 	assert.Equal(t, pushed, remoteHeadOfMain(t, dir))
 }
@@ -157,7 +212,8 @@ func TestStashes_ZAfterADropSaysCannotUndo(t *testing.T) {
 	pressApp(t, v.App(), ui.KeyZ)
 
 	// then the flash names the operation whose ref is gone and the entry stays gone
-	assert.Equal(t, "cannot undo: stash-drop (already published / ref deleted)", flashText(t, v))
+	assert.Equal(t, model.FlashErr, v.App().Flash().Last().Level)
+	assert.Equal(t, "cannot undo: stash-drop is not undoable; 0 earlier steps are blocked", flashText(t, v))
 	assert.Equal(t, 0, stashCount(t, dir))
 }
 
@@ -175,7 +231,8 @@ func TestBranches_ZAfterADeleteSaysCannotUndo(t *testing.T) {
 	pressApp(t, v.App(), ui.KeyZ)
 
 	// then the flash names the operation whose ref is gone and the branch stays deleted
-	assert.Equal(t, "cannot undo: branch-delete (already published / ref deleted)", flashText(t, v))
+	assert.Equal(t, model.FlashErr, v.App().Flash().Last().Level)
+	assert.Equal(t, "cannot undo: branch-delete is not undoable; 0 earlier steps are blocked", flashText(t, v))
 	assert.NotContains(t, localBranchesOf(t, dir), "dev")
 }
 

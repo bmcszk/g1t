@@ -441,13 +441,14 @@ func (a *App) applyStep(step historyStep) (gitops.Step, error) {
 	return step(history, context.Background())
 }
 
-// flashStep names the operation the step moved or the reason the repository stayed where it was.
+// flashStep names the operation the step moved or the reason the repository stayed where it was. A step that did not
+// happen is an error, not a warning: the user pressed the undo key and it was refused.
 func (a *App) flashStep(done, failed string, step gitops.Step, err error) {
 	switch {
 	case errors.Is(err, gitops.ErrHeadMoved):
-		a.Flash().Warnf("%s: the state has moved since", failed)
+		a.Flash().Errf("%s: the state has moved since", failed)
 	case err != nil:
-		a.Flash().Warn(err.Error())
+		a.Flash().Err(err)
 	default:
 		a.Flash().Infof("%s %s, HEAD now %q", done, step.Kind, step.Subject)
 	}

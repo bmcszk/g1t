@@ -83,25 +83,28 @@ func TestHistory_UndoAHardResetPutsHeadAndTreeBack(t *testing.T) {
 }
 
 func TestHistory_UndoAPushRefusesAndKeepsTheRing(t *testing.T) {
-	// given a commit that reached the shared remote
+	// given a staged edit behind a commit that reached the shared remote
 	h := newHarness(t)
 	h.write("published.txt", "published\n")
 	h.commitAll("published commit")
+	h.write("behind.txt", "behind\n")
 	ops := h.ops()
+	_, err := ops.Stage(t.Context(), "behind.txt")
+	require.NoError(t, err)
 	h.confirm, h.ack = true, true
-	_, err := ops.Push(t.Context(), "origin", "main")
+	_, err = ops.Push(t.Context(), "origin", "main")
 	require.NoError(t, err)
 	head := h.head()
 
 	// when the push is taken back
 	step, err := ops.History().Undo(t.Context())
 
-	// then the refusal names the published operation and nothing moved
+	// then the refusal names the published operation and the step it walls off (pinned 2026-12-07), and nothing moved
 	require.ErrorIs(t, err, gitops.ErrCannotUndo)
-	assert.Equal(t, "cannot undo: push (already published / ref deleted)", err.Error())
+	assert.Equal(t, "cannot undo: push is not undoable; 1 earlier step is blocked", err.Error())
 	assert.Equal(t, gitops.Step{}, step)
 	assert.Equal(t, head, h.head())
-	assert.Len(t, ops.Journal(), 1, "the ring keeps the operation it refused")
+	assert.Len(t, ops.Journal(), 2, "the ring keeps the operation it refused")
 }
 
 func TestHistory_UndoADroppedStashRefuses(t *testing.T) {
@@ -121,7 +124,7 @@ func TestHistory_UndoADroppedStashRefuses(t *testing.T) {
 
 	// then the refusal names the operation whose ref is gone
 	require.ErrorIs(t, err, gitops.ErrCannotUndo)
-	assert.Equal(t, "cannot undo: stash-drop (already published / ref deleted)", err.Error())
+	assert.Equal(t, "cannot undo: stash-drop is not undoable; 1 earlier step is blocked", err.Error())
 	assert.Equal(t, 0, h.stashCount())
 	assert.Len(t, ops.Journal(), 2)
 }
@@ -142,7 +145,7 @@ func TestHistory_UndoADeletedBranchRefuses(t *testing.T) {
 
 	// then the refusal names the operation whose ref is gone
 	require.ErrorIs(t, err, gitops.ErrCannotUndo)
-	assert.Equal(t, "cannot undo: branch-delete (already published / ref deleted)", err.Error())
+	assert.Equal(t, "cannot undo: branch-delete is not undoable; 1 earlier step is blocked", err.Error())
 	assert.NotContains(t, h.branches(), "topic")
 }
 
