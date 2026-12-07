@@ -27,6 +27,8 @@ import (
 const (
 	bigPatchLines = 5200
 	secondMessage = "second commit"
+	// diffSideNewTextCol is the TEXT column of the new half in the side-by-side layout.
+	diffSideNewTextCol = 5
 )
 
 var updateDiffGoldens = flag.Bool("update", false, "rewrite the diff view render goldens")
@@ -789,9 +791,6 @@ func TestDiff_SideBySideMarksOnlyTheRowTheViewportCuts(t *testing.T) {
 	// and the old half of a hunk header, which holds nothing at this width, is left clean
 	assert.NotContains(t, drawnLineShowing(t, screen, wrapScreenWidth, "@@ -1,4 +1,4 @@"), ellipsisMark)
 }
-
-// diffSideNewTextCol is the TEXT column of the new half in the side-by-side layout.
-const diffSideNewTextCol = 5
 
 // diffSideNewRow is the side-by-side row whose new half starts with text.
 func diffSideNewRow(t *testing.T, v *Diff, text string) int {
