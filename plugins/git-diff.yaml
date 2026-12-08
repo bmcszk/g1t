@@ -1,7 +1,7 @@
 plugins:
   # The worktree patch of the selected path, which the built-in diff view also draws.
   git-diff-file:
-    shortCut: Shift-D
+    shortCut: Shift-P
     confirm: false
     description: "Diff File"
     scopes:

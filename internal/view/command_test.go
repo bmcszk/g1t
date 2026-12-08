@@ -113,6 +113,20 @@ func TestCommandAliases_ResolveEveryGitForm(t *testing.T) {
 	}
 }
 
+// TestCommandAliases_RbNamesTheRemoteBranchesView pins the owner's order of 2026-12-07: `:rb` opens the
+// upstream drill-in, not the k8s leftover that used to claim the key.
+func TestCommandAliases_RbNamesTheRemoteBranchesView(t *testing.T) {
+	// given a session that loaded the shipped alias file and the git command table
+	a := newViewApp(t)
+
+	// when
+	target, ok := a.command.alias.Resolve("rb")
+
+	// then
+	require.True(t, ok, "rb does not resolve")
+	assert.Equal(t, string(remoteBranchesCmd), target)
+}
+
 func TestCommandInit_SucceedsWithTheGitPathFactory(t *testing.T) {
 	// given a session in a repository; the git path hands the DAO alias no cluster factory (nil)
 	t.Chdir(buildCommitRepo(t, 1))

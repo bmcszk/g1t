@@ -130,7 +130,7 @@ func TestRemotes_PruneDropsStaleTrackingBranches(t *testing.T) {
 	selectRemote(t, v)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyShiftF)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.NotContains(t, remoteBranchesOf(t, dir), "origin/topic")
@@ -148,7 +148,7 @@ func TestRemotes_PruneDeclinedKeepsTheTrackingBranches(t *testing.T) {
 	selectRemote(t, v)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyShiftF)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Contains(t, remoteBranchesOf(t, dir), "origin/topic")

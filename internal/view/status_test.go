@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/gdamore/tcell/v2"
+	"github.com/rivo/tview"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -154,7 +155,7 @@ func TestStatus_DiscardDeclinedLeavesTheChange(t *testing.T) {
 	selectChange(t, v, "unstaged", "README.md")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, " M README.md", porcelain(t, dir))
@@ -172,7 +173,7 @@ func TestStatus_DiscardRestoresTheWorktreeCopy(t *testing.T) {
 	selectChange(t, v, "unstaged", "README.md")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Empty(t, porcelain(t, dir))
@@ -190,7 +191,7 @@ func TestStatus_DiscardOnAStagedRowEmptiesTheIndex(t *testing.T) {
 	selectChange(t, v, "staged", "README.md")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, " M README.md", porcelain(t, dir))
@@ -208,7 +209,7 @@ func TestStatus_DiscardUntrackedNeedsTheAckPhrase(t *testing.T) {
 	selectChange(t, v, "untracked", "notes.txt")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, "?? notes.txt", porcelain(t, dir))
@@ -225,7 +226,7 @@ func TestStatus_DiscardUntrackedDeletesThePathWhenAcked(t *testing.T) {
 	selectChange(t, v, "untracked", "notes.txt")
 
 	// when
-	press(t, v, ui.KeyD)
+	press(t, v, ui.KeyShiftD)
 
 	// then
 	assert.Empty(t, porcelain(t, dir))
@@ -259,7 +260,7 @@ func TestStatus_AmendReplacesTheNewestCommit(t *testing.T) {
 	v.deps = (&fakeAnswers{message: "reword the base"}).deps()
 
 	// when
-	press(t, v, ui.KeyShiftA)
+	press(t, v, ui.KeyShiftE)
 
 	// then
 	assert.Equal(t, "reword the base", subject(t, dir))
@@ -295,12 +296,58 @@ func TestStatus_EditCycleRunsThroughTheBoundKeys(t *testing.T) {
 	press(t, v, ui.KeySpace)
 	press(t, v, ui.KeyC)
 	answers.message = "record the status view again"
-	press(t, v, ui.KeyShiftA)
+	press(t, v, ui.KeyShiftE)
 
 	// then
 	assert.Equal(t, "record the status view again", subject(t, dir))
 	assert.Equal(t, 2, commitCount(t, dir))
 	assert.Empty(t, porcelain(t, dir))
+}
+
+func TestStatus_ShiftSLeavesTheLoaderOrderAlone(t *testing.T) {
+	// given a dirty tree whose sections hold paths out of alphabetical order
+	dir := buildStatusRepo(t)
+	writeFile(t, dir, "staged.txt", "staged\n")
+	runGit(t, dir, "add", "staged.txt")
+	writeFile(t, dir, "README.md", "edited\n")
+	writeFile(t, dir, "alpha.txt", "untracked\n")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	before := drawnStatusFrame(t, v)
+
+	// when the user presses Shift-S on the table itself
+	v.GetTable().InputHandler()(tcell.NewEventKey(tcell.KeyRune, 'S', tcell.ModShift), func(tview.Primitive) {})
+
+	// then the stroke is unbound and the drawn rows keep the loader order
+	_, bound := v.GetTable().Actions().Get(ui.KeyShiftS)
+	assert.False(t, bound, "the status table still binds Shift-S")
+	assert.Equal(t, []string{"staged", "unstaged", "untracked"}, drawnSections(t, v))
+	assert.Equal(t, before, drawnStatusFrame(t, v))
+}
+
+// drawnStatusFrame renders the status table into a simulation screen and reads every cell back, so a reorder or a
+// repaint shows up as a frame that no longer matches the one drawn before the keystroke.
+func drawnStatusFrame(t *testing.T, v *Status) string {
+	t.Helper()
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	t.Cleanup(screen.Fini)
+	screen.SetSize(fixtureWidth, fixtureHeight)
+	v.GetTable().SetRect(0, 0, fixtureWidth, fixtureHeight)
+	v.GetTable().Draw(screen)
+
+	return allScreenText(screen, fixtureWidth, fixtureHeight)
+}
+
+// changeSections lists the SECTION of every drawn status row, in the order the table shows them.
+func drawnSections(t *testing.T, v *Status) []string {
+	t.Helper()
+	ss := make([]string, 0, v.GetTable().GetRowCount()-1)
+	for row := 1; row < v.GetTable().GetRowCount(); row++ {
+		ss = append(ss, strings.TrimSpace(v.GetTable().GetCell(row, 0).Text))
+	}
+
+	return ss
 }
 
 // ----------------------------------------------------------------------------

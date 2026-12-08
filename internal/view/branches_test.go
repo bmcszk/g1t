@@ -140,7 +140,7 @@ func TestBranches_DeleteAsksAndRemovesTheBranch(t *testing.T) {
 	selectBranch(t, v, "dev")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.NotContains(t, localBranchesOf(t, dir), "dev")
@@ -156,7 +156,7 @@ func TestBranches_DeleteDeclinedKeepsTheBranch(t *testing.T) {
 	selectBranch(t, v, "dev")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Contains(t, localBranchesOf(t, dir), "dev")
@@ -172,7 +172,7 @@ func TestBranches_DeleteTheHeadBranchIsRefusedByTheOpsLayer(t *testing.T) {
 	selectBranch(t, v, "main")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Contains(t, localBranchesOf(t, dir), "main")
@@ -190,7 +190,7 @@ func TestBranches_DeleteRemoteBranchNeedsThePhrase(t *testing.T) {
 	selectBranch(t, v, "origin/topic")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Contains(t, remoteBranchesOf(t, dir), "origin/topic")
@@ -206,7 +206,7 @@ func TestBranches_DeleteRemoteBranchRemovesItWhenAcked(t *testing.T) {
 	selectBranch(t, v, "origin/topic")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.NotContains(t, runGit(t, bare, "branch", "--format=%(refname:short)"), "topic")

@@ -192,7 +192,7 @@ func (b *Blob) repaint() {
 		b.App().Flash().Err(err)
 		return
 	}
-	b.GetTable().Extras = treeLabel(b.rev, b.file)
+	b.GetTable().Extras = titleExtras(titleRev, b.rev, b.file, "")
 	b.paintedWrap = b.wrapWidth()
 	paint(b.GetTable(), b.model, data)
 }

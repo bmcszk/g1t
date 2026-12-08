@@ -67,7 +67,7 @@ func TestCommits_ShiftVWithoutAClipboardWarns(t *testing.T) {
 	assert.Contains(t, flashText(t, v), "No commits copied")
 }
 
-func TestCommits_ShiftTRevertsTheSelectedCommit(t *testing.T) {
+func TestCommits_ShiftGRevertsTheSelectedCommit(t *testing.T) {
 	// given the cursor on the newest side commit, which rewrote a file
 	dir := buildSideRepo(t)
 	t.Chdir(dir)
@@ -76,14 +76,14 @@ func TestCommits_ShiftTRevertsTheSelectedCommit(t *testing.T) {
 	v.GetTable().Select(1, 0)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyShiftT)
+	pressKey(t, v.Actions(), ui.KeyShiftG)
 
 	// then git recorded the revert commit on top and the file came back
 	assert.Equal(t, `Revert "side two"`, subjectOf(t, dir))
 	assert.Equal(t, "one\n", readFile(t, dir, "a.txt"))
 }
 
-func TestCommits_GRunsTheSoftResetOnTheSelectedCommit(t *testing.T) {
+func TestCommits_ShiftHRunsTheSoftResetOnTheSelectedCommit(t *testing.T) {
 	// given the cursor on the commit below the newest one
 	dir := buildResetRepo(t)
 	t.Chdir(dir)
@@ -93,14 +93,14 @@ func TestCommits_GRunsTheSoftResetOnTheSelectedCommit(t *testing.T) {
 	v.pick = func(string, []string) (int, bool) { return 0, true }
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyG)
+	pressKey(t, v.Actions(), ui.KeyShiftH)
 
 	// then HEAD moved down and the dropped commit's change is still staged
 	assert.Equal(t, "one", subjectOf(t, dir))
 	assert.Equal(t, "M  a.txt", porcelain(t, dir), "a soft reset keeps the dropped change in the index")
 }
 
-func TestCommits_GHardDeclineKeepsTheHead(t *testing.T) {
+func TestCommits_ShiftHHardDeclineKeepsTheHead(t *testing.T) {
 	// given a refused phrase
 	dir := buildCommitRepo(t, 4)
 	t.Chdir(dir)
@@ -112,7 +112,7 @@ func TestCommits_GHardDeclineKeepsTheHead(t *testing.T) {
 	v.pick = func(string, []string) (int, bool) { return 2, true }
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyG)
+	pressKey(t, v.Actions(), ui.KeyShiftH)
 
 	// then nothing moved and the phrase git would need was asked for
 	assert.Equal(t, head, commitSHA(t, dir, "HEAD"))
@@ -120,7 +120,7 @@ func TestCommits_GHardDeclineKeepsTheHead(t *testing.T) {
 	assert.Equal(t, commitSHA(t, dir, "HEAD~1")[:7], answers.phrases[0])
 }
 
-func TestCommits_GHardToUpstreamAsksForThatRef(t *testing.T) {
+func TestCommits_ShiftHHardToUpstreamAsksForThatRef(t *testing.T) {
 	// given
 	dir := buildCommitRepo(t, 4)
 	t.Chdir(dir)
@@ -130,7 +130,7 @@ func TestCommits_GHardToUpstreamAsksForThatRef(t *testing.T) {
 	v.pick = func(string, []string) (int, bool) { return 3, true }
 
 	// when the upstream entry runs
-	pressKey(t, v.Actions(), ui.KeyG)
+	pressKey(t, v.Actions(), ui.KeyShiftH)
 
 	// then the ack phrase was the upstream ref itself
 	require.Len(t, answers.phrases, 1)

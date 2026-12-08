@@ -69,8 +69,8 @@ func (f *Flash) SetMessage(m model.LevelMessage) {
 			f.Clear()
 			return
 		}
-		f.SetTextColor(flashColor(m.Level))
-		f.SetText(f.flashEmoji(m.Level) + " " + m.Text)
+		f.SetTextColor(levelColor(m.Level, f.app.Styles).Color())
+		f.SetText(flashLine(m.Level, f.app.Config.G1t.IsNoIcons(), m.Text))
 	}
 
 	if f.testMode {
@@ -80,27 +80,31 @@ func (f *Flash) SetMessage(m model.LevelMessage) {
 	}
 }
 
-func (f *Flash) flashEmoji(l model.FlashLevel) string {
+// flashLine is the one shape all three flash surfaces print: the level's glyph, a space, the message.
+func flashLine(l model.FlashLevel, noIcons bool, msg string) string {
+	return levelGlyph(l, noIcons) + " " + msg
+}
+
+// levelGlyph is the icon each flash surface prefixes its message with.
+func levelGlyph(l model.FlashLevel, noIcons bool) string {
 	switch l {
 	case model.FlashWarn:
-		return icons.Glyph(icons.Warn, f.app.Config.G1t.IsNoIcons())
+		return icons.Glyph(icons.Warn, noIcons)
 	case model.FlashErr:
-		return icons.Glyph(icons.Error, f.app.Config.G1t.IsNoIcons())
+		return icons.Glyph(icons.Error, noIcons)
 	default:
-		return icons.Glyph(icons.Info, f.app.Config.G1t.IsNoIcons())
+		return icons.Glyph(icons.Info, noIcons)
 	}
 }
 
-// Helpers...
-
-func flashColor(l model.FlashLevel) tcell.Color {
-	//nolint:exhaustive
+// levelColor is the skin entry each flash surface paints its message with.
+func levelColor(l model.FlashLevel, styles *config.Styles) config.Color {
 	switch l {
 	case model.FlashWarn:
-		return tcell.ColorOrange
+		return styles.Body().LogoColorWarn
 	case model.FlashErr:
-		return tcell.ColorOrangeRed
+		return styles.Body().LogoColorError
 	default:
-		return tcell.ColorNavajoWhite
+		return styles.Body().LogoColorInfo
 	}
 }

@@ -1,7 +1,7 @@
 plugins:
   # List every tracked file of the repository the session holds, from the worktree root.
   git-files:
-    shortCut: Shift-F
+    shortCut: Shift-T
     confirm: false
     description: "Tracked Files"
     scopes:

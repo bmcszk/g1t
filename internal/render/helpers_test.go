@@ -4,6 +4,7 @@
 package render
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -233,4 +234,24 @@ func TestTruncateMarked_CountsWideRunesAsTheirCells(t *testing.T) {
 	// then
 	assert.Equal(t, "日本"+marker, got, "a double width rune takes two cells")
 	assert.Equal(t, width, tview.TaggedStringWidth(got))
+}
+
+func TestTruncateMarked_DoesNotCountABracketRunTheRendererPrints(t *testing.T) {
+	// given a value whose brackets are content — a Go slice, a regexp class — and not a color tag
+	for _, value := range []string{
+		"slice []int and a map[string][]byte and no more",
+		"a regexp [a-z]+ and [0-9]{2,3} that runs past the edge",
+	} {
+		const (
+			width  = 20
+			marker = "[#ff0000::]…"
+		)
+
+		// when
+		got := TruncateMarked(value, width, marker)
+
+		// then the cut fills the width it was given, whatever the text below it looks like
+		assert.Equal(t, width, tview.TaggedStringWidth(got), "cut %q fills the width", value)
+		assert.True(t, strings.HasSuffix(got, marker), "the cut of %q ends with the marker", value)
+	}
 }

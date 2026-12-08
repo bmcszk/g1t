@@ -114,7 +114,7 @@ func (t *Tree) load() {
 		return
 	}
 	t.byPath = indexRows(rows, func(row dao.TreeRow) string { return row.Path })
-	t.GetTable().Extras = treeLabel(t.rev, t.dir)
+	t.GetTable().Extras = titleExtras(titleRev, t.rev, t.dir, "")
 	paint(t.GetTable(), t.model, data)
 }
 
@@ -141,12 +141,4 @@ func treeRev(rev string) string {
 	}
 
 	return rev
-}
-
-func treeLabel(rev, dir string) string {
-	if dir == "" {
-		return rev
-	}
-
-	return rev + ":" + dir
 }

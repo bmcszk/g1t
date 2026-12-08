@@ -5,5 +5,4 @@ aliases:
   cr: clusterroles
   crb: clusterrolebindings
   ro: roles
-  rb: rolebindings
   np: networkpolicies

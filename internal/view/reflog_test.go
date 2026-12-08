@@ -55,7 +55,7 @@ func TestReflog_ResetDeclinedLeavesTheHead(t *testing.T) {
 	selectGitRow(t, v, 0, "HEAD@{1}")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyR)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, head, commitSHA(t, dir, "HEAD"))
@@ -72,7 +72,7 @@ func TestReflog_ResetMovesTheHeadWhenAcked(t *testing.T) {
 	selectGitRow(t, v, 0, "HEAD@{1}")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyR)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, base, commitSHA(t, dir, "HEAD"))

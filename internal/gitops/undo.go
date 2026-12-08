@@ -61,7 +61,7 @@ func (h *History) Undo(ctx context.Context) (Step, error) {
 		return Step{}, ErrNothingToUndo
 	}
 	if newest.record.Inverse == nil {
-		return Step{}, fmt.Errorf("%w: %s (already published / ref deleted)", ErrCannotUndo, newest.record.Kind)
+		return Step{}, fmt.Errorf("%w: %s is not undoable; %s", ErrCannotUndo, newest.record.Kind, blocked(h.behindTheWall()))
 	}
 	if err := newest.record.Inverse(ctx); err != nil {
 		return Step{}, err
@@ -86,6 +86,24 @@ func (h *History) Redo(ctx context.Context) (Step, error) {
 	h.move(&h.undone, &h.entries, &newest)
 
 	return h.reportStep(ctx, newest.record.Kind)
+}
+
+// behindTheWall counts the recorded steps the newest entry keeps out of reach: the undo law makes one operation that
+// cannot be taken back a wall in front of everything older, so the refusal has to say how deep that is.
+func (h *History) behindTheWall() int {
+	h.mx.Lock()
+	defer h.mx.Unlock()
+
+	return len(h.entries) - 1
+}
+
+// blocked phrases the depth of the wall, so a refusal reads as the law working instead of undo being broken.
+func blocked(behind int) string {
+	if behind == 1 {
+		return "1 earlier step is blocked"
+	}
+
+	return fmt.Sprintf("%d earlier steps are blocked", behind)
 }
 
 func (h *History) newest() (journalEntry, bool) {

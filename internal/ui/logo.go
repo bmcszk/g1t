@@ -14,6 +14,7 @@ import (
 	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
 )
 
 const (
@@ -21,6 +22,8 @@ const (
 	LogoWidth = 26
 	// LogoArtHeight is the fixed number of art rows, excluding status.
 	LogoArtHeight = 6
+	// LogoBandHeight is the whole header band: the art rows plus the status row under them.
+	LogoBandHeight = LogoArtHeight + 1
 )
 
 // Logo is the header art.
@@ -29,14 +32,16 @@ type Logo struct {
 
 	logo, status *tview.TextView
 	lines        []string
+	app          *App
 	styles       *config.Styles
 	mx           sync.Mutex
 }
 
 // NewLogo returns a new logo.
-func NewLogo(styles *config.Styles) *Logo {
+func NewLogo(app *App, styles *config.Styles) *Logo {
 	l := Logo{
 		Flex:   tview.NewFlex(),
+		app:    app,
 		logo:   logo(),
 		status: status(),
 		lines:  slices.Clone(LogoSmall),
@@ -116,40 +121,46 @@ func (l *Logo) Reset() {
 func (l *Logo) Err(msg string) {
 	l.mx.Lock()
 	defer l.mx.Unlock()
-	l.update(msg, l.styles.Body().LogoColorError)
+	l.update(msg, model.FlashErr)
 }
 
 // Warn displays a log warning state.
 func (l *Logo) Warn(msg string) {
 	l.mx.Lock()
 	defer l.mx.Unlock()
-	l.update(msg, l.styles.Body().LogoColorWarn)
+	l.update(msg, model.FlashWarn)
 }
 
 // Info displays a log info state.
 func (l *Logo) Info(msg string) {
 	l.mx.Lock()
 	defer l.mx.Unlock()
-	l.update(msg, l.styles.Body().LogoColorInfo)
+	l.update(msg, model.FlashInfo)
 }
 
-func (l *Logo) update(msg string, c config.Color) {
-	l.refreshStatus(msg, c)
+func (l *Logo) update(msg string, lvl model.FlashLevel) {
+	c := levelColor(lvl, l.styles)
+	l.refreshStatus(msg, lvl, c)
 	l.refreshLogo(c)
 }
 
-func (l *Logo) refreshStatus(msg string, c config.Color) {
+func (l *Logo) refreshStatus(msg string, lvl model.FlashLevel, c config.Color) {
 	l.status.SetBackgroundColor(c.Color())
 	l.status.SetText(
-		fmt.Sprintf("[%s::b]%s", l.styles.Body().LogoColorMsg, msg),
+		fmt.Sprintf("[%s::b]%s", l.styles.Body().LogoColorMsg, l.statusLine(lvl, msg)),
 	)
+}
+
+func (l *Logo) statusLine(lvl model.FlashLevel, msg string) string {
+	return flashLine(lvl, l.app.Config.G1t.IsNoIcons(), msg)
 }
 
 func (l *Logo) refreshLogo(c config.Color) {
 	l.logo.Clear()
-	for i, s := range l.lines {
+	lines := artGrid(l.lines)
+	for i, s := range lines {
 		_, _ = fmt.Fprintf(l.logo, "[%s::b]%s", c, tview.Escape(s))
-		if i+1 < len(l.lines) {
+		if i+1 < len(lines) {
 			_, _ = fmt.Fprintf(l.logo, "\n")
 		}
 	}
@@ -195,7 +206,7 @@ func logo() *tview.TextView {
 	v := tview.NewTextView()
 	v.SetWordWrap(false)
 	v.SetWrap(false)
-	v.SetTextAlign(tview.AlignLeft)
+	v.SetTextAlign(tview.AlignRight)
 	v.SetDynamicColors(true)
 
 	return v

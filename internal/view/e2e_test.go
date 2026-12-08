@@ -210,13 +210,17 @@ func TestRecordedScript_HelpFromAView(t *testing.T) {
 	e := newRecordedApp(t)
 	e.awaitView(string(commitCmd))
 	e.awaitRows(4)
+	// the simulation screen inits at 80x24 and drops the harness's size, so restate it now that the loop is drawing:
+	// the help's columns only all fit at the intended width
+	e.screen.SetSize(recordedWidth, recordedHeight)
 
 	// when ? opens the help view
 	e.Run(runeEvent(ui.KeyHelp))
 
-	// then the help view lists this view's bindings and the global keys
+	// then the help view names the first column after this view, splits the every-table keys out of it, and still lists
+	// this view's own keys and the global ones
 	e.awaitView("help")
-	e.expectScreen("RESOURCE", "GENERAL", "Cherry-pick Paste", "Stop Loading")
+	e.expectScreen("GIT/COMMITS", "EVERY TABLE", "GENERAL", "Cherry-pick Paste", "Stop Loading")
 
 	// when escape walks back
 	e.Run(keyEvent(tcell.KeyEscape))
@@ -425,8 +429,8 @@ func buildWideRecordedRepo(t *testing.T) string {
 	return dir
 }
 
-// oldNewGroups counts the OLD/NEW groups on the header line of the named view as the screen draws it: a unified patch
-// has one, a side by side patch two.
+// oldNewGroups counts the halves the header line of the named view names: every half opens with its own file's number
+// gutter and closes with its text column, so a unified patch counts one and a side-by-side patch two.
 func (e *recordedApp) oldNewGroups(gvr resource.GVR) int {
 	e.t.Helper()
 
@@ -435,13 +439,13 @@ func (e *recordedApp) oldNewGroups(gvr resource.GVR) int {
 		if !ok || top.Name() != string(gvr) {
 			return -1
 		}
-		if top.GetTable().GetCell(0, 0).Text == "" {
+		table := top.GetTable()
+		if table.GetCell(0, 0).Text == "" {
 			return -1
 		}
 		groups := 0
-		for _, col := range []int{0, 3} {
-			cell := top.GetTable().GetCell(0, col)
-			if cell != nil && stripHeaderTags(cell.Text) == "OLD" {
+		for col := range table.GetColumnCount() {
+			if cell := table.GetCell(0, col); cell != nil && stripHeaderTags(cell.Text) == "TEXT" {
 				groups++
 			}
 		}

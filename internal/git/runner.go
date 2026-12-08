@@ -271,8 +271,12 @@ func (c *Command) prepare(ctx context.Context) (*exec.Cmd, error) {
 	if len(c.args) == 0 {
 		return nil, fmt.Errorf("git: no subcommand")
 	}
+	binary, err := BinaryPath()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", c.line(), err)
+	}
 
-	cmd := exec.CommandContext(ctx, "git", c.args...)
+	cmd := exec.CommandContext(ctx, binary, c.args...)
 	cmd.Dir = c.path
 	cmd.Env = c.Environ()
 	if c.stdin != nil {

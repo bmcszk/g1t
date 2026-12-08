@@ -16,6 +16,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/git"
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/ui"
@@ -160,8 +162,79 @@ func TestCommits_ColorerHighlightsTheHeadRow(t *testing.T) {
 	assert.Equal(t, model1.StdColor, commitRowColor(t, screen, "commit two"))
 }
 
+func TestCommits_MenuTextsAreDistinct(t *testing.T) {
+	// given a commits view with every binding in place
+	dir := buildCommitRepo(t, 2)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	hh := v.Actions().Hints()
+
+	// then every menu line reads differently, so two keys never look like one action
+	for _, hint := range hh {
+		for _, other := range hh {
+			if other.Mnemonic == hint.Mnemonic {
+				continue
+			}
+			require.NotEqualf(t, hint.Description, other.Description,
+				"%s and %s both read %q", hint.Mnemonic, other.Mnemonic, hint.Description)
+		}
+	}
+}
+
+func TestCommits_ShowsOneRebaseHint(t *testing.T) {
+	// given
+	dir := buildCommitRepo(t, 2)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when
+	hh := v.Actions().Hints()
+
+	// then the danger slot 1 is the only rebase key, and no line spells an alias or takes the freed Shift-E
+	assert.Equal(t, "Rebase From Here", menuText(t, hh, "Shift-D"))
+	assert.Equal(t, 1, rebaseHintCount(hh), "the menu shows %v", hintMnemonicsOf(hh))
+	assert.NotContains(t, hintMnemonicsOf(hh), "Shift-E")
+	for _, hint := range hh {
+		assert.NotContains(t, strings.ToLower(hint.Description), "alias")
+	}
+}
+
+func rebaseHintCount(hh model.MenuHints) int {
+	count := 0
+	for _, hint := range hh {
+		if strings.Contains(hint.Description, "Rebase") {
+			count++
+		}
+	}
+
+	return count
+}
+
+func hintMnemonicsOf(hh model.MenuHints) []string {
+	kk := make([]string, 0, len(hh))
+	for _, hint := range hh {
+		kk = append(kk, hint.Mnemonic)
+	}
+
+	return kk
+}
+
 // ----------------------------------------------------------------------------
 // Helpers...
+
+func menuText(t *testing.T, hh model.MenuHints, mnemonic string) string {
+	t.Helper()
+	for _, hint := range hh {
+		if hint.Mnemonic == mnemonic {
+			return hint.Description
+		}
+	}
+	require.FailNowf(t, "no menu line for that key", "mnemonic %q", mnemonic)
+
+	return ""
+}
 
 func newViewApp(t *testing.T) *App {
 	t.Helper()
@@ -232,8 +305,13 @@ func commitRowColor(t *testing.T, screen tcell.SimulationScreen, subject string)
 }
 
 func screenLine(screen tcell.SimulationScreen, y int) string {
+	return drawnLine(screen, y, fixtureWidth)
+}
+
+// drawnLine is one screen row as the terminal shows it, over the given number of columns.
+func drawnLine(screen tcell.SimulationScreen, y, width int) string {
 	var line strings.Builder
-	for x := range fixtureWidth {
+	for x := range width {
 		r, _, _, _ := screen.GetContent(x, y)
 		line.WriteRune(r)
 	}
@@ -499,11 +577,70 @@ func TestCommits_WideningTheViewportRestoresTheFullSubject(t *testing.T) {
 	assert.Equal(t, longSubject, strings.TrimRight(subjectCell(t, v), " "))
 }
 
+func TestCommits_AShortRowCarriesNoMarkerInACutSubjectColumn(t *testing.T) {
+	// given a repo whose newest subject overflows a narrow subject column and whose older subjects do not
+	dir := buildLongSubjectRepo(t)
+	t.Chdir(dir)
+	a := newViewAppWith(t, func(c *config.Config) { c.G1t.UI.EllipsisColor = config.NewColor(ellipsisHex) })
+	v := launchCommitsIn(t, a)
+	table := v.GetTable()
+
+	short := []commitRow{{subject: "commit one", row: commitsRowOf(t, v, "commit one")},
+		{subject: "commit zero", row: commitsRowOf(t, v, "commit zero")}}
+	overflowRow := commitsRowOf(t, v, longSubject[:16])
+
+	// when the viewport is narrow enough that the subject column is the one it cuts
+	table.SetRect(0, 0, narrowSubjectWidth, fixtureHeight)
+	screen := drawTable(t, table, narrowSubjectWidth)
+
+	// then a subject the cut column still holds whole is neither cut nor marked
+	for _, r := range short {
+		assert.Equal(t, r.subject, strings.TrimRight(table.GetCell(r.row, subjectCol).Text, " "))
+		assert.NotContains(t, drawnRowLine(t, screen, table, r.row, narrowSubjectWidth), ellipsisMark)
+	}
+	// and the header over the same column fits the room it gets, so it carries no marker either
+	assert.NotContains(t, table.GetCell(0, subjectCol).Text, ellipsisMark)
+	// while the subject wider than the room ends with exactly one marker, tagged in its own color
+	overflow := table.GetCell(overflowRow, subjectCol).Text
+	assert.True(t, strings.HasSuffix(overflow, "["+ellipsisHex+"::]"+ellipsisMark), overflow)
+	assert.Equal(t, 1, strings.Count(overflow, ellipsisMark), overflow)
+}
+
+func TestCommits_TheNextDrawOfTheSameWidthLeavesTheSameRowsMarked(t *testing.T) {
+	// given a narrow viewport whose subject column is cut, drawn once
+	dir := buildLongSubjectRepo(t)
+	t.Chdir(dir)
+	v := launchCommitsIn(t, newViewApp(t))
+	table := v.GetTable()
+	short := []commitRow{{subject: "commit one", row: commitsRowOf(t, v, "commit one")},
+		{subject: "commit zero", row: commitsRowOf(t, v, "commit zero")}}
+	overflowRow := commitsRowOf(t, v, longSubject[:16])
+	table.SetRect(0, 0, narrowSubjectWidth, fixtureHeight)
+	drawTable(t, table, narrowSubjectWidth)
+
+	// when the same width is drawn again
+	screen := drawTable(t, table, narrowSubjectWidth)
+
+	// then only the subject wider than the room stays marked, once
+	overflow := table.GetCell(overflowRow, subjectCol).Text
+	assert.Equal(t, 1, strings.Count(overflow, ellipsisMark), overflow)
+	// and the short rows are still whole and clean
+	for _, r := range short {
+		assert.Equal(t, r.subject, strings.TrimRight(table.GetCell(r.row, subjectCol).Text, " "))
+		assert.NotContains(t, drawnRowLine(t, screen, table, r.row, narrowSubjectWidth), ellipsisMark)
+	}
+}
+
 // ----------------------------------------------------------------------------
 // Ellipsis helpers...
 
 const (
-	narrowWidth  = 80
+	narrowWidth = 80
+	// narrowSubjectWidth cuts the commits subject column at a width that still holds a short subject whole.
+	narrowSubjectWidth = 30
+	// subjectCol is the SUBJECT column of the commits table.
+	subjectCol = 2
+
 	ellipsisHex  = "#ff00ff"
 	ellipsisMark = "\u2026"
 
@@ -521,7 +658,18 @@ func buildLongSubjectRepo(t *testing.T) string {
 	return dir
 }
 
+// missingGitBinary is an executable name no PATH answers, so a boot with it lands without a git binary.
+const missingGitBinary = "g1t-no-such-git-binary"
+
 func newViewAppWith(t *testing.T, tune func(*config.Config)) *App {
+	t.Helper()
+
+	return newViewAppWithGit(t, "", tune)
+}
+
+// newViewAppWithGit boots the app for the named git executable, which a test names to boot a session without git; the
+// empty name keeps the session's own default. The resolution lives for the process, so the real binary goes back after.
+func newViewAppWithGit(t *testing.T, gitBinary string, tune func(*config.Config)) *App {
 	t.Helper()
 	dir := t.TempDir()
 	config.AppConfigDir, config.AppContextsDir = dir, dir
@@ -530,9 +678,23 @@ func newViewAppWith(t *testing.T, tune func(*config.Config)) *App {
 		tune(cfg)
 	}
 	a := NewApp(cfg)
+	if gitBinary != "" {
+		a.SetGitBinary(gitBinary)
+		t.Cleanup(restoreDefaultGitBinary(t))
+	}
 	require.NoError(t, a.Init("test", 1))
 
 	return a
+}
+
+// restoreDefaultGitBinary puts the real executable back in the session after a test booted without git.
+func restoreDefaultGitBinary(t *testing.T) func() {
+	t.Helper()
+
+	return func() {
+		_, err := git.ResolveBinary(git.DefaultBinary)
+		require.NoError(t, err)
+	}
 }
 
 func drawTable(t *testing.T, table *Table, width int) tcell.SimulationScreen {
@@ -550,7 +712,49 @@ func drawTable(t *testing.T, table *Table, width int) tcell.SimulationScreen {
 func subjectCell(t *testing.T, v *Commits) string {
 	t.Helper()
 
-	return v.GetTable().GetCell(1, 2).Text
+	return v.GetTable().GetCell(1, subjectCol).Text
+}
+
+// commitRow names a commits row and the subject it carries.
+type commitRow struct {
+	subject string
+	row     int
+}
+
+// commitsRowOf is the row index of the commit whose subject starts with prefix: read before a draw cuts the cell.
+func commitsRowOf(t *testing.T, v *Commits, prefix string) int {
+	t.Helper()
+	table := v.GetTable()
+	for row := 1; row < table.GetRowCount(); row++ {
+		cell := table.GetCell(row, subjectCol)
+		if cell != nil && strings.HasPrefix(strings.TrimRight(cell.Text, " "), prefix) {
+			return row
+		}
+	}
+	require.FailNow(t, "no commits row carries the subject "+prefix)
+
+	return 0
+}
+
+// drawnRowLine is the screen line the draw puts a table row on: the header sits on row zero, inside the table.
+func drawnRowLine(t *testing.T, screen tcell.SimulationScreen, table *Table, row, width int) string {
+	t.Helper()
+	_, y0, _, _ := table.GetInnerRect()
+
+	return drawnLine(screen, y0+row, width)
+}
+
+// drawnLineShowing is the drawn screen line that shows text.
+func drawnLineShowing(t *testing.T, screen tcell.SimulationScreen, width int, text string) string {
+	t.Helper()
+	for y := range fixtureHeight {
+		if line := drawnLine(screen, y, width); strings.Contains(line, text) {
+			return line
+		}
+	}
+	require.FailNow(t, "no drawn line shows "+text)
+
+	return ""
 }
 
 // markerCell reports the screen cell the clipped subject row ends on, which is where the marker has to sit.

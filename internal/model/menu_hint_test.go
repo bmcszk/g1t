@@ -57,6 +57,78 @@ func TestMenuHintsSort(t *testing.T) {
 	}
 }
 
+func TestMenuHintsSortGroupsTheDangerousHintsLast(t *testing.T) {
+	// given a destructive hint bound among the clean ones
+	hh := model.MenuHints{
+		{Mnemonic: "a", Description: "Amend"},
+		{Mnemonic: "Shift-D", Description: "Discard", Dangerous: true},
+		{Mnemonic: "b", Description: "Zulu"},
+	}
+
+	// when
+	sort.Sort(hh)
+
+	// then the destructive hint is listed with the ones that destroy work, at the end
+	assert.Equal(t, "Shift-D", hh[len(hh)-1].Mnemonic)
+	assert.False(t, hh[0].Dangerous)
+	assert.False(t, hh[1].Dangerous)
+}
+
+func TestMenuHintsSortGroupsTheTaskBlocks(t *testing.T) {
+	// given hints from two task blocks whose descriptions interleave alphabetically
+	hh := model.MenuHints{
+		{Mnemonic: "z", Description: "Copy", Group: 2},
+		{Mnemonic: "a", Description: "Unstage", Group: 1},
+		{Mnemonic: "b", Description: "Paste", Group: 2},
+		{Mnemonic: "c", Description: "Stage", Group: 1},
+	}
+
+	// when
+	sort.Sort(hh)
+
+	// then each block is one run, listed in rank order
+	assert.Equal(t, []string{"c", "a", "z", "b"}, mnemonics(hh))
+}
+
+func TestMenuHintsSortKeepsTheUngroupedHintsAfterTheTaskBlocks(t *testing.T) {
+	// given a ranked hint and two hints no view ranked
+	hh := model.MenuHints{
+		{Mnemonic: "?", Description: "Help"},
+		{Mnemonic: "t", Description: "View Tree", Group: 1},
+		{Mnemonic: "!", Description: "Zulu"},
+	}
+
+	// when
+	sort.Sort(hh)
+
+	// then the ranked block leads and the ungrouped hints keep their alphabetical order behind it
+	assert.Equal(t, []string{"t", "?", "!"}, mnemonics(hh))
+}
+
+func TestMenuHintsSortKeepsTheDangerousHintsLastWhateverTheirGroup(t *testing.T) {
+	// given a destructive hint ranked ahead of a clean one
+	hh := model.MenuHints{
+		{Mnemonic: "Shift-D", Description: "Discard", Dangerous: true, Group: 1},
+		{Mnemonic: "c", Description: "Commit", Group: 2},
+		{Mnemonic: "Shift-E", Description: "Amend", Dangerous: true, Group: 3},
+	}
+
+	// when
+	sort.Sort(hh)
+
+	// then the rank does not lift a destructive key out of the cluster it ends the listing with
+	assert.Equal(t, []string{"c", "Shift-D", "Shift-E"}, mnemonics(hh))
+}
+
+func mnemonics(hh model.MenuHints) []string {
+	kk := make([]string, 0, len(hh))
+	for _, h := range hh {
+		kk = append(kk, h.Mnemonic)
+	}
+
+	return kk
+}
+
 func TestMenuHintBlank(t *testing.T) {
 	uu := map[string]struct {
 		hint model.MenuHint

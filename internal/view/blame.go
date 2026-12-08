@@ -121,7 +121,7 @@ func (b *Blame) load() {
 	for _, row := range rows {
 		b.shas[strconv.Itoa(row.LineNo)] = row.SHA
 	}
-	b.GetTable().Extras = treeLabel(b.rev, b.file)
+	b.GetTable().Extras = titleExtras(titleRev, b.rev, b.file, "")
 	paint(b.GetTable(), b.model, data)
 }
 

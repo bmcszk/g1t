@@ -113,7 +113,7 @@ func TestTags_DeleteAsksAndRemovesTheTag(t *testing.T) {
 	selectTag(t, v, "v1.0.0")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, []string{"spot"}, tagNames(t, dir))
@@ -129,7 +129,7 @@ func TestTags_DeleteDeclinedKeepsTheTag(t *testing.T) {
 	selectTag(t, v, "v1.0.0")
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Contains(t, tagNames(t, dir), "v1.0.0")

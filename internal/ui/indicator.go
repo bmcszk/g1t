@@ -11,6 +11,7 @@ import (
 	"github.com/rivo/tview"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/render"
 )
 
@@ -21,6 +22,7 @@ type StatusIndicator struct {
 	app       *App
 	styles    *config.Styles
 	permanent string
+	delay     time.Duration
 	cancel    context.CancelFunc
 }
 
@@ -30,6 +32,7 @@ func NewStatusIndicator(app *App, styles *config.Styles) *StatusIndicator {
 		TextView: tview.NewTextView(),
 		app:      app,
 		styles:   styles,
+		delay:    model.DefaultFlashDelay,
 	}
 	s.SetTextAlign(tview.AlignCenter)
 	s.SetTextColor(styles.FgColor())
@@ -53,6 +56,11 @@ func (s *StatusIndicator) SetPermanent(info string) {
 	s.SetText(info)
 }
 
+// FlashDelay reports the delay a message is cleared after.
+func (s *StatusIndicator) FlashDelay() time.Duration {
+	return s.delay
+}
+
 // Reset clears out the logo view and resets colors.
 func (s *StatusIndicator) Reset() {
 	s.Clear()
@@ -61,21 +69,22 @@ func (s *StatusIndicator) Reset() {
 
 // Err displays a log error state.
 func (s *StatusIndicator) Err(msg string) {
-	s.update(msg, "orangered")
+	s.update(msg, model.FlashErr)
 }
 
 // Warn displays a log warning state.
 func (s *StatusIndicator) Warn(msg string) {
-	s.update(msg, "mediumvioletred")
+	s.update(msg, model.FlashWarn)
 }
 
 // Info displays a log info state.
 func (s *StatusIndicator) Info(msg string) {
-	s.update(msg, "lawngreen")
+	s.update(msg, model.FlashInfo)
 }
 
-func (s *StatusIndicator) update(msg, c string) {
-	s.setText(fmt.Sprintf("[%s::b] <%s> ", c, msg))
+func (s *StatusIndicator) update(msg string, lvl model.FlashLevel) {
+	c := levelColor(lvl, s.styles)
+	s.setText(fmt.Sprintf("[%s::b]%s", c, flashLine(lvl, s.app.Config.G1t.IsNoIcons(), msg)))
 }
 
 func (s *StatusIndicator) setText(msg string) {
@@ -84,13 +93,14 @@ func (s *StatusIndicator) setText(msg string) {
 	}
 	s.SetText(msg)
 
+	delay := s.delay
 	var ctx context.Context
 	ctx, s.cancel = context.WithCancel(context.Background())
 	go func(ctx context.Context) {
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(5 * time.Second):
+		case <-time.After(delay):
 			s.app.QueueUpdateDraw(func() {
 				s.Reset()
 			})

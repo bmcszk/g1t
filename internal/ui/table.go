@@ -7,6 +7,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 
 	"github.com/gdamore/tcell/v2"
@@ -543,7 +544,7 @@ func (t *Table) Draw(screen tcell.Screen) {
 
 // viewportChanged reports whether the cells were built for another width than the one this draw gets.
 func (t *Table) viewportChanged() bool {
-	width := t.netWidth()
+	width := t.InnerWidth()
 	if width <= 0 || width == t.builtWidth {
 		return false
 	}
@@ -562,20 +563,33 @@ func (t *Table) refit() {
 }
 
 // clipColumns ends the column the viewport cuts with g1t's own marker; left to tview, the mark inherits the cell style
-// and reads as content instead of as an edge.
+// and reads as content instead of as an edge. Every cell of that column is sized to the room the draw keeps for it, so a
+// value the room holds whole is never marked and tview finds nothing left to cut.
 func (t *Table) clipColumns() {
-	edge, left := edgeColumn(t.columnWidths(), t.netWidth())
+	edge, left := edgeColumn(t.columnWidths(), t.InnerWidth())
 	if edge < 0 || left <= 0 {
 		return
 	}
 	mark := t.ellipsisMark()
-	for row := 1; row < t.GetRowCount(); row++ {
+	for row := range t.GetRowCount() {
 		cell := t.GetCell(row, edge)
-		if cell == nil || tview.TaggedStringWidth(cell.Text) <= left {
+		if cell == nil {
 			continue
 		}
-		cell.SetText(render.TruncateMarked(cell.Text, left, mark))
+		cell.SetText(clipText(cell.Text, left, mark))
 	}
+}
+
+// clipText sizes one cell of the cut column to the cells the viewport keeps. The trailing padding a left-aligned column
+// carries is not content: a value the room still holds keeps its whole text and no marker, and only a wider value is cut
+// and ends with the marker.
+func clipText(text string, width int, mark string) string {
+	content := strings.TrimRight(text, " ")
+	if tview.TaggedStringWidth(content) <= width {
+		return Pad(content, width)
+	}
+
+	return render.TruncateMarked(content, width, mark)
 }
 
 // columnWidths reports the widest cell of each column, which is the width the draw gives that column.
@@ -596,12 +610,25 @@ func (t *Table) columnWidths() MaxyPad {
 	return widths
 }
 
+// InnerWidth reports the cells a drawn row has, which is the room a layout of fixed columns plans against.
+func (t *Table) InnerWidth() int {
+	_, _, width, _ := t.GetInnerRect()
+
+	return width
+}
+
+// ClipText cuts one cell's text to the cells a layout gives it, ending a cut with the marker the table paints for a row
+// the viewport cuts, so a column sized by its own layout says that its text continues instead of stopping bare.
+func (t *Table) ClipText(text string, width int) string {
+	return clipText(text, width, t.ellipsisMark())
+}
+
 // TextWidth reports the widest content one column of a drawn row shows uncut, given the columns to its left: the drawn
 // row's width less each of those columns and the cell that separates them, less the padding cell every cell carries.
 // A cell sized against it survives the draw whole, so its text is never clipped.
 func (t *Table) TextWidth(gutter ...int) int {
 	widths := t.columnWidths()
-	_, _, row, _ := t.GetInnerRect()
+	row := t.InnerWidth()
 	for _, col := range gutter {
 		if col < 0 || col >= len(widths) {
 			continue
@@ -627,13 +654,6 @@ func edgeColumn(widths MaxyPad, netWidth int) (col, left int) {
 	}
 
 	return -1, 0
-}
-
-// netWidth reports the cells the draw has for columns: the inner width, since the column grid is drawn inside it.
-func (t *Table) netWidth() int {
-	_, _, width, _ := t.GetInnerRect()
-
-	return width
 }
 
 // ellipsisMark returns the marker a clipped row ends with, tagged so it renders in its own color.

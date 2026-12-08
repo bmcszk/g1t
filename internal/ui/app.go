@@ -43,7 +43,7 @@ func NewApp(cfg *config.Config, _ string) *App {
 
 	a.views = map[string]tview.Primitive{
 		"menu":   NewMenu(a.Styles),
-		"logo":   NewLogo(a.Styles),
+		"logo":   NewLogo(&a, a.Styles),
 		"prompt": NewPrompt(&a, a.Config.G1t.IsNoIcons(), a.Styles),
 		"crumbs": NewCrumbs(a.Styles),
 	}

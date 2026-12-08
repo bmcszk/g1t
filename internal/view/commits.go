@@ -35,6 +35,15 @@ const (
 	colOrdinal = "ORDINAL"
 )
 
+// Task ranks order this view's menu and help column: what reads the history leads, then the copy pair, then the load
+// control. The rebase family carries no rank of its own because the danger cluster ends every listing.
+const (
+	commitsRankRead = iota + 1
+	commitsRankCopy
+	commitsRankPaste
+	commitsRankLoad
+)
+
 // Commits represents the repository history view; it is the g1t home view.
 type Commits struct {
 	ResourceViewer
@@ -86,16 +95,15 @@ func (c *Commits) Start() {
 
 func (c *Commits) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
-		ui.KeyZ:        ui.NewKeyAction("Stop Loading", c.stopLoadCmd, true),
-		ui.KeyT:        ui.NewKeyAction("View Tree", c.treeCmd, true),
-		ui.KeyE:        ui.NewKeyAction("Rebase From Here", c.rebaseCmd, true),
-		ui.KeyI:        ui.NewKeyAction("Rebase From Here", c.rebaseCmd, true),
-		ui.KeyShiftS:   ui.NewKeyAction("Autosquash From Here", c.autosquashCmd, true),
-		ui.KeyShiftC:   ui.NewKeyAction("Copy For Cherry-pick", c.cherryCopyCmd, true),
-		ui.KeyShiftV:   ui.NewKeyAction("Cherry-pick Paste", c.cherryPasteCmd, true),
-		ui.KeyShiftT:   ui.NewKeyAction("Revert", c.revertCmd, true),
-		ui.KeyG:        ui.NewKeyAction("Reset", c.resetMenuCmd, true),
-		tcell.KeyEnter: ui.NewKeyAction("View Commit (full message)", c.enterCmd, true),
+		ui.KeyZ:        keyActionTask(commitsRankLoad, "Stop Loading", c.stopLoadCmd),
+		ui.KeyT:        keyActionTask(commitsRankRead, "View Tree", c.treeCmd),
+		ui.KeyShiftC:   keyActionTask(commitsRankCopy, "Copy For Cherry-pick", c.cherryCopyCmd),
+		ui.KeyShiftV:   keyActionTask(commitsRankPaste, "Cherry-pick Paste", c.cherryPasteCmd),
+		ui.KeyShiftD:   keyActionDanger("Rebase From Here", c.rebaseCmd),
+		ui.KeyShiftF:   keyActionDanger("Autosquash From Here", c.autosquashCmd),
+		ui.KeyShiftG:   keyActionDanger("Revert", c.revertCmd),
+		ui.KeyShiftH:   keyActionDanger("Reset", c.resetMenuCmd),
+		tcell.KeyEnter: keyActionTask(commitsRankRead, "View Commit (full message)", c.enterCmd),
 	})
 }
 
@@ -342,6 +350,7 @@ func (c *Commits) load() {
 		return
 	}
 	c.GetTable().SetColorerFn(commitRenderer(page, lanes, c.GetTable().GetViewSetting()).ColorerFunc())
+	c.GetTable().Extras = titleExtras(titleRepo, "", c.path, "")
 	c.model.Update(c.tableData(events))
 	c.draw()
 }

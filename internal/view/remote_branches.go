@@ -81,8 +81,8 @@ func (r *RemoteBranches) bindKeys(aa *ui.KeyActions) {
 		tcell.KeyEnter: ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
 		ui.KeyX:        ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
 		ui.KeyF:        ui.NewKeyAction("Fetch", r.fetchCmd, true),
-		ui.KeyShiftF:   ui.NewKeyAction("Prune", r.pruneCmd, true),
 		ui.KeyU:        ui.NewKeyAction("Set Upstream", r.upstreamCmd, true),
+		ui.KeyShiftD:   keyActionDanger("Prune", r.pruneCmd),
 	})
 }
 
@@ -176,7 +176,7 @@ func (r *RemoteBranches) load() {
 		return
 	}
 	r.byName = indexRows(rows, func(row dao.BranchRow) string { return row.Name })
-	r.GetTable().Extras = r.remote
+	r.GetTable().Extras = titleExtras(titleRepo, "", r.remote, "")
 	paint(r.GetTable(), r.model, branchTable(remoteBranchesCmd, r.path, events))
 }
 

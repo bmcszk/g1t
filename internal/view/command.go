@@ -4,18 +4,15 @@
 package view
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"log/slog"
-	"os"
 	"regexp"
 	"runtime/debug"
 	"strings"
 	"sync"
 
 	"github.com/bmcszk/g1t/internal/dao"
-	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/resource"
 	"github.com/bmcszk/g1t/internal/slogs"
@@ -56,6 +53,11 @@ const (
 	// outsideRepoHome is where a bare start lands outside a repository: no git view can read anything there, and the
 	// help screen still renders.
 	outsideRepoHome = string(helpCmdName)
+
+	friendlyNoRepoMsg = "not a git repository, showing help"
+
+	// friendlyNoGitMsg names the more fundamental reason a session cannot read a repo: git itself is absent.
+	friendlyNoGitMsg = "git binary not found in PATH, g1t needs git"
 )
 
 // gitCommand is one line of the static command table: an address and the words that reach it.
@@ -92,14 +94,15 @@ func (c *Command) AliasesFor(gvr resource.GVR) []string {
 }
 
 // gitCommands is the static command table: every git address with the words that reach it. The short forms stay clear
-// of the aliases still shipped in aliases.yaml (dp, sec, jo, cr, crb, ro, rb, np) and of the interpreter words.
+// of the aliases still shipped in aliases.yaml (dp, sec, jo, cr, crb, ro, np) and of the interpreter words. `rb` left
+// that shipped list by the owner's order, so the remote-branches view answers to it here.
 func gitCommands() []gitCommand {
 	return []gitCommand{
 		{gvr: commitCmd, names: []string{commitShortCmd, "c", "log"}},
 		{gvr: statusCmd, names: []string{statusShortCmd, "st"}},
 		{gvr: branchesCmd, names: []string{branchesShortCmd, "b"}},
 		{gvr: remotesCmd, names: []string{remotesShortCmd}},
-		{gvr: remoteBranchesCmd, names: []string{remoteBranchesShortCmd}},
+		{gvr: remoteBranchesCmd, names: []string{remoteBranchesShortCmd, "rb"}},
 		{gvr: tagsCmd, names: []string{tagsShortCmd, "t"}},
 		{gvr: stashesCmd, names: []string{stashesShortCmd, "s", "stash"}},
 		{gvr: reflogCmd, names: []string{reflogShortCmd, "rl"}},
@@ -200,6 +203,9 @@ func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 
 // xrayCmd opens the commit DAG, or one path's commit history when the argument names a tracked path.
 func (c *Command) xrayCmd(p *cmd.Interpreter, pushCmd bool) error {
+	if c.app.GitMissing() || c.app.RepoPath() == "" {
+		return c.landOutsideARepo()
+	}
 	arg, ok := p.TopicArg()
 	if !ok {
 		arg = ""
@@ -223,6 +229,10 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 	}
 	if comd != nil {
 		p.Merge(comd)
+	}
+
+	if gvr.IsGit() && (c.app.GitMissing() || c.app.RepoPath() == "") {
+		return c.landOutsideARepo()
 	}
 
 	if gvr.IsGit() {
@@ -297,26 +307,34 @@ func (c *Command) switchNamespace(p *cmd.Interpreter, gvr resource.GVR) error {
 	return nil
 }
 
-// homeCmd picks the view a bare start lands on: the repository history when the session sits in a repo, the
-// directory browser otherwise.
+// homeCmd picks the view a bare start lands on: the repository history when the session reads a repo, the help screen
+// otherwise. A session that cannot read a repo never builds a git view.
 func (c *Command) homeCmd() string {
-	if c.inRepo() {
-		return commitShortCmd
-	}
-	c.app.Flash().Warn("not a git repository, showing help")
+	if c.app.GitMissing() || c.app.RepoPath() == "" {
+		c.warnNoGitView()
 
-	return outsideRepoHome
+		return outsideRepoHome
+	}
+
+	return commitShortCmd
 }
 
-// inRepo reports whether the working directory sits inside a worktree.
-func (*Command) inRepo() bool {
-	wd, err := os.Getwd()
-	if err != nil {
-		return false
-	}
-	_, err = git.OpenWorktree(context.Background(), wd)
+// warnNoGitView flashes the one message a session that cannot read a repo gets. A missing git binary outranks a missing
+// repository: no repo can be read without it, so the same landing names the more fundamental reason.
+func (c *Command) warnNoGitView() {
+	if c.app.GitMissing() {
+		c.app.Flash().Warn(friendlyNoGitMsg)
 
-	return err == nil
+		return
+	}
+	c.app.Flash().Warn(friendlyNoRepoMsg)
+}
+
+// landOutsideARepo shows that message and opens the help screen, so no git view loader resolves an empty worktree.
+func (c *Command) landOutsideARepo() error {
+	c.warnNoGitView()
+
+	return c.app.inject(NewHelp(c.app), true)
 }
 
 // defaultCmd opens the session home view; being inside a repository is the one thing that outranks the

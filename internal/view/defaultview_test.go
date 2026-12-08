@@ -12,6 +12,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/model"
+	"github.com/bmcszk/g1t/internal/view/cmd"
 )
 
 func TestHomeCmd_SelectsTheCommitsViewInsideARepository(t *testing.T) {
@@ -81,6 +83,124 @@ func TestDefaultCmd_LandsOnTheHelpScreenOutsideARepository(t *testing.T) {
 	require.NotNil(t, a.Content.Current())
 	assert.Equal(t, string(helpCmdName), a.Content.Current().Name())
 	assert.Contains(t, a.Flash().Last().Text, "not a git repository")
+}
+
+func TestDefaultCmd_NonRepoBootFlashesOnlyTheFriendlyMessage(t *testing.T) {
+	// given
+	t.Chdir(t.TempDir())
+	a := newViewApp(t)
+
+	// when
+	require.NoError(t, a.command.defaultCmd(true))
+
+	// then
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	last := a.Flash().Last()
+	assert.Equal(t, model.FlashWarn, last.Level)
+	assert.Equal(t, friendlyNoRepoMsg, last.Text)
+}
+
+func TestDefaultCmd_LandsOnTheHelpScreenWhenGitIsMissing(t *testing.T) {
+	// given a repository this session cannot read, because no git executable answers
+	t.Chdir(buildCommitRepo(t, 2))
+	a := newViewAppWithGit(t, missingGitBinary, nil)
+
+	// when
+	require.NoError(t, a.command.defaultCmd(true))
+
+	// then
+	require.NotNil(t, a.Content.Current())
+	assert.Equal(t, string(helpCmdName), a.Content.Current().Name())
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	last := a.Flash().Last()
+	assert.Equal(t, model.FlashWarn, last.Level)
+	assert.Equal(t, friendlyNoGitMsg, last.Text)
+}
+
+func TestDefaultCmd_NamesTheMissingGitOverTheMissingRepository(t *testing.T) {
+	// given a directory outside any repository and a session without a git executable
+	t.Chdir(t.TempDir())
+	a := newViewAppWithGit(t, missingGitBinary, nil)
+
+	// when
+	require.NoError(t, a.command.defaultCmd(true))
+
+	// then the missing git binary is the more fundamental reason, so it names itself
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	assert.Equal(t, friendlyNoGitMsg, a.Flash().Last().Text)
+}
+
+func TestHomeCmd_LandsOnHelpWithoutTouchingTheRepositoryWhenGitIsMissing(t *testing.T) {
+	// given
+	t.Chdir(buildCommitRepo(t, 2))
+	a := newViewAppWithGit(t, missingGitBinary, nil)
+
+	// when
+	home := a.command.homeCmd()
+
+	// then
+	assert.Equal(t, outsideRepoHome, home)
+	assert.Empty(t, a.RepoPath(), "no worktree can be resolved without git")
+}
+
+func TestGitViewWithoutGit_LandsOnTheHelpScreen(t *testing.T) {
+	// given
+	t.Chdir(buildCommitRepo(t, 2))
+	a := newViewAppWithGit(t, missingGitBinary, nil)
+
+	// when
+	require.NoError(t, a.command.run(cmd.NewInterpreter(commitShortCmd), "", true, true))
+
+	// then
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	assert.Equal(t, friendlyNoGitMsg, a.Flash().Last().Text)
+}
+
+func TestGitViewOutsideARepository_LandsOnTheHelpScreen(t *testing.T) {
+	// given
+	t.Chdir(t.TempDir())
+	a := newViewApp(t)
+
+	// when
+	require.NoError(t, a.command.run(cmd.NewInterpreter(commitShortCmd), "", true, true))
+
+	// then
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	last := a.Flash().Last()
+	assert.Equal(t, model.FlashWarn, last.Level)
+	assert.Equal(t, friendlyNoRepoMsg, last.Text)
+}
+
+func TestXrayOutsideARepository_LandsOnTheHelpScreen(t *testing.T) {
+	// given
+	t.Chdir(t.TempDir())
+	a := newViewApp(t)
+
+	// when
+	require.NoError(t, a.command.run(cmd.NewInterpreter("xray"), "", true, true))
+
+	// then
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	last := a.Flash().Last()
+	assert.Equal(t, model.FlashWarn, last.Level)
+	assert.Equal(t, friendlyNoRepoMsg, last.Text)
+}
+
+func TestDirCmd_FromOutsideARepositoryLoadsTheRepositoryViews(t *testing.T) {
+	// given
+	repo := buildCommitRepo(t, 2)
+	t.Chdir(t.TempDir())
+	a := newViewApp(t)
+	require.NoError(t, a.command.defaultCmd(true))
+
+	// when
+	require.NoError(t, a.command.run(cmd.NewInterpreter(string(dirCmd)+" "+repo), "", true, true))
+
+	// then
+	commits, ok := a.Content.Current().(*Commits)
+	require.True(t, ok)
+	assert.Equal(t, 3, commits.GetTable().GetRowCount())
+	assert.Equal(t, model.FlashInfo, a.Flash().Last().Level)
 }
 
 func TestCommitsViewIsRegistered(t *testing.T) {

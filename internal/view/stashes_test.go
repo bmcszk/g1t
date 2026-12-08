@@ -88,7 +88,7 @@ func TestStashes_DropDeclinedKeepsTheEntry(t *testing.T) {
 	v.GetTable().Select(1, 0)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Equal(t, 1, stashCount(t, dir))
@@ -104,7 +104,7 @@ func TestStashes_DropRemovesTheEntry(t *testing.T) {
 	v.GetTable().Select(1, 0)
 
 	// when
-	pressKey(t, v.Actions(), ui.KeyD)
+	pressKey(t, v.Actions(), ui.KeyShiftD)
 
 	// then
 	assert.Zero(t, stashCount(t, dir))

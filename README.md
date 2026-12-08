@@ -85,20 +85,25 @@ forms.
 `space` marks a row, `Ctrl-Space` marks a range, `Ctrl-\` clears the marks.
 The views below that bind `space` to their primary action drop marking.
 
+Every key that can destroy work needs a `Shift` modifier and asks for a
+confirmation on top: the keys sit together as one `Shift-D` … `Shift-H` cluster,
+the menu marks them with `!`, and the cluster is the same region in every view.
+No bare letter destroys anything.
+
 ### Per view
 
 | View | Keys |
 |------|------|
-| Commits | `Enter` view the commit · `t` its file tree · `e` `i` rebase from here · `Shift-S` autosquash from here · `Shift-C` copy for cherry-pick · `Shift-V` paste cherry-pick · `Shift-T` revert · `g` reset menu |
-| Status | `space` `u` stage or unstage · `a` stage all · `d` discard · `c` commit · `Shift-A` amend · `s` stash · `m` merge and rebase menu · `r` resolve conflicts · `Shift-R` undo a resolution · `Enter` view the diff |
+| Commits | `Enter` view the commit · `t` its file tree · `Shift-D` rebase from here · `Shift-F` autosquash from here · `Shift-C` copy for cherry-pick · `Shift-V` paste cherry-pick · `Shift-G` revert · `Shift-H` reset menu |
+| Status | `space` `u` stage or unstage · `a` stage all · `Shift-D` discard · `c` commit · `Shift-E` amend · `s` stash · `m` merge and rebase menu · `r` resolve conflicts · `Shift-R` undo a resolution · `Enter` view the diff |
 | Diff | `Left` `Right` previous, next hunk · `space` stage or unstage · `v` range select · `a` hunk or line mode · `[` `]` less, more context · `w` word diff · `Shift-W` ignore whitespace · `t` staged or unstaged · `s` side by side · `l` wrap lines · `x` the focused line in full |
-| Branches | `space` checkout (a remote row checks out its upstream twin) · `n` new branch · `d` delete · `Shift-R` rename · `u` set upstream · `Shift-M` merge into the current branch |
-| Remotes | `Enter` that remote's branches · `f` fetch · `p` push · `Shift-F` prune |
-| Remote branches | `space` check the branch out (creates the local twin) · `f` fetch · `Shift-F` prune (asks to type "prune") · `u` set upstream |
-| Worktrees | `Enter` switch to the worktree · `a` add · `d` remove · `p` prune |
-| Tags | `space` checkout · `n` new tag · `d` delete · `p` push |
-| Stashes | `space` apply · `g` pop · `d` drop · `n` branch from the stash |
-| Reflog | `space` checkout · `r` reset --hard |
+| Branches | `space` checkout (a remote row checks out its upstream twin) · `n` new branch · `Shift-D` delete · `Shift-R` rename · `u` set upstream · `Shift-M` merge into the current branch |
+| Remotes | `Enter` that remote's branches · `f` fetch · `p` push · `Shift-D` prune |
+| Remote branches | `space` check the branch out (creates the local twin) · `f` fetch · `Shift-D` prune (asks to type "prune") · `u` set upstream |
+| Worktrees | `Enter` switch to the worktree · `a` add · `Shift-D` remove · `Shift-E` prune |
+| Tags | `space` checkout · `n` new tag · `Shift-D` delete · `p` push |
+| Stashes | `space` apply · `g` pop · `Shift-D` drop · `n` branch from the stash |
+| Reflog | `space` checkout · `Shift-D` reset --hard |
 | Tree | `Enter` open the directory or the file |
 | Blob | `Enter` blame the file · `l` wrap lines · `x` the focused line in full |
 | Blame | `Enter` view the commit |

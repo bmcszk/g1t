@@ -28,6 +28,9 @@ type (
 		Plugin    bool
 		HotKey    bool
 		Dangerous bool
+		// Group ranks the hint in its view's task order; hints sharing a rank read as one block, and 0 leaves the hint
+		// ungrouped, listed behind the ranked blocks.
+		Group int
 		// Applies gates the hint listing on state that belongs to the view instance; nil always applies.
 		Applies func() bool
 	}
@@ -226,6 +229,7 @@ func (a *KeyActions) hints(keep func(KeyAction) bool) model.MenuHints {
 				model.MenuHint{
 					Mnemonic:    name,
 					Description: a.actions[k].Description,
+					Group:       a.actions[k].Opts.Group,
 					Visible:     a.actions[k].Opts.Visible,
 					Dangerous:   a.actions[k].Opts.Dangerous,
 				},

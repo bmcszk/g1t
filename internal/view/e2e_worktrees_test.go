@@ -62,7 +62,7 @@ func TestRecorded_WorktreesAddSwitchAndRemove(t *testing.T) {
 		return viewer.GetTable().GetTitle()
 	})
 	assert.Contains(t, title, "git/commits(")
-	assert.Contains(t, title, added)
+	assert.Contains(t, title, filepath.Base(added))
 	assert.Equal(t, "added", branchOf(e.t, added))
 
 	// when the same view, opened from the new worktree, switches the session back to the repository it came from
@@ -81,7 +81,7 @@ func TestRecorded_WorktreesAddSwitchAndRemove(t *testing.T) {
 	e.awaitView(string(worktreesCmd))
 	e.awaitRows(3)
 	awaitSelectedWorktree(e, added)
-	e.Run(runeEvent(ui.KeyD))
+	e.Run(runeEvent(ui.KeyShiftD))
 	e.awaitDialog()
 	e.Run(keyEvent(tcell.KeyTab), keyEvent(tcell.KeyEnter))
 

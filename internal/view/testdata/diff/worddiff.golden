@@ -10,7 +10,7 @@
  |  | +++ b/a.txt
 1 | 1 | @@ -1,5 +1,5 @@
 1 | 1 | line01
-2 | 2 | [-line02-]{+LINE02+}
+2 | 2 | [red]line02[-][green]LINE02[-]
 3 | 3 | line03
 4 | 4 | line04
 5 | 5 | line05
@@ -18,7 +18,7 @@
 12 | 12 | line12
 13 | 13 | line13
 14 | 14 | line14
-15 | 15 | [-line15-]{+LINE15+}
+15 | 15 | [red]line15[-][green]LINE15[-]
 16 | 16 | line16
 17 | 17 | line17
 18 | 18 | line18
@@ -28,4 +28,4 @@
  |  | +++ b/b.txt
 1 | 1 | @@ -1,2 +1,2 @@
 1 | 1 | one
-2 | 2 | [-two-]{+TWO+}
+2 | 2 | [red]two[-][green]TWO[-]

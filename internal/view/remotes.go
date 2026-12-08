@@ -80,7 +80,7 @@ func (r *Remotes) bindKeys(aa *ui.KeyActions) {
 		ui.KeyX:        ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
 		ui.KeyF:        ui.NewKeyAction("Fetch", r.fetchCmd, true),
 		ui.KeyP:        ui.NewKeyAction("Push", r.pushCmd, true),
-		ui.KeyShiftF:   ui.NewKeyAction("Prune", r.pruneCmd, true),
+		ui.KeyShiftD:   keyActionDanger("Prune", r.pruneCmd),
 	})
 }
 
@@ -211,6 +211,7 @@ func (r *Remotes) load() {
 		return
 	}
 	r.keepRows(events, rows)
+	r.GetTable().Extras = titleExtras(titleRepo, "", r.path, "")
 	r.model.Update(r.tableData(events))
 	r.draw()
 }

@@ -21,6 +21,17 @@ import (
 
 const branchesCmd resource.GVR = "git/branches"
 
+// Task ranks order this view's menu and help column: working a branch out of the list, creating one, renaming it,
+// pointing it at an upstream, then merging into it. Delete carries no rank because the danger cluster ends every listing.
+const (
+	branchesRankCheckout = iota + 1
+	branchesRankRead
+	branchesRankCreate
+	branchesRankRename
+	branchesRankUpstream
+	branchesRankMerge
+)
+
 // Branches represents the local and remote branches of one worktree.
 type Branches struct {
 	ResourceViewer
@@ -74,13 +85,13 @@ func (b *Branches) bindKeys(aa *ui.KeyActions) {
 	// whole row, which is where the clipped subject and the upstream walk stay readable.
 	aa.Delete(ui.KeySpace, tcell.KeyEnter)
 	aa.Bulk(ui.KeyMap{
-		ui.KeySpace:    ui.NewKeyAction("Checkout", b.checkoutCmd, true),
-		tcell.KeyEnter: ui.NewKeyAction("Expand (full row)", b.expandCmd, true),
-		ui.KeyN:        ui.NewKeyAction("New Branch", b.createCmd, true),
-		ui.KeyD:        keyActionDanger("Delete", b.deleteCmd),
-		ui.KeyShiftR:   ui.NewKeyAction("Rename", b.renameCmd, true),
-		ui.KeyU:        ui.NewKeyAction("Set Upstream", b.upstreamCmd, true),
-		ui.KeyShiftM:   ui.NewKeyAction("Merge Into Current", b.mergeCmd, true),
+		ui.KeySpace:    keyActionTask(branchesRankCheckout, "Checkout", b.checkoutCmd),
+		tcell.KeyEnter: keyActionTask(branchesRankRead, "Expand (full row)", b.expandCmd),
+		ui.KeyN:        keyActionTask(branchesRankCreate, "New Branch", b.createCmd),
+		ui.KeyU:        keyActionTask(branchesRankUpstream, "Set Upstream", b.upstreamCmd),
+		ui.KeyShiftD:   keyActionDanger("Delete", b.deleteCmd),
+		ui.KeyShiftM:   keyActionTask(branchesRankMerge, "Merge Into Current", b.mergeCmd),
+		ui.KeyShiftR:   keyActionTask(branchesRankRename, "Rename", b.renameCmd),
 	})
 }
 

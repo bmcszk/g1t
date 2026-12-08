@@ -72,7 +72,7 @@ func (r *Reflog) bindKeys(aa *ui.KeyActions) {
 	aa.Bulk(ui.KeyMap{
 		ui.KeySpace:    ui.NewKeyAction("Checkout", r.checkoutCmd, true),
 		tcell.KeyEnter: ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
-		ui.KeyR:        keyActionDanger("Reset --hard", r.resetCmd),
+		ui.KeyShiftD:   keyActionDanger("Reset --hard", r.resetCmd),
 	})
 }
 
@@ -140,7 +140,7 @@ func (r *Reflog) load() {
 		return
 	}
 	r.byRef = indexRows(rows, func(row dao.ReflogRow) string { return row.Ref })
-	r.GetTable().Extras = r.path
+	r.GetTable().Extras = titleExtras(titleRepo, "", r.path, "")
 	paint(r.GetTable(), r.model, data)
 }
 
