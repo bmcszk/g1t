@@ -1647,6 +1647,21 @@ func drawnInkEnd(t *testing.T, screen tcell.SimulationScreen, table *Table, widt
 	return 0, 0
 }
 
+func TestDiff_ToggleCycleKeepsTheCursorInEveryOrder(t *testing.T) {
+	// given a view per toggle order, each parked on the second hunk header
+	for _, order := range diffToggleOrders() {
+		v, header := launchCycleDiff(t, 1)
+
+		for step, key := range order.keys {
+			// when the next toggle of the order is pressed
+			pressDiffKey(t, v, key)
+
+			// then the cursor still stands on the hunk header it was parked on, in the combined layout as in any other
+			assert.Containsf(t, diffCursorRow(t, v), header, "%s step %d (%s)", order.name, step+1, tcell.KeyNames[key])
+		}
+	}
+}
+
 func TestDiff_WordDiffToggleKeepsTheCursorOnTheSameHunk(t *testing.T) {
 	// given the three hunk patch, with the cursor on the last hunk header
 	v, header := launchCycleDiff(t, 2)
