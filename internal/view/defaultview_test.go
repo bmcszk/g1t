@@ -103,7 +103,7 @@ func TestDefaultCmd_NonRepoBootFlashesOnlyTheFriendlyMessage(t *testing.T) {
 func TestDefaultCmd_LandsOnTheHelpScreenWhenGitIsMissing(t *testing.T) {
 	// given a repository this session cannot read, because no git executable answers
 	t.Chdir(buildCommitRepo(t, 2))
-	a := newViewAppWithGit(t, missingGitBinary)
+	a := newViewAppWithGit(t, missingGitBinary, nil)
 
 	// when
 	require.NoError(t, a.command.defaultCmd(true))
@@ -120,7 +120,7 @@ func TestDefaultCmd_LandsOnTheHelpScreenWhenGitIsMissing(t *testing.T) {
 func TestDefaultCmd_NamesTheMissingGitOverTheMissingRepository(t *testing.T) {
 	// given a directory outside any repository and a session without a git executable
 	t.Chdir(t.TempDir())
-	a := newViewAppWithGit(t, missingGitBinary)
+	a := newViewAppWithGit(t, missingGitBinary, nil)
 
 	// when
 	require.NoError(t, a.command.defaultCmd(true))
@@ -133,7 +133,7 @@ func TestDefaultCmd_NamesTheMissingGitOverTheMissingRepository(t *testing.T) {
 func TestHomeCmd_LandsOnHelpWithoutTouchingTheRepositoryWhenGitIsMissing(t *testing.T) {
 	// given
 	t.Chdir(buildCommitRepo(t, 2))
-	a := newViewAppWithGit(t, missingGitBinary)
+	a := newViewAppWithGit(t, missingGitBinary, nil)
 
 	// when
 	home := a.command.homeCmd()
@@ -146,7 +146,7 @@ func TestHomeCmd_LandsOnHelpWithoutTouchingTheRepositoryWhenGitIsMissing(t *test
 func TestGitViewWithoutGit_LandsOnTheHelpScreen(t *testing.T) {
 	// given
 	t.Chdir(buildCommitRepo(t, 2))
-	a := newViewAppWithGit(t, missingGitBinary)
+	a := newViewAppWithGit(t, missingGitBinary, nil)
 
 	// when
 	require.NoError(t, a.command.run(cmd.NewInterpreter(commitShortCmd), "", true, true))

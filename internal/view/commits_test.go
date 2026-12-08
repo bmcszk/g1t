@@ -669,13 +669,13 @@ func newViewAppWith(t *testing.T, tune func(*config.Config)) *App {
 
 // newViewAppWithGit boots the app for the named git executable, which a test names to boot a session without git; the
 // empty name keeps the session's own default. The resolution lives for the process, so the real binary goes back after.
-func newViewAppWithGit(t *testing.T, gitBinary string, tune ...func(*config.Config)) *App {
+func newViewAppWithGit(t *testing.T, gitBinary string, tune func(*config.Config)) *App {
 	t.Helper()
 	dir := t.TempDir()
 	config.AppConfigDir, config.AppContextsDir = dir, dir
 	cfg := config.NewConfig()
-	if len(tune) > 0 && tune[0] != nil {
-		tune[0](cfg)
+	if tune != nil {
+		tune(cfg)
 	}
 	a := NewApp(cfg)
 	if gitBinary != "" {
