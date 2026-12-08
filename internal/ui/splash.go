@@ -28,7 +28,8 @@ var LogoSmall = []string{
 	`(__|__)    \__/`,
 }
 
-// LogoBig is the splash page's art: the same six rows, which the splash lays out right-aligned (g1t-1gnc).
+// LogoBig is the splash page's art: the same six rows, which the splash lays out as one grid flush right (g1t-1gnc,
+// g1t-zy05).
 var LogoBig = slices.Clone(LogoSmall)
 
 // Splash represents a splash screen.
@@ -69,24 +70,25 @@ func menuBand(styles *config.Styles) *tview.Box {
 }
 
 func (*Splash) layoutLogo(t *tview.TextView, styles *config.Styles) {
-	logo := strings.Join(rightAlignedArt(LogoBig), fmt.Sprintf("\n[%s::b]", styles.Body().LogoColor))
+	logo := strings.Join(artGrid(LogoBig), fmt.Sprintf("\n[%s::b]", styles.Body().LogoColor))
 	_, _ = fmt.Fprintf(t, "%s[%s::b]%s\n",
 		strings.Repeat("\n", 2),
 		styles.Body().LogoColor,
 		logo)
 }
 
-// rightAlignedArt pads every art row on the LEFT to the block's widest row: the owner ordered the art flush against the
-// right edge with no whitespace after it (g1t-1gnc, 2026-12-07), and a row-padded rectangle is what keeps the right edge
-// flush once the view places the block. Both the splash and the header render it.
-func rightAlignedArt(art []string) []string {
-	rows := make([]string, len(art))
+// artGrid pads every art row on the RIGHT to the grid's own width: the owner's art is one rigid rectangle whose rows
+// keep their own glyph columns (g1t-zy05, 2026-12-08), and the views anchor that rectangle flush right. Padding on the
+// left instead would move each row by its own raggedness and break the drawing (the g1t-1gnc shape).
+func artGrid(art []string) []string {
 	width := 0
 	for _, row := range art {
 		width = max(width, runewidth.StringWidth(row))
 	}
+
+	rows := make([]string, len(art))
 	for i, row := range art {
-		rows[i] = strings.Repeat(" ", width-runewidth.StringWidth(row)) + row
+		rows[i] = row + strings.Repeat(" ", width-runewidth.StringWidth(row))
 	}
 
 	return rows

@@ -157,7 +157,7 @@ func (l *Logo) statusLine(lvl model.FlashLevel, msg string) string {
 
 func (l *Logo) refreshLogo(c config.Color) {
 	l.logo.Clear()
-	lines := rightAlignedArt(l.lines)
+	lines := artGrid(l.lines)
 	for i, s := range lines {
 		_, _ = fmt.Fprintf(l.logo, "[%s::b]%s", c, tview.Escape(s))
 		if i+1 < len(lines) {

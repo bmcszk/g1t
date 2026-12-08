@@ -28,23 +28,35 @@ const expectedCatArt = ` /\_/\      /\
 |  |  |   \ |  /
 (__|__)    \__/`
 
-// rightAlignedArt is what both surfaces render (g1t-1gnc, 2026-12-07): every row padded on the LEFT to the block's
-// widest row, so the block's right edge is flush and no row carries a space past its last glyph.
-func rightAlignedArt(art string) []string {
+// artGrid is the owner's art as one rigid grid (g1t-zy05, 2026-12-08): every row verbatim, padded on the RIGHT to the
+// grid's own width, so the internal spacing survives and the block has a straight right edge.
+func artGrid(art string) []string {
 	lines := strings.Split(art, "\n")
-	width := 0
-	for _, line := range lines {
-		width = max(width, runewidth.StringWidth(line))
-	}
+	width := artGridWidth(lines)
 	for i, line := range lines {
-		lines[i] = strings.Repeat(" ", width-runewidth.StringWidth(line)) + line
+		lines[i] = line + strings.Repeat(" ", width-runewidth.StringWidth(line))
 	}
 
 	return lines
 }
 
+// artGridWidth is the grid's own width: the widest of the owner's rows, which every other row is padded to.
+func artGridWidth(lines []string) int {
+	width := 0
+	for _, line := range lines {
+		width = max(width, runewidth.StringWidth(line))
+	}
+
+	return width
+}
+
+// leadingSpaces counts the blank cells before a row's first glyph: the column the owner drew that row's glyphs at.
+func leadingSpaces(row string) int {
+	return runewidth.StringWidth(row) - runewidth.StringWidth(strings.TrimLeft(row, " "))
+}
+
 func expectedLogoText(color string) string {
-	lines := rightAlignedArt(expectedCatArt)
+	lines := artGrid(expectedCatArt)
 	for i := range lines {
 		lines[i] = "[" + color + "::b]" + lines[i]
 	}
@@ -64,8 +76,9 @@ func TestLogoArt_BothSizesCarryTheOwnersCat(t *testing.T) {
 	assert.Equal(t, want, ui.LogoBig, "splash art")
 }
 
-// TestLogoArtHugsTheRightEdge pins the owner's right-alignment order for the header (g1t-1gnc, 2026-12-07): the art
-// column is the last block of the header, so a flush right edge means the terminal's own right edge.
+// TestLogoArtHugsTheRightEdge pins the owner's right-anchoring order for the header (g1t-1gnc, 2026-12-07; restated
+// for the rigid grid in g1t-zy05): the art column is the last block of the header, so the grid's right edge is the
+// footprint's last column, with nothing after it.
 func TestLogoArtHugsTheRightEdge(t *testing.T) {
 	// given a header logo on its fixed footprint
 	screen := tcell.NewSimulationScreen("UTF-8")
@@ -78,28 +91,58 @@ func TestLogoArtHugsTheRightEdge(t *testing.T) {
 	// when it draws
 	v.Draw(screen)
 
-	// then every art row ends in the footprint's last column, with nothing after it
-	for y, want := range rightAlignedArt(expectedCatArt) {
-		row := logoRow(screen, y)
-		assert.Len(t, row, ui.LogoWidth, "art row %d must reach the last column", y)
-		assert.True(t, strings.HasSuffix(row, want), "art row %d: %q", y, row)
+	// then every art row is the owner's row padded to the grid width, the grid flush against the last column
+	x0 := ui.LogoWidth - artGridWidth(strings.Split(expectedCatArt, "\n"))
+	for y, line := range artGrid(expectedCatArt) {
+		assert.Equal(t, strings.Repeat(" ", x0)+line, logoRow(screen, y), "art row %d", y)
 	}
 }
 
-// TestLogoArtCarriesNoTrailingSpace pins the other half of the same order: the alignment pads the left side, so no
-// rendered row ends in whitespace.
-func TestLogoArtCarriesNoTrailingSpace(t *testing.T) {
+// TestLogoArtKeepsTheOwnersForm pins the shape g1t-1gnc lost (g1t-zy05, 2026-12-08): each row is the owner's row
+// verbatim inside the grid, so its first glyph sits at the column the owner drew it at, measured from the grid's left
+// edge - not shifted per line by that row's own raggedness.
+func TestLogoArtKeepsTheOwnersForm(t *testing.T) {
+	// given a header logo on its fixed footprint
+	screen := tcell.NewSimulationScreen("UTF-8")
+	require.NoError(t, screen.Init())
+	defer screen.Fini()
+	screen.SetSize(ui.LogoWidth, ui.LogoArtHeight+1)
+	v := newLogoTestLogo(config.NewStyles(), true)
+	v.SetRect(0, 0, ui.LogoWidth, ui.LogoArtHeight+1)
+
+	// when it draws
+	v.Draw(screen)
+
+	// then every row's glyphs keep the owner's columns relative to the grid's left edge
+	artRows := strings.Split(expectedCatArt, "\n")
+	x0 := ui.LogoWidth - artGridWidth(artRows)
+	for y, artRow := range artRows {
+		drawn := logoRow(screen, y)[x0:]
+		assert.True(t, strings.HasPrefix(drawn, artRow), "art row %d lost its glyphs: %q", y, drawn)
+		assert.Equal(t, leadingSpaces(artRow), leadingSpaces(drawn), "art row %d shifted off its owner column", y)
+	}
+}
+
+// TestLogoArtGridStopsAtItsRightEdge replaces the g1t-1gnc no-trailing-space pin (g1t-zy05, 2026-12-08): trailing
+// spaces INSIDE the grid are the owner's form, so what must not exist is anything past the grid's right edge.
+func TestLogoArtGridStopsAtItsRightEdge(t *testing.T) {
 	// given a header logo
 	v := newLogoTestLogo(config.NewStyles(), true)
+	gridWidth := artGridWidth(strings.Split(expectedCatArt, "\n"))
 
 	// when the art text it renders is read line by line
-	// then no row carries a space past its last glyph
-	for y, line := range strings.Split(v.Logo().GetText(false), "\n") {
-		assert.Equal(t, strings.TrimRight(line, " "), line, "art row %d carries trailing whitespace", y)
+	rows := strings.Split(v.Logo().GetText(true), "\n")
+
+	// then every row stops at the grid's right edge, with nothing after it
+	require.Len(t, rows, len(artGrid(expectedCatArt)))
+	for y, row := range rows {
+		assert.Equal(t, gridWidth, runewidth.StringWidth(row), "art row %d overruns the grid's right edge", y)
 	}
+	// and the short rows keep the trailing cells that carry the shape
+	assert.True(t, strings.HasSuffix(rows[0], " "), "art row 0 lost its trailing grid cells: %q", rows[0])
 }
 
-// logoRow reads one drawn row of the header footprint back as a string with the blank tail dropped.
+// logoRow reads one drawn row of the header footprint back as a string.
 func logoRow(screen tcell.Screen, y int) string {
 	var row strings.Builder
 	for x := range ui.LogoWidth {
@@ -107,7 +150,7 @@ func logoRow(screen tcell.Screen, y int) string {
 		row.WriteRune(r)
 	}
 
-	return strings.TrimRight(row.String(), " ")
+	return row.String()
 }
 
 // TestLogoArt_FitsTheHeaderFootprint pins the measured art against the layout constants, which is what lets the header
@@ -161,19 +204,19 @@ func TestLogoRendering(t *testing.T) {
 			v.SetRect(0, 0, ui.LogoWidth, ui.LogoArtHeight+1)
 			v.SetLogo(tc.art)
 			v.Draw(screen)
-			padded := rightAlignedArt(strings.Join(tc.rows, "\n"))
-			for y, want := range padded {
-				offset := ui.LogoWidth - runewidth.StringWidth(want)
+			grid := artGrid(strings.Join(tc.rows, "\n"))
+			x0 := ui.LogoWidth - artGridWidth(strings.Split(strings.Join(tc.rows, "\n"), "\n"))
+			for y, want := range grid {
 				var row strings.Builder
 				for x := range ui.LogoWidth {
 					r, _, style, _ := screen.GetContent(x, y)
 					row.WriteRune(r)
-					if x >= offset {
+					if x >= x0 {
 						fg, _, _ := style.Decompose()
 						assert.Equal(t, config.NewStyles().Body().LogoColor.Color(), fg)
 					}
 				}
-				assert.Equal(t, strings.Repeat(" ", offset)+want, strings.TrimRight(row.String(), " "))
+				assert.Equal(t, strings.Repeat(" ", x0)+want, row.String())
 			}
 		})
 	}
@@ -195,13 +238,12 @@ func TestLogoWideRunesAndCombiningCharacters(t *testing.T) {
 		assert.Equal(t, '\u754c', r)
 		assert.Equal(t, 2, width)
 	}
-	// the row is seven columns wide - e plus its combining mark, the tab's four spaces, the wide rune - so the
-	// nineteen-cell pad puts it in the last seven columns
-	leftPad := ui.LogoWidth - 7
-	r, combining, _, _ := screen.GetContent(leftPad, 1)
+	// the row is seven columns wide - e plus its combining mark, the tab's four spaces, the wide rune - and the grid
+	// is as wide as the first row, so the padding that fills it sits on the RIGHT (g1t-zy05)
+	r, combining, _, _ := screen.GetContent(0, 1)
 	assert.Equal(t, 'e', r)
 	assert.Equal(t, []rune{'\u0301'}, combining)
-	r, _, _, _ = screen.GetContent(ui.LogoWidth-2, 1)
+	r, _, _, _ = screen.GetContent(5, 1)
 	assert.Equal(t, '\u754c', r)
 }
 
