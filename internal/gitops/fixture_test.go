@@ -286,6 +286,12 @@ func fakeGit(t *testing.T, version string) {
 	t.Setenv("G1T_FAKE_GIT_VERSION", version)
 	t.Setenv("G1T_REAL_GIT", realGit)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	_, err = git.ResolveBinary(filepath.Join(dir, "git"))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, err := git.ResolveBinary(realGit)
+		require.NoError(t, err)
+	})
 }
 
 // sideHistory builds a side branch of two commits that rewrite one file, and returns their object names oldest first.

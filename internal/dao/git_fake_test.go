@@ -11,6 +11,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/bmcszk/g1t/internal/git"
 )
 
 // fakeGit puts a recording git wrapper first on PATH; it can also answer `--version` with a made-up release.
@@ -40,6 +42,12 @@ func newFakeGit(t *testing.T, version string) *fakeGit {
 	t.Setenv("G1T_FAKE_GIT_VERSION", version)
 	t.Setenv("G1T_REAL_GIT", realGit)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	_, err = git.ResolveBinary(filepath.Join(dir, "git"))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, err := git.ResolveBinary(realGit)
+		require.NoError(t, err)
+	})
 
 	return fake
 }

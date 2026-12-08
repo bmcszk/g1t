@@ -77,6 +77,12 @@ func newProbeCounter(t *testing.T) *probeCounter {
 	t.Setenv("G1T_FAKE_GIT_LOG", logPath)
 	t.Setenv("G1T_REAL_GIT", realGit)
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+	_, err = git.ResolveBinary(filepath.Join(dir, "git"))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_, err := git.ResolveBinary(realGit)
+		require.NoError(t, err)
+	})
 
 	return &probeCounter{logPath: logPath}
 }
