@@ -96,7 +96,7 @@ type Diff struct {
 	sideKinds    map[string]render.SideKinds
 	anchor       *rowAnchor
 	paintedWrap  int
-	paintedSide  int
+	paintedSide  sidePlan
 }
 
 // diffRequest is one immutable load: the event loop owns the view state, and the loader goroutine only reads this.
@@ -554,40 +554,34 @@ func (d *Diff) unifiedTextWidth() int {
 	return max(d.GetTable().InnerWidth()-gutters-diffUnifiedSeparators-1, 0)
 }
 
-// sideTextWidth is the cells each half's text column holds at the width this draw has: the row less the two number
-// gutters and the cells between the four columns is split in half, so a long line in one half can never push the other
-// half off the row. The trimmed gutters go to the text columns.
-func (d *Diff) sideTextWidth() int {
-	room := d.GetTable().InnerWidth() - d.sideGutters() - diffSideSeparators
-
-	return max(room/2-1, 0)
+// sidePlan is the cells each half of a side-by-side row gives its text column, which is what the plan cuts a half's
+// patch line to and what the paint was made for.
+type sidePlan struct {
+	oldText int
+	newText int
 }
 
-// sideGutters is the cells the two number columns of the side-by-side layout draw with, each keeping the width of its
-// header or of the widest number it holds.
-func (d *Diff) sideGutters() int {
+// sidePlanOf plans the two halves of a row of the given width for a patch whose widest line numbers are the given ones:
+// the gutter a half's file needs comes off that half's own side, so two files that count in a different number of digits
+// still split the row in half, and what the gutters leave goes to the text columns instead of being held back for a
+// gutter the trimmed layout no longer draws.
+func sidePlanOf(inner, oldNo, newNo int) sidePlan {
+	header := render.NewDiffSide(nil).Header("")
+	oldGutter := numberGutterWidth(header[diffSideOldNoCol].Name, oldNo)
+	newGutter := numberGutterWidth(header[diffSideNewNoCol].Name, newNo)
+	// The two text columns share what the row leaves after the number gutters, the cells between the four columns, and
+	// the padding cell each text column carries; the right half takes the odd cell the row cannot split.
+	room := max(inner-oldGutter-newGutter-diffSideSeparators-2, 0)
+	newText := (room + oldGutter - newGutter + 2) / 2
+
+	return sidePlan{oldText: room - newText, newText: newText}
+}
+
+// sidePlan plans this draw's halves against the width the table has and the patch's own widest numbers.
+func (d *Diff) sidePlan() sidePlan {
 	oldNo, newNo := d.widestNumbers()
-	gutters := 0
-	for col, column := range render.NewDiffSide(nil).Header("") {
-		if col == diffSideTextCol || col == diffSideNewTextCol {
-			continue
-		}
-		gutters += numberGutterWidth(column.Name, widestSideNumber(col, oldNo, newNo))
-	}
 
-	return gutters
-}
-
-// widestSideNumber is the widest line number one column holds; the layout's other columns hold no number.
-func widestSideNumber(col, oldNo, newNo int) int {
-	switch col {
-	case diffSideOldNoCol:
-		return oldNo
-	case diffSideNewNoCol:
-		return newNo
-	default:
-		return 0
-	}
+	return sidePlanOf(d.GetTable().InnerWidth(), oldNo, newNo)
 }
 
 // widestNumbers is the widest old and new line number the patch holds, which is what a layout's number gutters must fit.
@@ -621,7 +615,7 @@ func (d *Diff) Draw(screen tcell.Screen) {
 // layoutStale reports whether the painted rows were laid out for another width than the one this draw has.
 func (d *Diff) layoutStale() bool {
 	if d.sideBySide() {
-		return d.paintedSide != d.sideTextWidth()
+		return d.paintedSide != d.sidePlan()
 	}
 
 	return d.wrapStale()
@@ -874,7 +868,7 @@ func (d *Diff) draw() {
 	}
 	table.Extras = d.subject()
 	d.paintedWrap = d.wrapWidth()
-	d.paintedSide = d.sideTextWidth()
+	d.paintedSide = d.sidePlan()
 	table.UpdateUI(table.Update(data, false), data)
 }
 
@@ -959,15 +953,15 @@ func (d *Diff) sideData() (*model1.TableData, error) {
 	return d.dataOf(diffSideHeader(), rendered), nil
 }
 
-// clippedSides fits each half's text column to the width the two halves share, cutting a longer line with the table's own
+// clippedSides fits each half's text column to the width its half has, cutting a longer line with the table's own
 // marker: the halves split the row, so the row's widest line must not decide the split.
 func (d *Diff) clippedSides() []render.SideRes {
-	width := d.sideTextWidth()
+	plan := d.sidePlan()
 	table := d.GetTable()
 	sides := make([]render.SideRes, len(d.sides))
 	for i, side := range d.sides {
-		side.OldText = table.ClipText(side.OldText, width)
-		side.NewText = table.ClipText(side.NewText, width)
+		side.OldText = table.ClipText(side.OldText, plan.oldText)
+		side.NewText = table.ClipText(side.NewText, plan.newText)
 		sides[i] = side
 	}
 

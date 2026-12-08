@@ -848,6 +848,13 @@ const (
 	// sideMinText is the floor for that half's text column: half of the room the two number gutters and the cells
 	// between the four columns leave in an 80 column row, which is where the trimmed gutters went.
 	sideMinText = 32
+
+	// sideRenumberedLines, sideRenumberedCut and sideRenumberedChange build a patch whose old half counts in four digits
+	// and whose new half counts in two: the wider old gutter used to leave its extra cells as a gap in front of the right
+	// half instead of splitting the row evenly.
+	sideRenumberedLines  = 1050
+	sideRenumberedCut    = 1000
+	sideRenumberedChange = 20
 )
 
 // sideLongOld and sideLongNew are one rewritten line wider than half of an 80 column row, so each half of a
@@ -877,6 +884,37 @@ func buildLongLineRepo(t *testing.T) (dir, rev string) {
 	writeFile(t, dir, "long.txt", "head\n"+sideLongNew+"\ntail\n")
 	runGit(t, dir, "add", "-A")
 	runGit(t, dir, "commit", "-q", "-m", "an equally long line")
+
+	return dir, commitSHA(t, dir, "HEAD")
+}
+
+// buildRenumberedRepo commits a file git counts in four digits and then cuts it down to two, so the patch's old half
+// carries four digit line numbers and its new half two: the two halves no longer need the same number gutter, which is
+// where the split has to stay even.
+func buildRenumberedRepo(t *testing.T) (dir, rev string) {
+	t.Helper()
+	dir = t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"config", "user.name", "G1t Test"},
+		{"config", "user.email", "test@example.com"},
+		{"config", "commit.gpgsign", "false"},
+	} {
+		runGit(t, dir, args...)
+	}
+	lines := make([]string, sideRenumberedLines)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("line%04d", i+1)
+	}
+	writeFile(t, dir, "big.txt", strings.Join(lines, "\n")+"\n")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "a file git counts in four digits")
+	kept := append([]string{}, lines[sideRenumberedCut:]...)
+	kept[sideRenumberedChange] = "line1021 changed"
+	writeFile(t, dir, "big.txt", strings.Join(kept, "\n")+"\n")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "cut down to two digits")
 
 	return dir, commitSHA(t, dir, "HEAD")
 }
@@ -921,14 +959,82 @@ func TestDiff_SideBySideFitsBothHalvesIntoAn80ColumnRow(t *testing.T) {
 	// when
 	pressDiffKey(t, v, ui.KeyS)
 
-	// then the four columns and the three cells between them fit the row, so the second half is never off screen
+	// then the four columns and the three cells between them consume the row: neither half is off screen and no cell is
+	// held back for a gutter the trimmed layout no longer draws
 	widths := sideColumnWidths(v)
 	_, _, room, _ := v.GetTable().GetInnerRect()
-	assert.LessOrEqual(t, sideColumns(widths), room)
-	// and the two halves split the row evenly, each of them keeping at least the ruled thirty-six cells
-	assert.Equal(t, widths[diffSideTextCol], widths[diffSideNewTextCol])
+	assert.Equal(t, room, sideColumns(widths))
+	// and the two halves are the same number of cells, the right one taking the odd cell the row cannot split
+	left, right := columnHalfWidths(widths)
+	assert.Equal(t, right, left)
+	// and each half keeps at least the ruled thirty-six cells, its text column at least thirty-two
 	assert.GreaterOrEqual(t, widths[diffSideTextCol], sideMinText)
-	assert.GreaterOrEqual(t, sumOf(widths[:2])+1, sideMinHalf)
+	assert.GreaterOrEqual(t, left, sideMinHalf)
+}
+
+func TestDiff_SideBySideDrawsEqualHalvesAt80Columns(t *testing.T) {
+	// given a patch whose old file's line numbers take four digits and whose new file's take two, on an 80 column row
+	dir, rev := buildRenumberedRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+	v.GetTable().SetRect(0, 0, sideNarrowWidth, sideScreenHeight)
+
+	// when
+	pressDiffKey(t, v, ui.KeyS)
+	screen := drawDiffScreen(t, v, sideNarrowWidth)
+
+	// then the right half starts as many cells into the drawn row as the left half is wide, so the wider old gutter no
+	// longer stands as a placeholder in front of the right half
+	left, right := drawnHalfWidths(t, screen, v.GetTable(), sideNarrowWidth)
+	assert.Equal(t, right, left)
+	// and the drawn columns consume the row to the cell, with nothing left over for the columns the trim removed
+	assert.Equal(t, v.GetTable().InnerWidth(), sideColumns(sideColumnWidths(v)))
+}
+
+func TestDiff_SideBySideDrawsEqualHalvesAt120Columns(t *testing.T) {
+	// given the same patch on a 120 column row
+	dir, rev := buildRenumberedRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+	v.GetTable().SetRect(0, 0, sideWideWidth, sideScreenHeight)
+
+	// when
+	pressDiffKey(t, v, ui.KeyS)
+	screen := drawDiffScreen(t, v, sideWideWidth)
+
+	// then the two halves are equal here too, and the row is consumed whole
+	left, right := drawnHalfWidths(t, screen, v.GetTable(), sideWideWidth)
+	assert.Equal(t, right, left)
+	assert.Equal(t, v.GetTable().InnerWidth(), sideColumns(sideColumnWidths(v)))
+}
+
+// drawnHalfWidths reads the two halves of the drawn side-by-side header off the frame: the cells from the left half's
+// first column up to the right half's, and from there to the last cell of the row.
+func drawnHalfWidths(t *testing.T, screen tcell.SimulationScreen, table *Table, width int) (left, right int) {
+	t.Helper()
+	header := drawnRowLine(t, screen, table, 0, width)
+	x0, _, room, _ := table.GetInnerRect()
+	oldAt, newAt := drawnColumnOf(t, header, "OLD"), drawnColumnOf(t, header, "NEW")
+	require.Less(t, oldAt, newAt, "the right half stands right of the left one: %q", header)
+
+	return newAt - oldAt, x0 + room - newAt
+}
+
+// drawnColumnOf reports the cell a text starts on in a drawn row; the frame is drawn in wide runes and a byte offset would
+// count three cells for its corners.
+func drawnColumnOf(t *testing.T, line, text string) int {
+	t.Helper()
+	at := strings.Index(line, text)
+	require.GreaterOrEqual(t, at, 0, "the drawn row names %q: %q", text, line)
+
+	return tview.TaggedStringWidth(line[:at])
+}
+
+// columnHalfWidths reports the two halves of a side-by-side row from the cells its four columns take: the left half runs
+// from its own gutter to the cell before the right half's, and the right half from there to the end of the row.
+func columnHalfWidths(widths []int) (left, right int) {
+	return widths[diffSideOldNoCol] + widths[diffSideTextCol] + 2,
+		widths[diffSideNewNoCol] + widths[diffSideNewTextCol] + 1
 }
 
 func TestDiff_SideBySideDrawsBothGroupsAt80Columns(t *testing.T) {
