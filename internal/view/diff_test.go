@@ -855,13 +855,18 @@ const (
 	sideRenumberedLines  = 1050
 	sideRenumberedCut    = 1000
 	sideRenumberedChange = 20
+
+	// sideBracketTail keeps the bracketed fixture's changed line wider than half of an 80 column row.
+	sideBracketTail = 60
 )
 
 // sideLongOld and sideLongNew are one rewritten line wider than half of an 80 column row, so each half of a
 // side-by-side layout asks for the whole row and only a split lets both read at once.
 var (
-	sideLongOld = "old line " + strings.Repeat("x", 100)
-	sideLongNew = "new line " + strings.Repeat("y", 100)
+	sideLongOld    = "old line " + strings.Repeat("x", 100)
+	sideLongNew    = "new line " + strings.Repeat("y", 100)
+	sideBracketOld = "func f() []render.SideRes { return nil } // " + strings.Repeat("x", sideBracketTail)
+	sideBracketNew = "func f() []render.SideRes { return nil } // " + strings.Repeat("y", sideBracketTail)
 )
 
 // buildLongLineRepo commits a file whose changed line is wider than half of an 80 column row, which is what the owner's
@@ -884,6 +889,31 @@ func buildLongLineRepo(t *testing.T) (dir, rev string) {
 	writeFile(t, dir, "long.txt", "head\n"+sideLongNew+"\ntail\n")
 	runGit(t, dir, "add", "-A")
 	runGit(t, dir, "commit", "-q", "-m", "an equally long line")
+
+	return dir, commitSHA(t, dir, "HEAD")
+}
+
+// buildBracketRepo commits a file whose changed line carries Go brackets — a slice, a type parameter — which the clip
+// has to count as the cells the draw prints: a bracket run it reads as a color tag would overrun the column it was given
+// and push the right half off its half of the row.
+func buildBracketRepo(t *testing.T) (dir, rev string) {
+	t.Helper()
+	dir = t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q"},
+		{"symbolic-ref", "HEAD", "refs/heads/main"},
+		{"config", "user.name", "G1t Test"},
+		{"config", "user.email", "test@example.com"},
+		{"config", "commit.gpgsign", "false"},
+	} {
+		runGit(t, dir, args...)
+	}
+	writeFile(t, dir, "br.txt", "head\n"+sideBracketOld+"\ntail\n")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "a bracketed line")
+	writeFile(t, dir, "br.txt", "head\n"+sideBracketNew+"\ntail\n")
+	runGit(t, dir, "add", "-A")
+	runGit(t, dir, "commit", "-q", "-m", "an equally bracketed line")
 
 	return dir, commitSHA(t, dir, "HEAD")
 }
@@ -1006,6 +1036,25 @@ func TestDiff_SideBySideDrawsEqualHalvesAt120Columns(t *testing.T) {
 	left, right := drawnHalfWidths(t, screen, v.GetTable(), sideWideWidth)
 	assert.Equal(t, right, left)
 	assert.Equal(t, v.GetTable().InnerWidth(), sideColumns(sideColumnWidths(v)))
+}
+
+func TestDiff_SideBySideCountsTheLinesBracketsAsCells(t *testing.T) {
+	// given a patch whose changed line carries Go brackets — a slice, not a color tag
+	dir, rev := buildBracketRepo(t)
+	t.Chdir(dir)
+	for _, width := range []int{sideNarrowWidth, sideWideWidth} {
+		v := launchDiffCommit(t, rev)
+		v.GetTable().SetRect(0, 0, width, sideScreenHeight)
+
+		// when
+		pressDiffKey(t, v, ui.KeyS)
+		screen := drawDiffScreen(t, v, width)
+
+		// then the clip fills its column, so neither half grows past its half of the row
+		left, right := drawnHalfWidths(t, screen, v.GetTable(), width)
+		assert.Equal(t, right, left, "at %d columns", width)
+		assert.Equal(t, v.GetTable().InnerWidth(), sideColumns(sideColumnWidths(v)), "at %d columns", width)
+	}
 }
 
 // drawnHalfWidths reads the two halves of the drawn side-by-side header off the frame: the cells from the left half's

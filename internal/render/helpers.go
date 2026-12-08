@@ -131,13 +131,19 @@ func TruncateMarked(s string, width int, marker string) string {
 	return out.String()
 }
 
-// scanTag reads one color tag at the start of s, or reports none when the bracket run is content tview would print.
+// scanTag reads one color tag at the start of s, or reports none when the bracket run is content tview would print. A
+// bracket run is a tag when the renderer reads the run alone as no text at all, so the clip counts exactly the cells the
+// draw prints: "[]" (a Go slice), "[a-z]" (a regexp class) and "[ ]" are content, "[red]" and "[::b]" are tags.
 func scanTag(s string) (tag string, size int) {
 	if s == "" || s[0] != '[' {
 		return "", 0
 	}
 	for i := 1; i < len(s); i++ {
 		if s[i] == ']' {
+			if tview.TaggedStringWidth(s[:i+1]) > 0 {
+				return "", 0
+			}
+
 			return s[:i+1], i + 1
 		}
 		if !isTagByte(s[i]) {
