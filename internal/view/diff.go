@@ -25,6 +25,7 @@ const (
 	diffCmd resource.GVR = "git/diff"
 
 	diffChunk          = 500
+	diffChunkMax       = 4000
 	diffDefaultContext = 3
 
 	diffStagedOpt = "staged"
@@ -756,6 +757,7 @@ func openDiff(a *App, rev, file string, staged bool) {
 
 // load re-reads the patch off the event loop and paints it in chunks, so a big diff never freezes the view.
 func (d *Diff) load() {
+	d.chunk = diffChunk
 	d.rows, d.sides, d.hunks = nil, nil, nil
 	d.pending, d.pendingSides, d.sideKinds = nil, nil, nil
 	d.gen++
@@ -815,7 +817,8 @@ func (d *Diff) paint(load *diffLoad, gen int) {
 }
 
 // appendChunk paints one chunk of each layout and queues the next only once it is drawn, so the chunked paint smooths
-// both layouts the same way.
+// both layouts the same way. Each chunk doubles the one before, so the first frame arrives after the floor chunk and a
+// big patch costs a handful of paints instead of one rebuild per chunk: every paint re-lays what it already holds.
 func (d *Diff) appendChunk(gen int) {
 	if gen != d.gen {
 		return
@@ -826,6 +829,7 @@ func (d *Diff) appendChunk(gen int) {
 	d.rows = append(d.rows, rows...)
 	d.sides = append(d.sides, sides...)
 	d.hunks = append(d.hunks, hunkIDs(rows)...)
+	d.chunk = min(d.chunk*2, diffChunkMax)
 	d.draw()
 	if len(d.pending) > 0 || len(d.pendingSides) > 0 {
 		onEventLoop(d.App(), func() { d.appendChunk(gen) })
