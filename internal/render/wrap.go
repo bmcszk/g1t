@@ -22,7 +22,7 @@ const WrapIndent = "  " + ContinueMark
 // hold the indent leaves every line on one row, so the draw keeps its clip instead of painting empty pieces.
 func WrapRows(lines []string, width int, indent string) [][]string {
 	rows := make([][]string, 0, len(lines))
-	inner := width - tview.TaggedStringWidth(indent)
+	inner := width - VisibleWidth(indent)
 	for _, line := range lines {
 		rows = append(rows, wrapLine(line, inner, indent))
 	}
@@ -32,7 +32,7 @@ func WrapRows(lines []string, width int, indent string) [][]string {
 
 // wrapLine is one line's physical rows: the chunks tview splits at inner, the continuation chunks carrying the indent.
 func wrapLine(line string, inner int, indent string) []string {
-	if inner <= 0 || tview.TaggedStringWidth(line) <= inner {
+	if inner <= 0 || VisibleWidth(line) <= inner {
 		return []string{line}
 	}
 	chunks := tview.WordWrap(line, inner)

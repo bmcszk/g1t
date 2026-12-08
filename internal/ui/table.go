@@ -585,7 +585,7 @@ func (t *Table) clipColumns() {
 // and ends with the marker.
 func clipText(text string, width int, mark string) string {
 	content := strings.TrimRight(text, " ")
-	if tview.TaggedStringWidth(content) <= width {
+	if render.VisibleWidth(content) <= width {
 		return Pad(content, width)
 	}
 
@@ -601,7 +601,7 @@ func (t *Table) columnWidths() MaxyPad {
 			if cell == nil {
 				continue
 			}
-			if width := tview.TaggedStringWidth(cell.Text); width > widths[col] {
+			if width := render.VisibleWidth(cell.Text); width > widths[col] {
 				widths[col] = width
 			}
 		}
