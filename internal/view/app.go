@@ -58,6 +58,8 @@ type App struct {
 	cherryClip    []string
 	history       *gitops.History
 	historyMx     sync.Mutex
+	gitBinary     string
+	gitMissing    bool
 }
 
 // historyStep is one undo or redo call on the session's history.
@@ -75,6 +77,7 @@ func NewApp(cfg *config.Config) *App {
 		cmdHistory:    model.NewHistory(model.MaxHistory),
 		filterHistory: model.NewHistory(model.MaxHistory),
 		Content:       NewPageStack(),
+		gitBinary:     git.DefaultBinary,
 	}
 	a.ReloadStyles()
 
@@ -147,6 +150,7 @@ func (*App) ConOK() bool {
 // Init initializes the application.
 func (a *App) Init(version string, _ int) error {
 	a.version = model.NormalizeVersion(version)
+	a.resolveGitBinary()
 
 	ctx := context.WithValue(context.Background(), internal.KeyApp, a)
 	if err := a.Content.Init(ctx); err != nil {
@@ -894,4 +898,23 @@ func (a *App) inject(c model.Component, clearStack bool) error {
 
 func (a *App) statusIndicator() *ui.StatusIndicator {
 	return a.Views()["statusIndicator"].(*ui.StatusIndicator)
+}
+
+// SetGitBinary names the git executable the boot resolves; a session keeps the one name it was booted with.
+func (a *App) SetGitBinary(name string) {
+	a.gitBinary = name
+}
+
+// GitMissing reports a boot that found no git executable: nothing git can run, so the session shows help.
+func (a *App) GitMissing() bool {
+	return a.gitMissing
+}
+
+// resolveGitBinary asks PATH for the session's git executable once, before any view can invoke it.
+func (a *App) resolveGitBinary() {
+	_, err := git.ResolveBinary(a.gitBinary)
+	a.gitMissing = err != nil
+	if err != nil {
+		slog.Warn("No git binary to run", slogs.Error, err)
+	}
 }

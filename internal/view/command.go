@@ -55,6 +55,9 @@ const (
 	outsideRepoHome = string(helpCmdName)
 
 	friendlyNoRepoMsg = "not a git repository, showing help"
+
+	// friendlyNoGitMsg names the more fundamental reason a session cannot read a repo: git itself is absent.
+	friendlyNoGitMsg = "git binary not found in PATH, g1t needs git"
 )
 
 // gitCommand is one line of the static command table: an address and the words that reach it.
@@ -200,7 +203,7 @@ func (c *Command) aliasCmd(p *cmd.Interpreter, pushCmd bool) error {
 
 // xrayCmd opens the commit DAG, or one path's commit history when the argument names a tracked path.
 func (c *Command) xrayCmd(p *cmd.Interpreter, pushCmd bool) error {
-	if c.app.RepoPath() == "" {
+	if c.app.GitMissing() || c.app.RepoPath() == "" {
 		return c.landOutsideARepo()
 	}
 	arg, ok := p.TopicArg()
@@ -228,7 +231,7 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 		p.Merge(comd)
 	}
 
-	if gvr.IsGit() && c.app.RepoPath() == "" {
+	if gvr.IsGit() && (c.app.GitMissing() || c.app.RepoPath() == "") {
 		return c.landOutsideARepo()
 	}
 
@@ -305,24 +308,31 @@ func (c *Command) switchNamespace(p *cmd.Interpreter, gvr resource.GVR) error {
 }
 
 // homeCmd picks the view a bare start lands on: the repository history when the session reads a repo, the help screen
-// otherwise. The session's repo answer comes first, so a non-repo session never builds a git view.
+// otherwise. A session that cannot read a repo never builds a git view.
 func (c *Command) homeCmd() string {
-	if c.app.RepoPath() != "" {
-		return commitShortCmd
-	}
-	c.warnOutsideRepo()
+	if c.app.GitMissing() || c.app.RepoPath() == "" {
+		c.warnNoGitView()
 
-	return outsideRepoHome
+		return outsideRepoHome
+	}
+
+	return commitShortCmd
 }
 
-// warnOutsideRepo flashes the one message a non-repo session gets; sitting outside a repository is a normal state.
-func (c *Command) warnOutsideRepo() {
+// warnNoGitView flashes the one message a session that cannot read a repo gets. A missing git binary outranks a missing
+// repository: no repo can be read without it, so the same landing names the more fundamental reason.
+func (c *Command) warnNoGitView() {
+	if c.app.GitMissing() {
+		c.app.Flash().Warn(friendlyNoGitMsg)
+
+		return
+	}
 	c.app.Flash().Warn(friendlyNoRepoMsg)
 }
 
 // landOutsideARepo shows that message and opens the help screen, so no git view loader resolves an empty worktree.
 func (c *Command) landOutsideARepo() error {
-	c.warnOutsideRepo()
+	c.warnNoGitView()
 
 	return c.app.inject(NewHelp(c.app), true)
 }

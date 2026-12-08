@@ -100,6 +100,62 @@ func TestDefaultCmd_NonRepoBootFlashesOnlyTheFriendlyMessage(t *testing.T) {
 	assert.Equal(t, friendlyNoRepoMsg, last.Text)
 }
 
+func TestDefaultCmd_LandsOnTheHelpScreenWhenGitIsMissing(t *testing.T) {
+	// given a repository this session cannot read, because no git executable answers
+	t.Chdir(buildCommitRepo(t, 2))
+	a := newViewAppWithGit(t, missingGitBinary)
+
+	// when
+	require.NoError(t, a.command.defaultCmd(true))
+
+	// then
+	require.NotNil(t, a.Content.Current())
+	assert.Equal(t, string(helpCmdName), a.Content.Current().Name())
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	last := a.Flash().Last()
+	assert.Equal(t, model.FlashWarn, last.Level)
+	assert.Equal(t, friendlyNoGitMsg, last.Text)
+}
+
+func TestDefaultCmd_NamesTheMissingGitOverTheMissingRepository(t *testing.T) {
+	// given a directory outside any repository and a session without a git executable
+	t.Chdir(t.TempDir())
+	a := newViewAppWithGit(t, missingGitBinary)
+
+	// when
+	require.NoError(t, a.command.defaultCmd(true))
+
+	// then the missing git binary is the more fundamental reason, so it names itself
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	assert.Equal(t, friendlyNoGitMsg, a.Flash().Last().Text)
+}
+
+func TestHomeCmd_LandsOnHelpWithoutTouchingTheRepositoryWhenGitIsMissing(t *testing.T) {
+	// given
+	t.Chdir(buildCommitRepo(t, 2))
+	a := newViewAppWithGit(t, missingGitBinary)
+
+	// when
+	home := a.command.homeCmd()
+
+	// then
+	assert.Equal(t, outsideRepoHome, home)
+	assert.Empty(t, a.RepoPath(), "no worktree can be resolved without git")
+}
+
+func TestGitViewWithoutGit_LandsOnTheHelpScreen(t *testing.T) {
+	// given
+	t.Chdir(buildCommitRepo(t, 2))
+	a := newViewAppWithGit(t, missingGitBinary)
+
+	// when
+	require.NoError(t, a.command.run(cmd.NewInterpreter(commitShortCmd), "", true, true))
+
+	// then
+	assert.Equal(t, []string{string(helpCmdName)}, a.Content.Flatten())
+	assert.Equal(t, friendlyNoGitMsg, a.Flash().Last().Text)
+}
+
 func TestGitViewOutsideARepository_LandsOnTheHelpScreen(t *testing.T) {
 	// given
 	t.Chdir(t.TempDir())

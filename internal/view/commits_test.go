@@ -16,6 +16,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/bmcszk/g1t/internal/config"
+	"github.com/bmcszk/g1t/internal/git"
 	"github.com/bmcszk/g1t/internal/model"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/resource"
@@ -657,18 +658,43 @@ func buildLongSubjectRepo(t *testing.T) string {
 	return dir
 }
 
+// missingGitBinary is an executable name no PATH answers, so a boot with it lands without a git binary.
+const missingGitBinary = "g1t-no-such-git-binary"
+
 func newViewAppWith(t *testing.T, tune func(*config.Config)) *App {
+	t.Helper()
+
+	return newViewAppWithGit(t, "", tune)
+}
+
+// newViewAppWithGit boots the app for the named git executable, which a test names to boot a session without git; the
+// empty name keeps the session's own default. The resolution lives for the process, so the real binary goes back after.
+func newViewAppWithGit(t *testing.T, gitBinary string, tune ...func(*config.Config)) *App {
 	t.Helper()
 	dir := t.TempDir()
 	config.AppConfigDir, config.AppContextsDir = dir, dir
 	cfg := config.NewConfig()
-	if tune != nil {
-		tune(cfg)
+	if len(tune) > 0 && tune[0] != nil {
+		tune[0](cfg)
 	}
 	a := NewApp(cfg)
+	if gitBinary != "" {
+		a.SetGitBinary(gitBinary)
+		t.Cleanup(restoreDefaultGitBinary(t))
+	}
 	require.NoError(t, a.Init("test", 1))
 
 	return a
+}
+
+// restoreDefaultGitBinary puts the real executable back in the session after a test booted without git.
+func restoreDefaultGitBinary(t *testing.T) func() {
+	t.Helper()
+
+	return func() {
+		_, err := git.ResolveBinary(git.DefaultBinary)
+		require.NoError(t, err)
+	}
 }
 
 func drawTable(t *testing.T, table *Table, width int) tcell.SimulationScreen {
