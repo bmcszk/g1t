@@ -19,8 +19,8 @@ import (
 )
 
 // expectedCatArt is the owner's cat as it was sent (g1t-swwj, 2026-12-07): the six owner rows, verbatim and ragged on
-// the right, 17 columns at the widest - inside LogoWidth / LogoArtHeight. Both surfaces render it through
-// rightAlignedArt before drawing, so the pin on the art itself stays the art itself.
+// the right, 17 columns at the widest - inside LogoWidth / LogoArtHeight. Both surfaces render it as `artGrid` before
+// drawing, so the pin on the art itself stays the art itself.
 const expectedCatArt = ` /\_/\      /\
 ( o.o )    /o \
  > ^ <    / |\ \
