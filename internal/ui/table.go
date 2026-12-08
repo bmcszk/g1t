@@ -72,6 +72,7 @@ type Table struct {
 	fullGVR        bool
 	ellipsis       config.Color
 	builtWidth     int
+	clip           clipPlan
 }
 
 // NewTable returns a new table view.
@@ -465,6 +466,13 @@ func (t *Table) SetSortCol(name string, asc bool) {
 	t.setSortCol(model1.SortColumn{Name: name, ASC: asc})
 }
 
+// Clear drops the cells and the cut they carried: the next draw sizes the columns of the rows it holds instead of
+// trusting the shape the cells it replaced were cut for.
+func (t *Table) Clear() {
+	t.clip.reset()
+	t.SelectTable.Clear()
+}
+
 // Update table content.
 func (t *Table) Update(data *model1.TableData, hasMetrics bool) *model1.TableData {
 	if t.decorateFn != nil {
@@ -566,6 +574,9 @@ func (t *Table) refit() {
 // and reads as content instead of as an edge. Every cell of that column is sized to the room the draw keeps for it, so a
 // value the room holds whole is never marked and tview finds nothing left to cut.
 func (t *Table) clipColumns() {
+	if !t.clip.stale(t.InnerWidth(), t.GetRowCount()) {
+		return
+	}
 	edge, left := edgeColumn(t.columnWidths(), t.InnerWidth())
 	if edge < 0 || left <= 0 {
 		return
