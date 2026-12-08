@@ -129,20 +129,26 @@ type DiffSpan struct {
 // merged row shows its removals and additions apart, and every other line as git printed it. The text is escaped, so a
 // span that reads like a color tag stays visible at its own width.
 func (res *DiffRes) CellText() string {
-	if len(res.Spans) == 0 {
-		return res.Text
+	return spanCellText(res.Text, res.Spans)
+}
+
+// spanCellText is the text one cell paints for a text and the spans a word diff gave it; a text without spans paints as
+// it was handed in.
+func spanCellText(text string, spans []DiffSpan) string {
+	if len(spans) == 0 {
+		return text
 	}
 
-	var text strings.Builder
-	for _, span := range res.Spans {
+	var out strings.Builder
+	for _, span := range spans {
 		name := diffColorName(span.Kind)
 		if name == "" {
-			text.WriteString(tview.Escape(span.Text))
+			out.WriteString(tview.Escape(span.Text))
 
 			continue
 		}
-		text.WriteString("[" + name + "]" + tview.Escape(span.Text) + "[-]")
+		out.WriteString("[" + name + "]" + tview.Escape(span.Text) + "[-]")
 	}
 
-	return text.String()
+	return out.String()
 }

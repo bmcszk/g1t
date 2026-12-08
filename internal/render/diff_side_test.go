@@ -98,3 +98,45 @@ func TestDiffSide_LeavesAnUnknownRowToTheRowColor(t *testing.T) {
 	// when / then
 	assert.Equal(t, tcell.ColorDefault, side.FieldColor(row, 2))
 }
+
+func TestDiffSide_RendersAWordDiffRowsTokensIntoTheirOwnHalves(t *testing.T) {
+	// given a word-diff row whose old half is the removed word and whose new half is the added one, each carrying the
+	// role its 9x5l span names
+	res := render.SideRes{
+		ID:       "a.txt:4",
+		OldNo:    2,
+		OldText:  "line02",
+		OldSpans: []render.DiffSpan{{Kind: "del", Text: "line02"}},
+		NewNo:    2,
+		NewText:  "LINE02",
+		NewSpans: []render.DiffSpan{{Kind: "add", Text: "LINE02"}},
+	}
+
+	// when
+	row := model1.NewRow(0)
+	require.NoError(t, render.NewDiffSide(nil).Render(res, "/repo", &row))
+
+	// then each half paints its own tokens in the color of their kind, so the removed word reads red on the left and
+	// the added word green on the right
+	assert.Equal(t, model1.Fields{"2", "[red]line02[-]", "2", "[green]LINE02[-]"}, row.Fields)
+}
+
+func TestDiffSide_KeepsAContextTokenUntaggedInItsHalf(t *testing.T) {
+	// given a word-diff row that rewrites one word inside a line, so both halves carry the untouched context
+	res := render.SideRes{
+		ID:       "a.txt:4",
+		OldNo:    4,
+		OldText:  "name=old",
+		OldSpans: []render.DiffSpan{{Kind: "context", Text: "name="}, {Kind: "del", Text: "old"}},
+		NewNo:    4,
+		NewText:  "name=new",
+		NewSpans: []render.DiffSpan{{Kind: "context", Text: "name="}, {Kind: "add", Text: "new"}},
+	}
+
+	// when
+	row := model1.NewRow(0)
+	require.NoError(t, render.NewDiffSide(nil).Render(res, "/repo", &row))
+
+	// then a context token claims no color of its own and inherits the half's, while the changed tokens keep theirs
+	assert.Equal(t, model1.Fields{"4", "name=[red]old[-]", "4", "name=[green]new[-]"}, row.Fields)
+}

@@ -1248,20 +1248,24 @@ func TestDiff_SideBySideFlipBackKeepsTheCursorOnTheSameHunk(t *testing.T) {
 	assert.InDelta(t, before.offset, after.offset, 2)
 }
 
-func TestDiff_WordDiffRefusesTheSideBySideFlip(t *testing.T) {
+func TestDiff_WordDiffJoinsTheSideBySideFlip(t *testing.T) {
 	// given a commit diff with word diff on
 	f := buildDiffRepo(t)
 	t.Chdir(f.dir)
 	v := launchDiffCommit(t, f.second)
 	pressDiffKey(t, v, ui.KeyW)
-	before := diffRowTexts(v)
+	unifiedTokens := diffRowTexts(v)
 
-	// when s is pressed
+	// when s is pressed, which the owner's combine order allows in both directions
 	pressDiffKey(t, v, ui.KeyS)
 
-	// then the layout stays unified and the flash says why
-	assert.Equal(t, before, diffRowTexts(v))
-	assert.Equal(t, "Word diff is unified-only; press s to go back", v.App().Flash().Last().Text)
+	// then the flip lands in the two column layout, the token row is split onto its own halves, and no refusal stands in
+	// the way of the flip
+	assert.Equal(t, 4, v.GetTable().GetColumnCount())
+	assert.Contains(t, diffSideCells(v), diffSideRow{"2", "[red]line02[-]", "2", "[green]LINE02[-]"})
+	assert.NotContains(t, flashText(t, v), "unified-only")
+	// and the unified word row it left behind still reads merged, so the layout change is the only difference
+	assert.Contains(t, unifiedTokens, "[red]line02[-][green]LINE02[-]")
 }
 
 func TestDiff_SideBySideStagesTheSameRefsAsUnified(t *testing.T) {
@@ -1405,21 +1409,40 @@ func TestDiff_HintsTheSideBySideToggle(t *testing.T) {
 	assert.True(t, found, "s is bound but not hinted")
 }
 
-func TestDiff_SideBySideLayoutKeepsAWordDiffRowInTheUnifiedSlot(t *testing.T) {
+func TestDiff_SideBySideWordDiffRendersTheTokenRowInBothHalves(t *testing.T) {
 	// given a side by side view
 	f := buildDiffRepo(t)
 	t.Chdir(f.dir)
 	v := launchDiffCommit(t, f.second)
 	pressDiffKey(t, v, ui.KeyS)
 
-	// when word diff is turned on from there: the flip is refused, the knob is not, and the token row has no halves to
-	// put its tokens in
+	// when word diff is turned on from there
 	pressDiffKey(t, v, ui.KeyW)
 
-	// then both halves stay, the token row reads in the left half's text column - the unified slot a single-sided row
-	// takes - and the table still has four columns
-	assert.Contains(t, diffSideTexts(v, diffSideTextCol), "[-line02-]{+LINE02+}")
+	// then the token row keeps the four columns and splits onto both halves: the removed word in the left text column,
+	// styled as the deletion it is, and the added word in the right one, styled as the addition
 	assert.Equal(t, []string{"OLD", "TEXT", "NEW", "TEXT"}, diffHeaderNames(v, 4))
+	assert.Contains(t, diffSideCells(v), diffSideRow{"2", "[red]line02[-]", "2", "[green]LINE02[-]"})
+	assert.Contains(t, diffSideTexts(v, diffSideTextCol), "[red]line02[-]")
+	assert.Contains(t, diffSideTexts(v, diffSideNewTextCol), "[green]LINE02[-]")
+}
+
+func TestDiff_SideBySideWordDiffPaintsTheOldTokensRedAndTheNewOnesGreen(t *testing.T) {
+	// given the combined view of the commit that rewrites one word, drawn at 80 columns
+	f := buildDiffRepo(t)
+	t.Chdir(f.dir)
+	v := launchDiffCommit(t, f.second)
+	pressDiffKey(t, v, ui.KeyS)
+	pressDiffKey(t, v, ui.KeyW)
+	v.GetTable().SetRect(0, 0, wrapScreenWidth, wrapScreenHeight)
+
+	// when
+	screen := drawDiffScreen(t, v, wrapScreenWidth)
+
+	// then the removed word is painted red in the left half and the added one green in the right half, which is the same
+	// per-span styling the unified word row carries
+	assert.Equal(t, tcell.ColorRed, drawnColor(t, screen, "line02"))
+	assert.Equal(t, tcell.ColorGreen, drawnColor(t, screen, "LINE02"))
 }
 
 // diffCycleKeys is the cycle the owner reported: the two display toggles pressed in turn, so every layout meets every
@@ -1530,16 +1553,98 @@ func TestDiff_SideBySideWordDiffCycleIsOrderIndependent(t *testing.T) {
 	// given two views of the same patch, parked on the same hunk, one cycling s first and one w first
 	sFirst, _ := launchCycleDiff(t, 1)
 	wFirst, _ := launchCycleDiff(t, 1)
+	swRoundTrip, _ := launchCycleDiff(t, 1)
+	wsRoundTrip, _ := launchCycleDiff(t, 1)
 
-	// when each view takes the same two toggles in the other order
+	// when each pair takes the same toggles in the other order
 	pressDiffKey(t, sFirst, ui.KeyS)
 	pressDiffKey(t, sFirst, ui.KeyW)
-	pressDiffKey(t, sFirst, ui.KeyS)
 	pressDiffKey(t, wFirst, ui.KeyW)
 	pressDiffKey(t, wFirst, ui.KeyS)
+	for _, key := range diffRoundTripKeys() {
+		pressDiffKey(t, swRoundTrip, key)
+	}
+	for _, key := range diffRoundTripKeys() {
+		pressDiffKey(t, wsRoundTrip, key)
+	}
 
-	// then the view that pressed s first lands where the view that pressed w first already stood
-	assert.Equal(t, diffCycleDump(wFirst), diffCycleDump(sFirst), "the state after (s,w,s) is the state after (w,s)")
+	// then (s,w) lands where (w,s) lands - the combined two column view - and the four toggle round trip lands where its
+	// mirror image does, back in the unified layout
+	assert.Equal(t, diffCycleDump(wFirst), diffCycleDump(sFirst), "the state after (s,w) is the state after (w,s)")
+	assert.Equal(t, 4, sFirst.GetTable().GetColumnCount())
+	assert.Equal(t, diffCycleDump(wsRoundTrip), diffCycleDump(swRoundTrip), "the state after (s,w,s,w) is the state after (w,s,w,s)")
+	assert.Equal(t, 3, swRoundTrip.GetTable().GetColumnCount())
+}
+
+// diffRoundTripKeys is the four toggle cycle both orders walk, so the round trip and its mirror image meet in one state.
+func diffRoundTripKeys() []tcell.Key {
+	return []tcell.Key{ui.KeyS, ui.KeyW, ui.KeyS, ui.KeyW}
+}
+
+// diffToggleOrder is one sequence of display toggles the owner's report walks, named so a failed step says which order it
+// was in.
+type diffToggleOrder struct {
+	name string
+	keys []tcell.Key
+}
+
+// diffToggleOrders names the toggle sequences, each from the same plain unified diff: the two orders that reach the
+// combined two column view, and the four toggle round trips that leave it again.
+func diffToggleOrders() []diffToggleOrder {
+	return []diffToggleOrder{
+		{"s-then-w", []tcell.Key{ui.KeyS, ui.KeyW}},
+		{"w-then-s", []tcell.Key{ui.KeyW, ui.KeyS}},
+		{"s-w-s-w", diffRoundTripKeys()},
+		{"w-s-w-s", []tcell.Key{ui.KeyW, ui.KeyS, ui.KeyW, ui.KeyS}},
+	}
+}
+
+func TestDiff_ToggleCycleRefillsTheFullWidthInEveryOrder(t *testing.T) {
+	// given the 200-cell line, whose row reaches the clip edge of whichever layout draws it
+	for _, order := range diffToggleOrders() {
+		for _, width := range []int{sideNarrowWidth, sideWideWidth} {
+			v := launchWideDiff(t)
+			v.GetTable().SetRect(0, 0, width, wrapScreenHeight)
+			for step, key := range order.keys {
+				// when the next toggle of the order is pressed and the view draws
+				pressDiffKey(t, v, key)
+				screen := drawDiffScreen(t, v, width)
+
+				// then the drawn row spans the full inner width: no toggle leaves half the window blank
+				ink, edge := drawnInkEnd(t, screen, v.GetTable(), width, widePatchBody)
+				assert.GreaterOrEqualf(t, ink, edge-1, "%s at %d columns, step %d (%s)",
+					order.name, width, step+1, tcell.KeyNames[key])
+				// and a two column layout consumes the row with its own four columns
+				if v.GetTable().GetColumnCount() == 4 {
+					assert.Equalf(t, v.GetTable().InnerWidth(), sideColumns(sideColumnWidths(v)),
+						"%s at %d columns, step %d (%s)", order.name, width, step+1, tcell.KeyNames[key])
+				}
+			}
+		}
+	}
+}
+
+// drawnInkEnd is the last cell of the drawn row showing the given text that the frame paints a glyph on, together with
+// that row's last inner cell, which is how a test reads whether a layout used the whole window or stopped at half of it.
+func drawnInkEnd(t *testing.T, screen tcell.SimulationScreen, table *Table, width int, text string) (ink, edge int) {
+	t.Helper()
+	x0, _, room, _ := table.GetInnerRect()
+	for y := range wrapScreenHeight {
+		if !strings.Contains(drawnLine(screen, y, width), text) {
+			continue
+		}
+		ink = x0 - 1
+		for x := x0; x < x0+room; x++ {
+			if r, _, _, _ := screen.GetContent(x, y); r != ' ' {
+				ink = x
+			}
+		}
+
+		return ink, x0 + room - 1
+	}
+	require.FailNowf(t, "row not drawn", "text %q", text)
+
+	return 0, 0
 }
 
 func TestDiff_WordDiffToggleKeepsTheCursorOnTheSameHunk(t *testing.T) {
@@ -1563,9 +1668,9 @@ func TestDiff_SideBySideKeepsAWordDiffRowsOwnLineNumbers(t *testing.T) {
 	// when the word diff is turned on from there
 	pressDiffKey(t, v, ui.KeyW)
 
-	// then the token row keeps its own file's line number in each half's gutter, so the round trip does not blank the
-	// numbers the plain layout showed
-	assert.Contains(t, diffSideCells(v), diffSideRow{"2", "[-line02-]{+LINE02+}", "2", ""})
+	// then the token row keeps its own file's line number in each half's gutter, and each half carries its own side of
+	// the tokens, so the round trip blanks neither the numbers nor the new half
+	assert.Contains(t, diffSideCells(v), diffSideRow{"2", "[red]line02[-]", "2", "[green]LINE02[-]"})
 }
 
 func TestDiff_StagedDiffInheritsTheSideBySideLayout(t *testing.T) {
@@ -1599,6 +1704,28 @@ func TestDiff_SideBySideLineModePicksTheSameChangedLine(t *testing.T) {
 	selectDiffPair(t, v, "line03", "LINE03")
 
 	// then line mode names the deletion and the addition exactly as it did in the unified layout
+	assert.Equal(t, unified, v.SelectedLines())
+}
+
+func TestDiff_LineModeStagingOnACombinedTokenRowNamesTheSameRefs(t *testing.T) {
+	// given a worktree patch whose whole change is one added line, read with the word diff in line mode, with the cursor
+	// on its token row
+	f := buildDiffRepo(t)
+	t.Chdir(f.dir)
+	writeFile(t, f.dir, "a.txt", readFile(t, f.dir, "a.txt")+"LINE06\n")
+	v := launchDiffFile(t, "a.txt", false)
+	pressDiffKey(t, v, ui.KeyA)
+	pressDiffKey(t, v, ui.KeyW)
+	selectDiffRowText(t, v, "[green]LINE06[-]")
+	unified := v.SelectedLines()
+	require.NotEmpty(t, unified)
+
+	// when the combined layout is drawn and the same token row is picked there
+	pressDiffKey(t, v, ui.KeyS)
+	selectDiffPair(t, v, "", "[green]LINE06[-]")
+
+	// then line mode names the same patch lines the unified token row named, so the combined layout does not move what
+	// the staging keys would write
 	assert.Equal(t, unified, v.SelectedLines())
 }
 
@@ -1646,6 +1773,10 @@ var wideLine = strings.Repeat("abcdefghij", wrapWideWidth/10)
 // widePatchHead is the head of the wide line's added patch row: after a wrap the row is cut at the column width, so a row
 // lookup matches on this and not on the whole line.
 const widePatchHead = "+abcdefghij"
+
+// widePatchBody is widePatchHead without the patch's own marker, which is how the wide line reads in a two column layout,
+// where the tokens carry no +/- prefix of their own.
+const widePatchBody = "abcdefghij"
 
 // wrapIndentText is the ruled continuation prefix: two spaces and the continuation mark.
 func wrapIndentText() string {
@@ -1818,6 +1949,46 @@ func TestDiff_WrapFlipsSideBySideBackToUnified(t *testing.T) {
 	assert.Equal(t, 3, v.GetTable().GetColumnCount())
 	assert.Contains(t, flashText(t, v), "Wrap is unified-only")
 	assert.Len(t, wrapPieces(t, v), 4)
+}
+
+func TestDiff_WrapClosesTheCombinedLayoutBackToUnified(t *testing.T) {
+	// given the combined two column view of a line wider than the row
+	v := launchWideDiff(t)
+	v.GetTable().SetRect(0, 0, wrapScreenWidth, wrapScreenHeight)
+	pressDiffKey(t, v, ui.KeyS)
+	pressDiffKey(t, v, ui.KeyW)
+	require.Equal(t, 4, v.GetTable().GetColumnCount())
+
+	// when the wrap is turned on
+	pressDiffKey(t, v, ui.KeyL)
+
+	// then wrap wins over the combined layout: one unified column set with the word diff still on, wrapped rows, and the
+	// flash says why
+	assert.Equal(t, 3, v.GetTable().GetColumnCount())
+	assert.Contains(t, flashText(t, v), "Wrap is unified-only")
+	assert.Len(t, wrapPiecesFrom(t, v, "[red]line01[-]"), 4)
+}
+
+func TestDiff_SideBySideWordDiffClipsEachHalfAtItsOwnEdge(t *testing.T) {
+	// given a rewrite whose old and new lines are both wider than half an 80 column row
+	dir, rev := buildLongLineRepo(t)
+	t.Chdir(dir)
+	v := launchDiffCommit(t, rev)
+	v.GetTable().SetRect(0, 0, sideNarrowWidth, sideScreenHeight)
+	pressDiffKey(t, v, ui.KeyS)
+	pressDiffKey(t, v, ui.KeyW)
+
+	// when the view draws
+	screen := drawDiffScreen(t, v, sideNarrowWidth)
+
+	// then each half carries its own side's tokens and each is cut at the edge of its own half, both saying so with the
+	// clip marker
+	row := drawnLineShowing(t, screen, sideNarrowWidth, sideLongOld[:12])
+	oldAt := strings.Index(row, sideLongOld[:12])
+	newAt := strings.Index(row, sideLongNew[:12])
+	require.GreaterOrEqual(t, oldAt, 0, "the old tokens read in the drawn row")
+	require.Greater(t, newAt, oldAt, "the new tokens stand right of the old ones")
+	assert.Equal(t, 2, strings.Count(row, ellipsisMark))
 }
 
 func TestDiff_SideBySideIsRefusedUnderAWrap(t *testing.T) {

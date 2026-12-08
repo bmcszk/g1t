@@ -485,17 +485,12 @@ func (d *Diff) stagedCmd(*tcell.EventKey) *tcell.EventKey {
 	return nil
 }
 
-// sideCmd flips the layout. A word diff merges a line's two sides into one row of tokens, so the paired layout has no
-// halves to put them in: the flip INTO the paired layout is refused while the word diff is on, and the flip back out of
-// it is not, so the two toggles reach the same state in either order. A wrap needs the whole width for one text column,
-// so it holds the layout unified.
+// sideCmd flips the layout. The two display knobs compose: with the word diff on, the paired layout splits the same
+// token row onto its two halves, so either order reaches the same state. A wrap needs the whole width for one text
+// column, so it holds the layout unified.
 func (d *Diff) sideCmd(*tcell.EventKey) *tcell.EventKey {
 	if d.wrap() {
 		d.App().Flash().Info("Wrap is unified-only; press l to unwrap")
-		return nil
-	}
-	if d.wordDiff() && !d.sideBySide() {
-		d.App().Flash().Info("Word diff is unified-only; press s to go back")
 		return nil
 	}
 	d.anchor = d.cursorAnchor()
@@ -507,12 +502,6 @@ func (d *Diff) sideCmd(*tcell.EventKey) *tcell.EventKey {
 
 func (d *Diff) sideBySide() bool {
 	return d.toggle[diffSideOpt]
-}
-
-// wordDiff reports whether the patch is read with git's word diff, which merges a change's two rows into one row of
-// tokens: the layout knob then has no halves to split them onto.
-func (d *Diff) wordDiff() bool {
-	return d.opts.WordDiff
 }
 
 // wrapCmd turns the wrap on and off. The wrap wins over a side-by-side layout, which has two half-width text columns and
@@ -954,14 +943,15 @@ func (d *Diff) sideData() (*model1.TableData, error) {
 }
 
 // clippedSides fits each half's text column to the width its half has, cutting a longer line with the table's own
-// marker: the halves split the row, so the row's widest line must not decide the split.
+// marker: the halves split the row, so the row's widest line must not decide the split. A word-diff half is cut as its
+// own tokens paint it, so the cut counts the cells the draw prints and not the tags that color them.
 func (d *Diff) clippedSides() []render.SideRes {
 	plan := d.sidePlan()
 	table := d.GetTable()
 	sides := make([]render.SideRes, len(d.sides))
 	for i, side := range d.sides {
-		side.OldText = table.ClipText(side.OldText, plan.oldText)
-		side.NewText = table.ClipText(side.NewText, plan.newText)
+		side.OldText, side.OldSpans = table.ClipText(side.OldCell(), plan.oldText), nil
+		side.NewText, side.NewSpans = table.ClipText(side.NewCell(), plan.newText), nil
 		sides[i] = side
 	}
 
@@ -1138,7 +1128,8 @@ func unifiedSides(rows []render.DiffRes) []render.SideRes {
 }
 
 // patchSides lays one patch out side by side. Each pair keeps the row identity of the line it starts at, so a mark, the
-// cursor anchor, and SelectedLines all resolve the same way in both layouts.
+// cursor anchor, and SelectedLines all resolve the same way in both layouts. A word-diff pair carries its tokens and
+// takes one row in both layouts, so the numbering stays aligned with the unified stream.
 func patchSides(lines []gitpipe.DiffLine, ids []string) (sides []render.SideRes, kinds map[string]render.SideKinds) {
 	pairs := gitpipe.PairLines(lines)
 	sides = make([]render.SideRes, 0, len(pairs))
@@ -1167,12 +1158,18 @@ func pairLines(pair gitpipe.Pair) int {
 }
 
 // sideRow lays one pair out with both line numbers, and records the kind each half holds so the field colorer can paint
-// a rewrite red on the old side and green on the new one. A word-diff row has no halves to hang a number or a role on,
-// so it keeps the ones its own patch line carries and reads in the unified text column.
+// a rewrite red on the old side and green on the new one. A word-diff row has no two lines to pair, so it fills both
+// halves from its own tokens: the old half keeps the context and the removals, the new half the context and the additions.
 func sideRow(id string, line gitpipe.DiffLine, pair gitpipe.Pair) (render.SideRes, render.SideKinds) {
 	if pair.Tokens != nil {
-		return render.SideRes{ID: id, OldNo: line.OldNo, NewNo: line.NewNo, OldText: pair.WordLine()},
-			render.SideKinds{Old: line.Kind.String()}
+		oldText, oldSpans := tokenSide(pair.Tokens, gitpipe.DiffDel)
+		newText, newSpans := tokenSide(pair.Tokens, gitpipe.DiffAdd)
+
+		return render.SideRes{
+			ID: id, OldNo: line.OldNo, NewNo: line.NewNo,
+			OldText: oldText, OldSpans: oldSpans,
+			NewText: newText, NewSpans: newSpans,
+		}, render.SideKinds{}
 	}
 	row := render.SideRes{ID: id}
 	kinds := render.SideKinds{}
@@ -1184,6 +1181,22 @@ func sideRow(id string, line gitpipe.DiffLine, pair gitpipe.Pair) (render.SideRe
 	}
 
 	return row, kinds
+}
+
+// tokenSide reads one side of a word-diff row: the tokens it owns and the context both sides share, each keeping the role
+// that colors it. The other side's tokens are dropped, which is what splits the merged row onto two halves.
+func tokenSide(tokens []gitpipe.WordToken, own gitpipe.DiffKind) (string, []render.DiffSpan) {
+	var text strings.Builder
+	spans := make([]render.DiffSpan, 0, len(tokens))
+	for _, token := range tokens {
+		if token.Kind != gitpipe.DiffContext && token.Kind != own {
+			continue
+		}
+		text.WriteString(token.Text)
+		spans = append(spans, render.DiffSpan{Kind: token.Kind.String(), Text: token.Text})
+	}
+
+	return text.String(), spans
 }
 
 // blockOf keeps the patch block that names one path. Only a `diff --git` row opens a block: the rows under it describe

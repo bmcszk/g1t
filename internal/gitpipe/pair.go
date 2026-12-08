@@ -12,8 +12,8 @@ type Side struct {
 }
 
 // Pair is one row of a side-by-side patch: a deletion with the addition that replaces it, a lone deletion, a lone
-// addition, or a context line shown on both halves. A header row and a word-diff row are single-sided, so they carry
-// their text on the old half and read in the unified text column.
+// addition, or a context line shown on both halves. A header row is single-sided and carries its text on the old half. A
+// word-diff row carries its Tokens instead of two sides, which the paired layout splits onto its two halves.
 type Pair struct {
 	Kind      DiffKind
 	Old, New  *Side
@@ -79,8 +79,8 @@ func (p *pairer) flush() {
 	p.pending = nil
 }
 
-// singlePair lays a row that has no partner: a context line shows on both halves, a header on the old half alone, which
-// is the unified text column. A header carries no line number, because it opens a range instead of holding one line.
+// singlePair lays a row that has no partner: a context line shows on both halves, a header on the old half alone. A
+// header carries no line number, because it opens a range instead of holding one line.
 func singlePair(line DiffLine) Pair {
 	if line.Kind != DiffContext {
 		return Pair{Kind: line.Kind, Old: &Side{Text: line.Text, Kind: line.Kind}, NoNewline: line.NoNewline}
