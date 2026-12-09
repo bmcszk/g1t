@@ -19,21 +19,16 @@ import (
 	"github.com/bmcszk/g1t/internal/gitpipe"
 )
 
-func TestPatchFor_BuildsTheSubPatchOfASelection(t *testing.T) {
-	// given one worktree per case: two changes far apart so a wide diff folds them into one hunk
-	cases := []struct {
-		name     string
-		changes  map[int]string
-		context  int
-		selected []string
-		want     string
-	}{
-		{
-			name:     "one change keeps three context lines each side",
-			changes:  map[int]string{3: "L03"},
-			context:  3,
-			selected: []string{"-line03", "+L03"},
-			want: `@@ -1,6 +1,6 @@
+type patchCase struct {
+	name     string
+	changes  map[int]string
+	context  int
+	selected []string
+	want     string
+}
+
+const (
+	patchWantKeepsContext = `@@ -1,6 +1,6 @@
  line01
  line02
 -line03
@@ -41,14 +36,9 @@ func TestPatchFor_BuildsTheSubPatchOfASelection(t *testing.T) {
  line04
  line05
  line06
-`,
-		},
-		{
-			name:     "an unselected deletion stays behind as context",
-			changes:  map[int]string{3: "L03", 13: "L13"},
-			context:  10,
-			selected: []string{"+L13"},
-			want: `@@ -11,6 +11,7 @@
+`
+
+	patchWantUnselectedDeletionAsContext = `@@ -11,6 +11,7 @@
  line11
  line12
  line13
@@ -56,14 +46,9 @@ func TestPatchFor_BuildsTheSubPatchOfASelection(t *testing.T) {
  line14
  line15
  line16
-`,
-		},
-		{
-			name:     "an unselected addition is dropped from the patch",
-			changes:  map[int]string{3: "L03", 13: "L13"},
-			context:  10,
-			selected: []string{"-line13"},
-			want: `@@ -10,7 +10,6 @@
+`
+
+	patchWantDropsUnselectedAddition = `@@ -10,7 +10,6 @@
  line10
  line11
  line12
@@ -71,14 +56,9 @@ func TestPatchFor_BuildsTheSubPatchOfASelection(t *testing.T) {
  line14
  line15
  line16
-`,
-		},
-		{
-			name:     "selections far apart split into one hunk each",
-			changes:  map[int]string{3: "L03", 13: "L13"},
-			context:  10,
-			selected: []string{"-line03", "+L03", "-line13", "+L13"},
-			want: `@@ -1,6 +1,6 @@
+`
+
+	patchWantSplitsTheHunks = `@@ -1,6 +1,6 @@
  line01
  line02
 -line03
@@ -95,14 +75,9 @@ func TestPatchFor_BuildsTheSubPatchOfASelection(t *testing.T) {
  line14
  line15
  line16
-`,
-		},
-		{
-			name:     "selections six context lines apart stay in one hunk",
-			changes:  map[int]string{3: "L03", 10: "L10"},
-			context:  3,
-			selected: []string{"-line03", "+L03", "-line10", "+L10"},
-			want: `@@ -1,13 +1,13 @@
+`
+
+	patchWantKeepsOneHunkSixLinesApart = `@@ -1,13 +1,13 @@
  line01
  line02
 -line03
@@ -118,7 +93,46 @@ func TestPatchFor_BuildsTheSubPatchOfASelection(t *testing.T) {
  line11
  line12
  line13
-`,
+`
+)
+
+func TestPatchFor_BuildsTheSubPatchOfASelection(t *testing.T) {
+	// given one worktree per case: two changes far apart so a wide diff folds them into one hunk
+	cases := []patchCase{
+		{
+			name:     "one change keeps three context lines each side",
+			changes:  map[int]string{3: "L03"},
+			context:  3,
+			selected: []string{"-line03", "+L03"},
+			want:     patchWantKeepsContext,
+		},
+		{
+			name:     "an unselected deletion stays behind as context",
+			changes:  map[int]string{3: "L03", 13: "L13"},
+			context:  10,
+			selected: []string{"+L13"},
+			want:     patchWantUnselectedDeletionAsContext,
+		},
+		{
+			name:     "an unselected addition is dropped from the patch",
+			changes:  map[int]string{3: "L03", 13: "L13"},
+			context:  10,
+			selected: []string{"-line13"},
+			want:     patchWantDropsUnselectedAddition,
+		},
+		{
+			name:     "selections far apart split into one hunk each",
+			changes:  map[int]string{3: "L03", 13: "L13"},
+			context:  10,
+			selected: []string{"-line03", "+L03", "-line13", "+L13"},
+			want:     patchWantSplitsTheHunks,
+		},
+		{
+			name:     "selections six context lines apart stay in one hunk",
+			changes:  map[int]string{3: "L03", 10: "L10"},
+			context:  3,
+			selected: []string{"-line03", "+L03", "-line10", "+L10"},
+			want:     patchWantKeepsOneHunkSixLinesApart,
 		},
 	}
 

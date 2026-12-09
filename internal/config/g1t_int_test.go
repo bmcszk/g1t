@@ -10,18 +10,32 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+type g1tOverrideCase struct {
+	k                  *G1t
+	rate               float32
+	ro, hl, cl, sl, ll bool
+}
+
 func Test_g1tOverrides(t *testing.T) {
+	for k, u := range g1tOverrideCases() {
+		t.Run(k, func(t *testing.T) {
+			assert.InDelta(t, u.rate, u.k.GetRefreshRate(), 0.001)
+			assert.Equal(t, u.ro, u.k.IsReadOnly())
+			assert.Equal(t, u.cl, u.k.IsCrumbsless())
+			assert.Equal(t, u.sl, u.k.IsSplashless())
+			assert.Equal(t, u.hl, u.k.IsHeadless())
+			assert.Equal(t, u.ll, u.k.IsLogoless())
+		})
+	}
+}
+
+func g1tOverrideCases() map[string]g1tOverrideCase {
 	var (
 		trueVal = true
 		cmd     = "po"
 		dir     = "/tmp/blee"
 	)
-
-	uu := map[string]struct {
-		k                  *G1t
-		rate               float32
-		ro, hl, cl, sl, ll bool
-	}{
+	return map[string]g1tOverrideCase{
 		"plain": {
 			k: &G1t{
 				LiveViewAutoRefresh: false,
@@ -105,18 +119,6 @@ func Test_g1tOverrides(t *testing.T) {
 			cl:   true,
 			sl:   true,
 		},
-	}
-
-	for k := range uu {
-		u := uu[k]
-		t.Run(k, func(t *testing.T) {
-			assert.InDelta(t, u.rate, u.k.GetRefreshRate(), 0.001)
-			assert.Equal(t, u.ro, u.k.IsReadOnly())
-			assert.Equal(t, u.cl, u.k.IsCrumbsless())
-			assert.Equal(t, u.sl, u.k.IsSplashless())
-			assert.Equal(t, u.hl, u.k.IsHeadless())
-			assert.Equal(t, u.ll, u.k.IsLogoless())
-		})
 	}
 }
 

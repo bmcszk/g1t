@@ -68,8 +68,8 @@ func drawnRows(screen tcell.SimulationScreen, y, height int) string {
 	for row := y; row < height; row++ {
 		var line strings.Builder
 		for x := range splashFrameWidth {
-			r, _, _, _ := screen.GetContent(x, row)
-			line.WriteRune(r)
+			cell, _, _ := screen.Get(x, row)
+			line.WriteString(cell)
 		}
 		rows = append(rows, strings.TrimRight(line.String(), " "))
 	}

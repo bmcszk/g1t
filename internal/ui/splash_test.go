@@ -162,8 +162,8 @@ func splashLogo(s *ui.Splash) *tview.TextView {
 func screenRow(s tcell.Screen, y int) string {
 	var row strings.Builder
 	for x := range splashFrameWidth {
-		r, _, _, _ := s.GetContent(x, y)
-		row.WriteRune(r)
+		cell, _, _ := s.Get(x, y)
+		row.WriteString(cell)
 	}
 
 	return row.String()

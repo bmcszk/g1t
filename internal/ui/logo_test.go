@@ -146,8 +146,8 @@ func TestLogoArtGridStopsAtItsRightEdge(t *testing.T) {
 func logoRow(screen tcell.Screen, y int) string {
 	var row strings.Builder
 	for x := range ui.LogoWidth {
-		r, _, _, _ := screen.GetContent(x, y)
-		row.WriteRune(r)
+		cell, _, _ := screen.Get(x, y)
+		row.WriteString(cell)
 	}
 
 	return row.String()
@@ -209,8 +209,8 @@ func TestLogoRendering(t *testing.T) {
 			for y, want := range grid {
 				var row strings.Builder
 				for x := range ui.LogoWidth {
-					r, _, style, _ := screen.GetContent(x, y)
-					row.WriteRune(r)
+					cell, style, _ := screen.Get(x, y)
+					row.WriteString(cell)
 					if x >= x0 {
 						fg, _, _ := style.Decompose()
 						assert.Equal(t, config.NewStyles().Body().LogoColor.Color(), fg)
@@ -234,17 +234,16 @@ func TestLogoWideRunesAndCombiningCharacters(t *testing.T) {
 	// then the wide rune fills the row and the second row's glyphs sit at its right edge, where the alignment puts
 	// them (g1t-1gnc)
 	for x := 0; x < ui.LogoWidth; x += 2 {
-		r, _, _, width := screen.GetContent(x, 0)
-		assert.Equal(t, '\u754c', r)
+		cell, _, width := screen.Get(x, 0)
+		assert.Equal(t, "\u754c", cell)
 		assert.Equal(t, 2, width)
 	}
 	// the row is seven columns wide - e plus its combining mark, the tab's four spaces, the wide rune - and the grid
 	// is as wide as the first row, so the padding that fills it sits on the RIGHT (g1t-zy05)
-	r, combining, _, _ := screen.GetContent(0, 1)
-	assert.Equal(t, 'e', r)
-	assert.Equal(t, []rune{'\u0301'}, combining)
-	r, _, _, _ = screen.GetContent(5, 1)
-	assert.Equal(t, '\u754c', r)
+	cell, _, _ := screen.Get(0, 1)
+	assert.Equal(t, "e\u0301", cell)
+	cell, _, _ = screen.Get(5, 1)
+	assert.Equal(t, "\u754c", cell)
 }
 
 func TestLogoFixedFootprint(t *testing.T) {
@@ -263,8 +262,8 @@ func TestLogoFixedFootprint(t *testing.T) {
 	assert.Equal(t, ui.LogoArtHeight, statusY)
 	assert.Equal(t, 1, statusHeight)
 	// the art is right-aligned (g1t-1gnc), so a one-column row lands in the footprint's last column
-	r, _, _, _ := screen.GetContent(ui.LogoWidth-1, 0)
-	assert.Equal(t, 'A', r)
+	cell, _, _ := screen.Get(ui.LogoWidth-1, 0)
+	assert.Equal(t, "A", cell)
 }
 
 func TestLogoConcurrentUpdates(t *testing.T) {

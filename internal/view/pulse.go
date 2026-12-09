@@ -21,8 +21,8 @@ import (
 )
 
 const (
-	pulseCmd   resource.GVR = "pulse"
-	pulseTitle              = "Pulses"
+	pulseCmd   = resource.GVR("pulse")
+	pulseTitle = "Pulses"
 
 	pulseColumns = 2
 )

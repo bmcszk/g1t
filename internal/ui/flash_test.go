@@ -76,8 +76,8 @@ func flashLineColor(t *testing.T, f *ui.Flash) tcell.Color {
 	f.SetRect(0, 0, width, 1)
 	f.Draw(screen)
 	for x := range width {
-		r, _, style, _ := screen.GetContent(x, 0)
-		if r == ' ' || r == 0 {
+		cell, style, _ := screen.Get(x, 0)
+		if cell == " " {
 			continue
 		}
 		fg, _, _ := style.Decompose()

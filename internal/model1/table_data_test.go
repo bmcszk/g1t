@@ -162,142 +162,33 @@ func TestTableDataComputeSortCol(t *testing.T) {
 }
 
 func TestTableDataDiff(t *testing.T) {
+	abc := [3]string{"A", "B", "C"}
 	uu := map[string]struct {
 		t1, t2 *TableData
 		e      bool
 	}{
 		"empty": {
-			t1: NewTableDataWithRows(
-				"test",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "B"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
-				),
-			),
-			e: true,
+			t1: NewTableDataWithRows("test", diffHeader(abc), diffRows("10")),
+			e:  true,
 		},
 		"same": {
-			t1: NewTableDataWithRows(
-				"test",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "B"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
-				),
-			),
-			t2: NewTableDataWithRows(
-				"test",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "B"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
-				),
-			),
+			t1: NewTableDataWithRows("test", diffHeader(abc), diffRows("10")),
+			t2: NewTableDataWithRows("test", diffHeader(abc), diffRows("10")),
 		},
 		"ns-diff": {
-			t1: NewTableDataFull(
-				"test",
-				"ns1",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "B"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
-				),
-			),
-			t2: NewTableDataFull(
-				"test",
-				"ns-2",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "B"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
-				),
-			),
-			e: true,
+			t1: NewTableDataFull("test", "ns1", diffHeader(abc), diffRows("10")),
+			t2: NewTableDataFull("test", "ns-2", diffHeader(abc), diffRows("10")),
+			e:  true,
 		},
 		"header-diff": {
-			t1: NewTableDataWithRows(
-				"test",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "D"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
-				),
-			),
-			t2: NewTableDataWithRows(
-				"test",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "B"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
-				),
-			),
-			e: true,
+			t1: NewTableDataWithRows("test", diffHeader([3]string{"A", "D", "C"}), diffRows("10")),
+			t2: NewTableDataWithRows("test", diffHeader(abc), diffRows("10")),
+			e:  true,
 		},
 		"row-diff": {
-			t1: NewTableDataWithRows(
-				"test",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "B"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"10", "2", "3"}}},
-				),
-			),
-			t2: NewTableDataWithRows(
-				"test",
-				Header{
-					HeaderColumn{Name: "A"},
-					HeaderColumn{Name: "B"},
-					HeaderColumn{Name: "C"},
-				},
-				NewRowEventsWithEvts(
-					RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
-					RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
-					RowEvent{Row: Row{ID: "C", Fields: Fields{"100", "2", "3"}}},
-				),
-			),
-			e: true,
+			t1: NewTableDataWithRows("test", diffHeader(abc), diffRows("10")),
+			t2: NewTableDataWithRows("test", diffHeader(abc), diffRows("100")),
+			e:  true,
 		},
 	}
 
@@ -307,6 +198,24 @@ func TestTableDataDiff(t *testing.T) {
 			assert.Equal(t, u.e, u.t1.Diff(u.t2))
 		})
 	}
+}
+
+// diffHeader is the three-column header the diff cases share.
+func diffHeader(columns [3]string) Header {
+	return Header{
+		HeaderColumn{Name: columns[0]},
+		HeaderColumn{Name: columns[1]},
+		HeaderColumn{Name: columns[2]},
+	}
+}
+
+// diffRows is the three-row body the diff cases share; lastRow is the third row's first cell.
+func diffRows(lastRow string) *RowEvents {
+	return NewRowEventsWithEvts(
+		RowEvent{Row: Row{ID: "A", Fields: Fields{"1", "2", "3"}}},
+		RowEvent{Row: Row{ID: "B", Fields: Fields{"0", "2", "3"}}},
+		RowEvent{Row: Row{ID: "C", Fields: Fields{lastRow, "2", "3"}}},
+	)
 }
 
 func TestTableDataUpdate(t *testing.T) {

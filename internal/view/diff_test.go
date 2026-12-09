@@ -1670,7 +1670,7 @@ func drawnInkEnd(t *testing.T, screen tcell.SimulationScreen, table *Table, widt
 		}
 		ink = x0 - 1
 		for x := x0; x < x0+room; x++ {
-			if r, _, _, _ := screen.GetContent(x, y); r != ' ' {
+			if cell, _, _ := screen.Get(x, y); cell != " " {
 				ink = x
 			}
 		}
@@ -2165,14 +2165,14 @@ func drawnColor(t *testing.T, screen tcell.SimulationScreen, text string) tcell.
 	for y := range height {
 		var line strings.Builder
 		for x := range width {
-			r, _, _, _ := screen.GetContent(x, y)
-			line.WriteRune(r)
+			cell, _, _ := screen.Get(x, y)
+			line.WriteString(cell)
 		}
 		at := strings.Index(line.String(), text)
 		if at < 0 {
 			continue
 		}
-		_, _, style, _ := screen.GetContent(at, y)
+		_, style, _ := screen.Get(at, y)
 		fg, _, _ := style.Decompose()
 
 		return fg
@@ -2189,8 +2189,8 @@ func wrapScreenRow(t *testing.T, screen tcell.SimulationScreen, text string) str
 	for y := range height {
 		var line strings.Builder
 		for x := range width {
-			r, _, _, _ := screen.GetContent(x, y)
-			line.WriteRune(r)
+			cell, _, _ := screen.Get(x, y)
+			line.WriteString(cell)
 		}
 		if strings.Contains(line.String(), text) {
 			return line.String()

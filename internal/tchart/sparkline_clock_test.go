@@ -74,11 +74,8 @@ func axisText(screen tcell.SimulationScreen, width, height int) string {
 	for y := range height {
 		var line strings.Builder
 		for x := range width {
-			r, _, _, _ := screen.GetContent(x, y)
-			if r == 0 {
-				r = ' '
-			}
-			line.WriteRune(r)
+			cell, _, _ := screen.Get(x, y)
+			line.WriteString(cell)
 		}
 		lines = append(lines, line.String())
 	}

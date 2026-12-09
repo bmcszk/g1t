@@ -58,7 +58,7 @@ func (t *Table) Init(ctx context.Context) (err error) {
 	}
 	ctx = context.WithValue(ctx, internal.KeyStyles, t.app.Styles)
 	ctx = context.WithValue(ctx, internal.KeyViewConfig, t.app.CustomView())
-	t.Table.SetEllipsisColor(t.app.Config.G1t.UI.EllipsisColor)
+	t.SetEllipsisColor(t.app.Config.G1t.UI.EllipsisColor)
 	t.Table.Init(ctx)
 	if !t.app.Config.G1t.UI.Reactive {
 		if err := t.app.RefreshCustomViews(); err != nil {
@@ -114,11 +114,11 @@ func (t *Table) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 	// Handle Shift+Left/Right for column selection
 	if evt.Modifiers()&tcell.ModShift != 0 {
 		if key == tcell.KeyLeft {
-			t.Table.SelectPrevColumn()
+			t.SelectPrevColumn()
 			return nil
 		}
 		if key == tcell.KeyRight {
-			t.Table.SelectNextColumn()
+			t.SelectNextColumn()
 			return nil
 		}
 	}
@@ -187,14 +187,12 @@ func (t *Table) Start() {
 	t.Stop()
 	t.CmdBuff().AddListener(t)
 	t.Styles().AddListener(t.Table)
-	cmds := []string{string(t.Table.GVR())}
+	cmds := []string{string(t.GVR())}
 	if t.command != nil {
-		if t.command.GetLine() != string(t.Table.GVR()) {
+		if t.command.GetLine() != string(t.GVR()) {
 			cmds = append(cmds, t.command.GetLine())
 		}
-		for _, a := range t.command.Aliases() {
-			cmds = append(cmds, a)
-		}
+		cmds = append(cmds, t.command.Aliases()...)
 	}
 	t.App().CustomView().AddListeners(t.Table, cmds...)
 }
