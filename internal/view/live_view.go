@@ -188,9 +188,8 @@ func (v *LiveView) editCmd(evt *tcell.EventKey) *tcell.EventKey {
 	}
 	v.Stop()
 	defer v.Start()
-	if err := editRes(v.app, v.model.GVR(), path); err != nil {
-		v.app.Flash().Err(err)
-	}
+	// editRes is the not-available-yet stub: it errors for every resource.
+	v.app.Flash().Err(editRes(v.app, v.model.GVR(), path))
 
 	return nil
 }
