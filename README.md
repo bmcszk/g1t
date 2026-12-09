@@ -1,9 +1,15 @@
 # g1t
 
-g1t is a terminal UI for git repositories. One keyboard-driven session reads a
-worktree end to end: commit history with graph lanes, a commit's file tree,
-blame per line, hunk staging, rebase and revert, the repository's health, and
-the commit DAG.
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/bmcszk/g1t/badge)](https://api.scorecard.dev/projects/github.com/bmcszk/g1t)
+[![g1t Test](https://github.com/bmcszk/g1t/actions/workflows/test.yml/badge.svg)](https://github.com/bmcszk/g1t/actions/workflows/test.yml)
+[![g1t Lint](https://github.com/bmcszk/g1t/actions/workflows/lint.yml/badge.svg)](https://github.com/bmcszk/g1t/actions/workflows/lint.yml)
+[![Go Reference](https://pkg.go.dev/badge.svg)](https://pkg.go.dev/github.com/bmcszk/g1t)
+[![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue.svg)](LICENSE)
+
+**g1t** (pronounced *"gatto"* — Spanish for cat) is a terminal UI for git
+repositories. One keyboard-driven session reads a worktree end to end: commit
+history with graph lanes, a commit's file tree, blame per line, hunk staging,
+rebase and revert, the repository's health, and the commit DAG.
 
 You type commands into a bar, browse views like resources, and press `?` for the
 keys of the view you are in. Skins recolour everything.
