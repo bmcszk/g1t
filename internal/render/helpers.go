@@ -92,6 +92,19 @@ func IntToStr(p int) string {
 	return strconv.Itoa(p)
 }
 
+// VisibleWidth is the cells a value paints. A printable ASCII value without a bracket counts one cell per byte, which
+// is what a patch line, a line number and a stat row are; everything else — a color tag, a wide rune, a control cell —
+// goes through tview's own step, so a planned width never disagrees with the draw that fills it.
+func VisibleWidth(s string) int {
+	for i := range len(s) {
+		if s[i] < ' ' || s[i] > '~' || s[i] == '[' {
+			return tview.TaggedStringWidth(s)
+		}
+	}
+
+	return len(s)
+}
+
 // Truncate a string to the given l and suffix ellipsis if needed.
 func Truncate(str string, width int) string {
 	return runewidth.Truncate(str, width, string(tview.SemigraphicsHorizontalEllipsis))
@@ -103,7 +116,7 @@ func TruncateMarked(s string, width int, marker string) string {
 	if width <= 0 {
 		return ""
 	}
-	if tview.TaggedStringWidth(s) <= width {
+	if VisibleWidth(s) <= width {
 		return s
 	}
 

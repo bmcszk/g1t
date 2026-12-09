@@ -420,6 +420,41 @@ func TestDiff_PaintsALargePatchInChunksWithoutBlockingTheLoop(t *testing.T) {
 	require.NoError(t, <-runErr)
 }
 
+func TestDiff_PaintsALargePatchInGrowingChunks(t *testing.T) {
+	// given a 5200-line patch loaded with the chunk floor set low, so the chunk schedule decides the paint count
+	f := buildDiffRepo(t)
+	big := commitBigFile(t, f.dir)
+	t.Chdir(f.dir)
+	a := newViewApp(t)
+	draws, screen := newCountingScreen(t)
+	a.SetScreen(screen)
+	a.SetRunning(true)
+	v := newDiff(t)
+	v.chunk = 100
+	v.showCommit(big)
+	require.NoError(t, a.inject(v, false))
+
+	// when
+	runErr := make(chan error, 1)
+	stopped := make(chan struct{})
+	go func() {
+		defer close(stopped)
+		runErr <- a.Application.Run()
+	}()
+	t.Cleanup(a.Stop)
+
+	// then the patch lands after a number of paints the row count's log sets, not its quotient: the fill doubles what it
+	// paints, so a bigger patch costs a stepped wait at the front and one long paint at the back, never 52 rebuilds.
+	require.Eventually(t, func() bool {
+		return onLoopValue(t, a, func() int { return v.GetTable().GetRowCount() }) > bigPatchLines
+	}, 20*time.Second, 5*time.Millisecond)
+	assert.LessOrEqual(t, int(draws.Load()), 20, "the fill must not repaint every row it already painted")
+	assert.Equal(t, diffChunk, newDiff(t).chunk, "a fresh view opens with the floor chunk, so the first frame stays fast")
+	a.Stop()
+	<-stopped
+	require.NoError(t, <-runErr)
+}
+
 func TestDiff_AChunkOfAnOlderLoadNeverLands(t *testing.T) {
 	// given a view that replaced one load with a newer one, with the older chunk still queued
 	f := buildDiffRepo(t)

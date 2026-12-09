@@ -7,8 +7,6 @@ import (
 	"strings"
 	"unicode"
 
-	"github.com/rivo/tview"
-
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
 )
@@ -30,7 +28,7 @@ func ComputeMaxColumns(pads MaxyPad, sortColName string, t *model1.TableData) {
 	var row int
 	t.RowsRange(func(_ int, re model1.RowEvent) bool {
 		for index, field := range re.Row.Fields {
-			width := tview.TaggedStringWidth(field) + colPadding
+			width := render.VisibleWidth(field) + colPadding
 			if index < len(pads) && width > pads[index] {
 				pads[index] = width
 			}
@@ -52,7 +50,7 @@ func IsASCII(s string) bool {
 
 // Pad a string up to the given width or truncates if greater; a tagged value is measured by its visible width.
 func Pad(s string, width int) string {
-	w := tview.TaggedStringWidth(s)
+	w := render.VisibleWidth(s)
 	if w == width {
 		return s
 	}

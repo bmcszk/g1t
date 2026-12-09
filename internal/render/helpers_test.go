@@ -255,3 +255,44 @@ func TestTruncateMarked_DoesNotCountABracketRunTheRendererPrints(t *testing.T) {
 		assert.True(t, strings.HasSuffix(got, marker), "the cut of %q ends with the marker", value)
 	}
 }
+
+func TestVisibleWidth_CountsWhatTheDrawPrints(t *testing.T) {
+	uu := []struct {
+		value string
+		cells int
+	}{
+		{value: "", cells: 0},
+		{value: "fred", cells: 4},
+		{value: "  middle  ", cells: 10},
+		{value: "[green]fred[-]", cells: 4},
+		{value: "[#1e90ff]*[#ff8700]|", cells: 2},
+		{value: "a[b]c", cells: 2},
+		{value: "slice []int", cells: 11},
+		{value: "héllo", cells: 5},
+		{value: "ユニcode", cells: 8},
+		{value: "tab\there", cells: 7},
+	}
+
+	for _, u := range uu {
+		assert.Equal(t, u.cells, VisibleWidth(u.value), "width of %q", u.value)
+	}
+}
+
+func TestVisibleWidth_AgreesWithTheTviewStep(t *testing.T) {
+	uu := []string{
+		"",
+		"-",
+		"@@ -50,203 +50,203 @@",
+		"  context line with payload-xxxxxxxxxxxxxxxxxxxxxxxx",
+		"[green]+added[-]",
+		"[[a-z]+]+",
+		"日本語テキスト",
+		"mixed 日本 text",
+		"\x00control",
+		"emoji 😅 here",
+	}
+
+	for _, value := range uu {
+		assert.Equal(t, tview.TaggedStringWidth(value), VisibleWidth(value), "width of %q", value)
+	}
+}
