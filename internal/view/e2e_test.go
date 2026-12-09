@@ -306,7 +306,7 @@ func stageSecondHunk(e *recordedApp) {
 // patchBody drops the file header rows of a patch, so a golden names only the change.
 func patchBody(patch string) string {
 	kept := make([]string, 0, len(patch))
-	for _, line := range strings.Split(strings.TrimRight(patch, "\n"), "\n") {
+	for line := range strings.SplitSeq(strings.TrimRight(patch, "\n"), "\n") {
 		if strings.HasPrefix(line, "diff --git ") || strings.HasPrefix(line, "index ") ||
 			strings.HasPrefix(line, "--- ") || strings.HasPrefix(line, "+++ ") {
 			continue

@@ -46,7 +46,7 @@ func LoadCatalog(ctx context.Context, repo Repo) (Catalog, error) {
 // classifyRefs splits the full ref names into the local and remote branches and the tags, each under the short name a
 // user would type.
 func classifyRefs(refs string) (branches, tags []string) {
-	for _, ref := range strings.Split(refs, "\n") {
+	for ref := range strings.SplitSeq(refs, "\n") {
 		ref = strings.TrimSpace(ref)
 		switch {
 		case ref == "":

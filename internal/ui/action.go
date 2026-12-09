@@ -5,6 +5,7 @@ package ui
 
 import (
 	"log/slog"
+	"maps"
 	"slices"
 	"sync"
 
@@ -137,9 +138,7 @@ func (a *KeyActions) Bulk(aa KeyMap) {
 	a.mx.Lock()
 	defer a.mx.Unlock()
 
-	for k, v := range aa {
-		a.actions[k] = v
-	}
+	maps.Copy(a.actions, aa)
 }
 
 // Merge merges given actions into existing set.
@@ -147,9 +146,7 @@ func (a *KeyActions) Merge(aa *KeyActions) {
 	a.mx.Lock()
 	defer a.mx.Unlock()
 
-	for k, v := range aa.actions {
-		a.actions[k] = v
-	}
+	maps.Copy(a.actions, aa.actions)
 }
 
 // Clear remove all actions.
@@ -179,9 +176,7 @@ func (a *KeyActions) Set(aa *KeyActions) {
 	a.mx.Lock()
 	defer a.mx.Unlock()
 
-	for k, v := range aa.actions {
-		a.actions[k] = v
-	}
+	maps.Copy(a.actions, aa.actions)
 }
 
 // Delete deletes actions by the given keys.

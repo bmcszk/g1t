@@ -28,7 +28,7 @@ func TestPluginLoad(t *testing.T) {
 						ShortCut:        "shift-s",
 						Description:     "blee",
 						Command:         "duh",
-						Confirm:         boolPtr(true),
+						Confirm:         new(true),
 						OverwriteOutput: true,
 					},
 				},
@@ -65,7 +65,7 @@ func TestPluginLoad(t *testing.T) {
 						ShortCut:    "shift-s",
 						Description: "blee",
 						Command:     "duh",
-						Confirm:     boolPtr(true),
+						Confirm:     new(true),
 					},
 				},
 			},
@@ -102,7 +102,7 @@ func TestSinglePluginFileLoad(t *testing.T) {
 		ShortCut:    "shift-s",
 		Description: "blee",
 		Command:     "duh",
-		Confirm:     boolPtr(true),
+		Confirm:     new(true),
 	}
 
 	p := NewPlugins()
@@ -133,7 +133,7 @@ func TestMultiplePluginFilesLoad(t *testing.T) {
 						ShortCut:    "shift-s",
 						Description: "blee",
 						Command:     "duh",
-						Confirm:     boolPtr(true),
+						Confirm:     new(true),
 					},
 					"snippet.1": {
 						ShortCut:        "shift-s",
@@ -141,7 +141,7 @@ func TestMultiplePluginFilesLoad(t *testing.T) {
 						Scopes:          []string{"po", "dp"},
 						Args:            []string{"-n", "$NAMESPACE", "-boolean"},
 						Description:     "blee",
-						Confirm:         boolPtr(true),
+						Confirm:         new(true),
 						OverwriteOutput: true,
 					},
 					"snippet.2": {
@@ -150,7 +150,7 @@ func TestMultiplePluginFilesLoad(t *testing.T) {
 						ShortCut:    "shift-r",
 						Description: "bla",
 						Command:     "duha",
-						Confirm:     boolPtr(false),
+						Confirm:     new(false),
 						Background:  true,
 					},
 					"crapola": {
@@ -207,7 +207,7 @@ func TestPluginLoadSymlink(t *testing.T) {
 				ShortCut:    "shift-s",
 				Description: "blee",
 				Command:     "duh",
-				Confirm:     boolPtr(true),
+				Confirm:     new(true),
 			},
 			"snippet.1": {
 				ShortCut:        "shift-s",
@@ -215,7 +215,7 @@ func TestPluginLoadSymlink(t *testing.T) {
 				Scopes:          []string{"po", "dp"},
 				Args:            []string{"-n", "$NAMESPACE", "-boolean"},
 				Description:     "blee",
-				Confirm:         boolPtr(true),
+				Confirm:         new(true),
 				OverwriteOutput: true,
 			},
 			"snippet.2": {
@@ -224,7 +224,7 @@ func TestPluginLoadSymlink(t *testing.T) {
 				ShortCut:    "shift-r",
 				Description: "bla",
 				Command:     "duha",
-				Confirm:     boolPtr(false),
+				Confirm:     new(false),
 				Background:  true,
 			},
 			"crapola": {

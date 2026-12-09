@@ -295,8 +295,7 @@ func (c *Command) failure(waitErr error, stderr string, ctx context.Context) err
 		return fmt.Errorf("%s: %w", c.line(), ctxErr)
 	}
 
-	var exitErr *exec.ExitError
-	if errors.As(waitErr, &exitErr) {
+	if exitErr, ok := errors.AsType[*exec.ExitError](waitErr); ok {
 		return fmt.Errorf("%s: %w", c.line(), &ExitError{Code: exitErr.ExitCode(), Stderr: strings.TrimSpace(stderr)})
 	}
 

@@ -147,7 +147,7 @@ func ensureDir(dir string) error {
 // ContainerID computes container ID based on ns/po/co.
 func containerID(path, co string) string {
 	ns, n := dao.Namespaced(path)
-	po := strings.Split(n, "-")[0]
+	po, _, _ := strings.Cut(n, "-")
 
 	return ns + "/" + po + ":" + co
 }

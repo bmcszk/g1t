@@ -4,6 +4,7 @@
 package render
 
 import (
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -19,8 +20,8 @@ import (
 func runesToNum(rr []rune) int64 {
 	var r int64
 	var m int64 = 1
-	for i := len(rr) - 1; i >= 0; i-- {
-		v := int64(rr[i] - '0')
+	for _, r0 := range slices.Backward(rr) {
+		v := int64(r0 - '0')
 		r += v * m
 		m *= 10
 	}

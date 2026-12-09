@@ -350,7 +350,7 @@ func headerText(lines []gitpipe.DiffLine) string {
 // addedLines renders the additions of a patch, which is what a remainder assertion names.
 func addedLines(patch string) []string {
 	added := make([]string, 0, 4)
-	for _, line := range strings.Split(patch, "\n") {
+	for line := range strings.SplitSeq(patch, "\n") {
 		if strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++") {
 			added = append(added, line)
 		}

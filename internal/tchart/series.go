@@ -3,6 +3,7 @@ package tchart
 import (
 	"fmt"
 	"log/slog"
+	"maps"
 	"sort"
 	"time"
 )
@@ -37,9 +38,7 @@ func (mm MetricSeries) Empty() bool {
 }
 
 func (mm MetricSeries) Merge(metrics MetricSeries) {
-	for k, v := range metrics {
-		mm[k] = v
-	}
+	maps.Copy(mm, metrics)
 }
 
 func (mm MetricSeries) Dump() {

@@ -4,7 +4,6 @@
 package ui_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -31,8 +30,7 @@ func TestFlash(t *testing.T) {
 	a := ui.NewApp(config.NewConfig(), "test")
 	f := ui.NewFlash(a)
 	f.SetTestMode(true)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go f.Watch(ctx, a.Flash().Channel())
 
 	for k := range uu {

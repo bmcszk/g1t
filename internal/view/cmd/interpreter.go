@@ -5,6 +5,7 @@ package cmd
 
 import (
 	"log/slog"
+	"maps"
 	"slices"
 	"strings"
 
@@ -53,9 +54,7 @@ func (c *Interpreter) Merge(p *Interpreter) {
 		return
 	}
 	c.cmd = p.cmd
-	for k, v := range p.args {
-		c.args[k] = v
-	}
+	maps.Copy(c.args, p.args)
 	c.line = c.cmd + " " + c.args.String()
 }
 
@@ -152,10 +151,8 @@ func (c *Interpreter) Reset(line, alias string) *Interpreter {
 }
 
 func (c *Interpreter) addAlias(a string) {
-	for _, v := range c.aliases {
-		if v == a {
-			return
-		}
+	if slices.Contains(c.aliases, a) {
+		return
 	}
 	c.aliases = append(c.aliases, a)
 }

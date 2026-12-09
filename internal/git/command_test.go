@@ -194,8 +194,8 @@ func TestCommandArgs_IsACopy(t *testing.T) {
 func envValue(env []string, key string) string {
 	value := ""
 	for _, entry := range env {
-		if strings.HasPrefix(entry, key+"=") {
-			value = strings.TrimPrefix(entry, key+"=")
+		if after, ok := strings.CutPrefix(entry, key+"="); ok {
+			value = after
 		}
 	}
 

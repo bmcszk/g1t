@@ -196,8 +196,8 @@ func skinColors(s *config.Style) []config.Color {
 func collectSkinColors(v reflect.Value, out *[]config.Color) {
 	switch v.Kind() {
 	case reflect.Struct:
-		for i := range v.NumField() {
-			collectSkinColors(v.Field(i), out)
+		for _, field := range v.Fields() {
+			collectSkinColors(field, out)
 		}
 	case reflect.Slice:
 		for i := range v.Len() {

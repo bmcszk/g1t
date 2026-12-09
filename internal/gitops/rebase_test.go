@@ -461,7 +461,7 @@ func pipeGit(t *testing.T, h *harness, stdin string, args ...string) string {
 func commitPatches(t *testing.T, h *harness) map[string]string {
 	t.Helper()
 	patches := make(map[string]string)
-	for _, line := range strings.Split(strings.TrimSpace(h.git("log", "--format=%H %s")), "\n") {
+	for line := range strings.SplitSeq(strings.TrimSpace(h.git("log", "--format=%H %s")), "\n") {
 		sha, subject, ok := strings.Cut(line, " ")
 		if ok {
 			patches[subject] = h.git("show", "--format=", "--no-color", sha)

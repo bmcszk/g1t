@@ -5,6 +5,7 @@ package view
 
 import (
 	"context"
+	"maps"
 	"strings"
 
 	"github.com/bmcszk/g1t/internal/git"
@@ -45,9 +46,7 @@ func headBranch(app *App) string {
 
 // withRepoEnv merges the repository facts into a view's env.
 func withRepoEnv(app *App, env Env) Env {
-	for k, v := range repoEnv(app) {
-		env[k] = v
-	}
+	maps.Copy(env, repoEnv(app))
 
 	return env
 }

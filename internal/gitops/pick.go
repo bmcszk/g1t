@@ -93,7 +93,7 @@ func (o *Ops) ancestryOrder(ctx context.Context, revs []string) ([]string, error
 		return nil, err
 	}
 	ordered := make([]string, 0, len(selected))
-	for _, sha := range strings.Fields(string(out)) {
+	for sha := range strings.FieldsSeq(string(out)) {
 		if selected[sha] {
 			ordered = append(ordered, sha)
 			delete(selected, sha)

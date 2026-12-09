@@ -284,7 +284,7 @@ func runInBackground(cmd *exec.Cmd, statusChan chan<- string, w, e *bytes.Buffer
 
 		return
 	}
-	for _, l := range strings.Split(w.String(), "\n") {
+	for l := range strings.SplitSeq(w.String(), "\n") {
 		if l != "" {
 			statusChan <- fmt.Sprintf("%s %s", outputPrefix, l)
 		}

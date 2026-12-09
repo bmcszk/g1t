@@ -86,7 +86,7 @@ func ParseWorktreePorcelain(out string) ([]WorktreeRow, error) {
 			row = nil
 		}
 	}
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		switch {
 		case line == "":
 			flush()
