@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/gdamore/tcell/v2"
 
@@ -179,11 +180,8 @@ func (s *session) text() string {
 	var b strings.Builder
 	for y := range height {
 		for x := range width {
-			r, _, _, _ := s.screen.GetContent(x, y)
-			if r == 0 {
-				r = ' '
-			}
-			b.WriteRune(r)
+			cell, _, _ := s.screen.Get(x, y)
+			b.WriteString(cell)
 		}
 		b.WriteByte('\n')
 	}
@@ -197,7 +195,8 @@ func (s *session) frame() frame {
 	drawn := frame{width: width, height: height, cells: make([]cell, 0, width*height)}
 	for y := range height {
 		for x := range width {
-			r, _, style, _ := s.screen.GetContent(x, y)
+			text, style, _ := s.screen.Get(x, y)
+			r, _ := utf8.DecodeRuneInString(text)
 			fg, bg, attrs := style.Decompose()
 			drawn.cells = append(drawn.cells, cell{r: r, fg: fg, bg: bg, reverse: attrs&tcell.AttrReverse != 0})
 		}

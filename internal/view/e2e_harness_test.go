@@ -200,8 +200,8 @@ func (e *recordedApp) screenText() string {
 		for y := range recordedHeight {
 			var line strings.Builder
 			for x := range recordedWidth {
-				r, _, _, _ := e.screen.GetContent(x, y)
-				line.WriteRune(r)
+				cell, _, _ := e.screen.Get(x, y)
+				line.WriteString(cell)
 			}
 			lines = append(lines, strings.TrimRight(line.String(), " "))
 		}

@@ -29,8 +29,8 @@ func modalScreenText(screen tcell.SimulationScreen, width, height int) string {
 	var buff strings.Builder
 	for y := range height {
 		for x := range width {
-			r, _, _, _ := screen.GetContent(x, y)
-			buff.WriteRune(r)
+			cell, _, _ := screen.Get(x, y)
+			buff.WriteString(cell)
 		}
 		buff.WriteRune('\n')
 	}

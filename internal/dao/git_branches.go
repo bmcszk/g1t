@@ -147,7 +147,7 @@ func parseBranchTrack(value string) (ahead, behind int, err error) {
 		return 0, 0, nil
 	}
 
-	for _, part := range strings.Split(value, ", ") {
+	for part := range strings.SplitSeq(value, ", ") {
 		kind, count, found := strings.Cut(part, " ")
 		if !found {
 			return 0, 0, fmt.Errorf("parse branch track %q: want <kind> <count>", value)

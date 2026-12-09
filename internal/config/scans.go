@@ -3,6 +3,8 @@
 
 package config
 
+import "slices"
+
 // Labels tracks a collection of labels.
 type Labels map[string][]string
 
@@ -12,13 +14,7 @@ func (l Labels) exclude(k, val string) bool {
 		return false
 	}
 
-	for _, v := range vv {
-		if v == val {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(vv, val)
 }
 
 // ScanExcludes tracks vul scan exclusions.
@@ -34,10 +30,8 @@ func newScanExcludes() ScanExcludes {
 }
 
 func (b ScanExcludes) exclude(ns string, ll map[string]string) bool {
-	for _, nss := range b.Namespaces {
-		if nss == ns {
-			return true
-		}
+	if slices.Contains(b.Namespaces, ns) {
+		return true
 	}
 	for k, v := range ll {
 		if b.Labels.exclude(k, v) {

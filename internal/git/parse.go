@@ -82,7 +82,7 @@ func SplitFields(record string) []string {
 // SplitFieldRecords splits newline-terminated `for-each-ref` records whose fields are NUL-separated.
 func SplitFieldRecords(out string) [][]string {
 	var records [][]string
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if line == "" {
 			continue
 		}

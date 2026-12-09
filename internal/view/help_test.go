@@ -6,6 +6,7 @@ package view_test
 import (
 	"context"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -193,7 +194,7 @@ func dangerousKeyCodes(t *testing.T, v view.ResourceViewer) []tcell.Key {
 			kk = append(kk, k)
 		}
 	})
-	sort.Slice(kk, func(i, j int) bool { return kk[i] < kk[j] })
+	slices.Sort(kk)
 
 	return kk
 }

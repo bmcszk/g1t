@@ -33,8 +33,8 @@ func renderChrome(t *testing.T, a *App, width, height int) tcell.SimulationScree
 func screenRow(screen tcell.SimulationScreen, y, width int) string {
 	var row strings.Builder
 	for x := range width {
-		r, _, _, _ := screen.GetContent(x, y)
-		row.WriteRune(r)
+		cell, _, _ := screen.Get(x, y)
+		row.WriteString(cell)
 	}
 
 	return row.String()

@@ -123,13 +123,13 @@ func (c *Command) line() string {
 func dedupeEnv(env []string) []string {
 	seen := make(map[string]struct{}, len(env))
 	unique := make([]string, 0, len(env))
-	for i := len(env) - 1; i >= 0; i-- {
-		key, _, _ := strings.Cut(env[i], "=")
+	for _, e := range slices.Backward(env) {
+		key, _, _ := strings.Cut(e, "=")
 		if _, dup := seen[key]; dup {
 			continue
 		}
 		seen[key] = struct{}{}
-		unique = append(unique, env[i])
+		unique = append(unique, e)
 	}
 	slices.Reverse(unique)
 

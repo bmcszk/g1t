@@ -4,7 +4,6 @@
 package ui_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -31,8 +30,7 @@ func TestFlash(t *testing.T) {
 	a := ui.NewApp(config.NewConfig(), "test")
 	f := ui.NewFlash(a)
 	f.SetTestMode(true)
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
+	ctx := t.Context()
 	go f.Watch(ctx, a.Flash().Channel())
 
 	for k := range uu {
@@ -76,8 +74,8 @@ func flashLineColor(t *testing.T, f *ui.Flash) tcell.Color {
 	f.SetRect(0, 0, width, 1)
 	f.Draw(screen)
 	for x := range width {
-		r, _, style, _ := screen.GetContent(x, 0)
-		if r == ' ' || r == 0 {
+		cell, style, _ := screen.Get(x, 0)
+		if cell == " " {
 			continue
 		}
 		fg, _, _ := style.Decompose()

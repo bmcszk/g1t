@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 
 	"gopkg.in/yaml.v3"
@@ -61,9 +62,7 @@ func (h HotKeys) loadDefault() error {
 	if err := yaml.Unmarshal(hotkeysTpl, &hh); err != nil {
 		return fmt.Errorf("shipped hotkeys: %w", err)
 	}
-	for k, v := range hh.HotKey {
-		h.HotKey[k] = v
-	}
+	maps.Copy(h.HotKey, hh.HotKey)
 
 	return nil
 }
@@ -88,9 +87,7 @@ func (h HotKeys) LoadHotKeys(path string) error {
 	if err := yaml.Unmarshal(bb, &hh); err != nil {
 		return err
 	}
-	for k, v := range hh.HotKey {
-		h.HotKey[k] = v
-	}
+	maps.Copy(h.HotKey, hh.HotKey)
 
 	return nil
 }

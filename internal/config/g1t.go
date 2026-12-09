@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -118,9 +119,7 @@ func (k *G1t) Merge(k1 *G1t) {
 	k.mx.Lock()
 	defer k.mx.Unlock()
 
-	for k, v := range k1.GPUVendors {
-		KnownGPUVendors[k] = v
-	}
+	maps.Copy(KnownGPUVendors, k1.GPUVendors)
 
 	k.LiveViewAutoRefresh = k1.LiveViewAutoRefresh
 	k.DefaultView = k1.DefaultView

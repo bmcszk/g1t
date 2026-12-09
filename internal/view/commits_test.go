@@ -294,7 +294,7 @@ func commitRowColor(t *testing.T, screen tcell.SimulationScreen, subject string)
 		if x < 0 {
 			continue
 		}
-		_, _, style, _ := screen.GetContent(x, y)
+		_, style, _ := screen.Get(x, y)
 		color, _, _ := style.Decompose()
 
 		return color
@@ -312,8 +312,8 @@ func screenLine(screen tcell.SimulationScreen, y int) string {
 func drawnLine(screen tcell.SimulationScreen, y, width int) string {
 	var line strings.Builder
 	for x := range width {
-		r, _, _, _ := screen.GetContent(x, y)
-		line.WriteRune(r)
+		cell, _, _ := screen.Get(x, y)
+		line.WriteString(cell)
 	}
 
 	return line.String()
@@ -766,7 +766,7 @@ func markerCell(t *testing.T, screen tcell.SimulationScreen, table *Table) (x, y
 			continue
 		}
 		for x := x0 + innerWidth - 1; x >= x0; x-- {
-			if r, _, _, _ := screen.GetContent(x, y); r != ' ' {
+			if cell, _, _ := screen.Get(x, y); cell != " " {
 				return x, y
 			}
 		}
@@ -778,8 +778,8 @@ func markerCell(t *testing.T, screen tcell.SimulationScreen, table *Table) (x, y
 
 func cellColor(t *testing.T, screen tcell.SimulationScreen, x, y int) tcell.Color {
 	t.Helper()
-	r, _, style, _ := screen.GetContent(x, y)
-	assert.Equal(t, ellipsisMark, string(r), "the marker is the last thing the row shows")
+	cell, style, _ := screen.Get(x, y)
+	assert.Equal(t, ellipsisMark, cell, "the marker is the last thing the row shows")
 	color, _, _ := style.Decompose()
 
 	return color

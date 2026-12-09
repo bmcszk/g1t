@@ -231,24 +231,34 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 		p.Merge(comd)
 	}
 
-	if gvr.IsGit() && (c.app.GitMissing() || c.app.RepoPath() == "") {
-		return c.landOutsideARepo()
-	}
-
 	if gvr.IsGit() {
+		if c.app.GitMissing() || c.app.RepoPath() == "" {
+			return c.landOutsideARepo()
+		}
 		fqn = gitInstance(p, fqn)
-	} else {
-		if err := c.switchContext(p); err != nil {
-			return err
-		}
-		if err := c.switchNamespace(p, gvr); err != nil {
-			return err
-		}
+	} else if err := c.applyScope(p, gvr); err != nil {
+		return err
 	}
 
 	co := c.componentFor(gvr, fqn, v)
 	co.SetFilter("", true)
 	co.SetLabelSelector(nil, true)
+	applyArguments(p, co)
+
+	return c.exec(p, gvr, co, clearStack, pushCmd)
+}
+
+// applyScope honors the context and namespace a k8s command names.
+func (c *Command) applyScope(p *cmd.Interpreter, gvr resource.GVR) error {
+	if err := c.switchContext(p); err != nil {
+		return err
+	}
+
+	return c.switchNamespace(p, gvr)
+}
+
+// applyArguments ports the command line's filter, fuzzy filter and label selector onto the component.
+func applyArguments(p *cmd.Interpreter, co ResourceViewer) {
 	if f, ok := p.FilterArg(); ok {
 		co.SetFilter(f, true)
 	}
@@ -258,8 +268,6 @@ func (c *Command) run(p *cmd.Interpreter, fqn string, clearStack, pushCmd bool) 
 	if sel, ok := p.LabelsSelector(); ok {
 		co.SetLabelSelector(model.LabelQuery(sel), false)
 	}
-
-	return c.exec(p, gvr, co, clearStack, pushCmd)
 }
 
 // gitInstance answers the instance a git command names in its one argument slot: a revision, or `<rev>:<path>`. A git
@@ -361,40 +369,55 @@ func (c *Command) defaultCmd(bool) error {
 func (c *Command) specialCmd(p *cmd.Interpreter, pushCmd bool) bool {
 	switch {
 	case p.IsCowCmd():
-		if msg, ok := p.CowArg(); !ok {
-			c.app.Flash().Errf("Invalid command. Use `cow xxx`")
-		} else {
-			c.app.cowCmd(msg)
-		}
+		c.cowSpecial(p)
 	case p.IsBailCmd():
 		c.app.BailOut(0)
 	case p.IsHelpCmd():
 		_ = c.app.helpCmd(nil)
 	case p.IsAliasCmd():
-		if err := c.aliasCmd(p, pushCmd); err != nil {
-			c.app.Flash().Err(err)
-		}
+		c.flashOnErr(c.aliasCmd(p, pushCmd))
 	case p.IsXrayCmd():
-		if err := c.xrayCmd(p, pushCmd); err != nil {
-			c.app.Flash().Err(err)
-		}
+		c.flashOnErr(c.xrayCmd(p, pushCmd))
 	case p.IsContextCmd():
-		if err := c.contextCmd(p, pushCmd); err != nil {
-			c.app.Flash().Err(err)
-		}
+		c.flashOnErr(c.contextCmd(p, pushCmd))
 	case p.IsNamespaceCmd():
 		return c.namespaceCmd(p)
 	case p.IsDirCmd():
-		if a, ok := p.DirArg(); !ok {
-			c.app.Flash().Errf("Invalid command. Use `dir xxx`")
-		} else if err := c.app.dirCmd(a, pushCmd); err != nil {
-			c.app.Flash().Err(err)
-		}
+		c.dirSpecial(p, pushCmd)
 	default:
 		return false
 	}
 
 	return true
+}
+
+// cowSpecial runs the cow command, or names its missing argument.
+func (c *Command) cowSpecial(p *cmd.Interpreter) {
+	msg, ok := p.CowArg()
+	if !ok {
+		c.app.Flash().Errf("Invalid command. Use `cow xxx`")
+
+		return
+	}
+	c.app.cowCmd(msg)
+}
+
+// dirSpecial opens the directory the command names, or names the missing argument.
+func (c *Command) dirSpecial(p *cmd.Interpreter, pushCmd bool) {
+	a, ok := p.DirArg()
+	if !ok {
+		c.app.Flash().Errf("Invalid command. Use `dir xxx`")
+
+		return
+	}
+	c.flashOnErr(c.app.dirCmd(a, pushCmd))
+}
+
+// flashOnErr shows the command's error on the flash, if it has one.
+func (c *Command) flashOnErr(err error) {
+	if err != nil {
+		c.app.Flash().Err(err)
+	}
 }
 
 func (c *Command) viewMetaFor(p *cmd.Interpreter) (resource.GVR, *MetaViewer, *cmd.Interpreter, error) {

@@ -35,31 +35,19 @@ type Flags struct {
 // NewFlags returns new configuration flags.
 func NewFlags() *Flags {
 	return &Flags{
-		RefreshRate:   float32Ptr(DefaultRefreshRate),
-		LogLevel:      strPtr(DefaultLogLevel),
-		LogFile:       strPtr(AppLogFile),
-		Headless:      boolPtr(false),
-		NoIcons:       boolPtr(false),
-		Logoless:      boolPtr(false),
-		Command:       strPtr(DefaultCommand),
-		AllNamespaces: boolPtr(false),
-		ReadOnly:      boolPtr(false),
-		Write:         boolPtr(false),
-		Crumbsless:    boolPtr(false),
-		Splashless:    boolPtr(false),
-		Invert:        boolPtr(false),
-		ScreenDumpDir: strPtr(AppDumpsDir),
+		RefreshRate:   new(DefaultRefreshRate),
+		LogLevel:      new(DefaultLogLevel),
+		LogFile:       new(AppLogFile),
+		Headless:      new(false),
+		NoIcons:       new(false),
+		Logoless:      new(false),
+		Command:       new(DefaultCommand),
+		AllNamespaces: new(false),
+		ReadOnly:      new(false),
+		Write:         new(false),
+		Crumbsless:    new(false),
+		Splashless:    new(false),
+		Invert:        new(false),
+		ScreenDumpDir: new(AppDumpsDir),
 	}
-}
-
-func boolPtr(b bool) *bool {
-	return &b
-}
-
-func float32Ptr(f float32) *float32 {
-	return &f
-}
-
-func strPtr(s string) *string {
-	return &s
 }

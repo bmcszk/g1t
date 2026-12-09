@@ -15,8 +15,6 @@ issues:
   max-same-issues: 0
 
 linters:
-  disable:
-    - staticcheck
   enable:
     - sloglint
     - bodyclose
@@ -87,13 +85,23 @@ linters:
               desc: Should be replaced by standard lib errors package.
             - pkg: "github.com/instana/testify"
               desc: It's a fork of github.com/stretchr/testify.
+        mocks:
+          deny:
+            # coding-rules law: no mocks - tests exercise real collaborators
+            - pkg: "github.com/stretchr/testify/mock"
+              desc: no mocks - test real behavior.
+            - pkg: "go.uber.org/mock"
+              desc: no mocks - test real behavior.
+            - pkg: "github.com/golang/mock"
+              desc: no mocks - test real behavior.
 
     dupl:
       threshold: 100
 
     funlen:
-      lines: -1
-      statements: 60
+      # coding-rules law: functions <=100 lines, statements <=50
+      lines: 100
+      statements: 50
 
     goconst:
       min-len: 2
@@ -118,7 +126,11 @@ linters:
         - whyNoLint
 
     gocyclo:
-      min-complexity: 35
+      # coding-rules law: mccabe <=10 (the branches<=12 cap has no standard
+      # golangci linter; gocyclo is the enforced proxy - recorded decision)
+      min-complexity: 10
+      # the file-length cap (<=1000 lines/file) likewise has no standard
+      # golangci linter; recorded decision - enforced by review, not lint
 
     godox:
       keywords:

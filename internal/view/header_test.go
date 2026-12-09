@@ -56,8 +56,8 @@ func TestHeaderNarrowTerminalPreservesLogoAndStatus(t *testing.T) {
 				assert.Equal(t, 1, h)
 				var status strings.Builder
 				for col := x; col < x+w; col++ {
-					r, _, _, _ := screen.GetContent(col, y)
-					status.WriteRune(r)
+					cell, _, _ := screen.Get(col, y)
+					status.WriteString(cell)
 				}
 				assert.Contains(t, status.String(), "Dial K8s Toast")
 			}

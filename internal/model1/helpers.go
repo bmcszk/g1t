@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"math"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -47,10 +48,7 @@ func parallelRender(n int, fn func(i int) error) error {
 		return nil
 	}
 
-	workers := min(runtime.NumCPU(), n)
-	if workers < 1 {
-		workers = 1
-	}
+	workers := max(min(runtime.NumCPU(), n), 1)
 	chunkSize := (n + workers - 1) / workers
 
 	var (
@@ -64,15 +62,13 @@ func parallelRender(n int, fn func(i int) error) error {
 		if lo >= n {
 			break
 		}
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			for i := lo; i < hi; i++ {
 				if err := fn(i); err != nil {
 					errOnce.Do(func() { firstErr = err })
 				}
 			}
-		}()
+		})
 	}
 	wg.Wait()
 
@@ -174,8 +170,8 @@ func durationToSeconds(duration string) int64 {
 func runesToNum(rr []rune) int64 {
 	var r int64
 	var m int64 = 1
-	for i := len(rr) - 1; i >= 0; i-- {
-		v := int64(rr[i] - '0')
+	for _, r0 := range slices.Backward(rr) {
+		v := int64(r0 - '0')
 		r += v * m
 		m *= 10
 	}

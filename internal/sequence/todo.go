@@ -6,6 +6,7 @@ package sequence
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -51,8 +52,8 @@ type Todo struct {
 // Parse splits a todo list into its instruction lines and the lines the editor leaves alone.
 func Parse(text string) Todo {
 	var todo Todo
-	lines := strings.Split(strings.TrimSuffix(text, "\n"), "\n")
-	for _, line := range lines {
+	lines := strings.SplitSeq(strings.TrimSuffix(text, "\n"), "\n")
+	for line := range lines {
 		if step, ok := parseStep(line); ok {
 			todo.steps = append(todo.steps, step)
 
@@ -83,13 +84,7 @@ func parseStep(line string) (Step, bool) {
 }
 
 func knownAction(action Action) bool {
-	for _, known := range actions {
-		if action == known {
-			return true
-		}
-	}
-
-	return false
+	return slices.Contains(actions, action)
 }
 
 func isAutosquash(subject string) bool {

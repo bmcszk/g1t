@@ -92,34 +92,67 @@ func customJump(app *App, _ resource.GVR, sourcePath string, rule *config.JumpRu
 	}
 
 	v := viewerFor(targetGVR)
-
-	var labelStr string
-	if rule.LabelSelector != "" {
-		if labelStr, err = applyTemplate(rule.LabelSelector, sourceObj); err != nil {
-			return fmt.Errorf("failed to process label selector template: %w", err)
-		}
-		v.SetLabelSelector(model.LabelQuery(labelStr), true)
+	if err := applyJumpSelectors(v, rule, sourceObj); err != nil {
+		return err
 	}
-
-	var fieldSel string
-	if rule.FieldSelector != "" {
-		if fieldSel, err = applyTemplate(rule.FieldSelector, sourceObj); err != nil {
-			return fmt.Errorf("failed to process field selector template: %w", err)
-		}
-	}
-	v.SetContextFn(chainContext(v.GetContextFn(), fieldSel))
-
-	if targetNS != "" && targetNS != cfgdata.NamespaceAll && targetNS != cfgdata.ClusterScope {
-		if err := app.Config.SetActiveNamespace(targetNS); err != nil {
-			slog.Error("Unable to set active namespace during custom jump", slogs.Error, err)
-		}
-	}
+	activateNamespace(app, targetNS)
 
 	if err := app.inject(v, false); err != nil {
 		return fmt.Errorf("failed to inject target view: %w", err)
 	}
 
 	return nil
+}
+
+// applyJumpSelectors fills the target view's label and field selectors from the rule's templates.
+func applyJumpSelectors(v ResourceViewer, rule *config.JumpRule, sourceObj map[string]any) error {
+	if err := applyLabelSelector(v, rule.LabelSelector, sourceObj); err != nil {
+		return err
+	}
+	fieldSel, err := fieldSelectorTemplate(rule.FieldSelector, sourceObj)
+	if err != nil {
+		return err
+	}
+	v.SetContextFn(chainContext(v.GetContextFn(), fieldSel))
+
+	return nil
+}
+
+// applyLabelSelector sets the view's label selector from the rule's template.
+func applyLabelSelector(v ResourceViewer, tmpl string, sourceObj map[string]any) error {
+	if tmpl == "" {
+		return nil
+	}
+	labelStr, err := applyTemplate(tmpl, sourceObj)
+	if err != nil {
+		return fmt.Errorf("failed to process label selector template: %w", err)
+	}
+	v.SetLabelSelector(model.LabelQuery(labelStr), true)
+
+	return nil
+}
+
+// fieldSelectorTemplate renders the rule's field selector, empty when the rule carries none.
+func fieldSelectorTemplate(tmpl string, sourceObj map[string]any) (string, error) {
+	if tmpl == "" {
+		return "", nil
+	}
+	fieldSel, err := applyTemplate(tmpl, sourceObj)
+	if err != nil {
+		return "", fmt.Errorf("failed to process field selector template: %w", err)
+	}
+
+	return fieldSel, nil
+}
+
+// activateNamespace makes the jumped-to namespace the active one, logging a config save failure.
+func activateNamespace(app *App, ns string) {
+	if ns == "" || ns == cfgdata.NamespaceAll || ns == cfgdata.ClusterScope {
+		return
+	}
+	if err := app.Config.SetActiveNamespace(ns); err != nil {
+		slog.Error("Unable to set active namespace during custom jump", slogs.Error, err)
+	}
 }
 
 // fetchResourceObject retrieves the resource row fields for templating.

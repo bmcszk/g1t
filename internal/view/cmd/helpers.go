@@ -54,48 +54,68 @@ func ShouldAddSuggest(command, suggest string) (string, bool) {
 
 // SuggestSubCommand suggests namespaces or contexts based on current command.
 func SuggestSubCommand(command string, namespaces, contexts []string) []string {
-	p := NewInterpreter(command)
-	var suggests []string
+	suggests := subCommandSuggestions(NewInterpreter(command), command, namespaces, contexts)
+	slices.Sort(suggests)
+
+	return suggests
+}
+
+// subCommandSuggestions picks the slot the command line is completing.
+func subCommandSuggestions(p *Interpreter, command string, namespaces, contexts []string) []string {
 	switch {
 	case p.IsCowCmd(), p.IsHelpCmd(), p.IsAliasCmd(), p.IsBailCmd(), p.IsDirCmd():
 		return nil
 
 	case p.IsXrayCmd():
-		_, ns, ok := p.XrayArgs()
-		if !ok || ns == "" {
-			return nil
-		}
-		suggests = completeNS(ns, namespaces)
+		return xraySuggestions(p, namespaces)
 
 	case p.IsContextCmd():
-		n, ok := p.ContextArg()
-		if !ok {
-			return nil
-		}
-		suggests = completeCtx(command, n, contexts)
+		return contextSlotSuggestions(p, command, contexts)
+	}
 
-	case p.HasNS():
-		if n, ok := p.HasContext(); ok {
-			suggests = completeCtx(command, n, contexts)
-		}
-		if len(suggests) > 0 {
-			break
-		}
+	if p.HasNS() {
+		return namespaceSlotSuggestions(p, command, namespaces, contexts)
+	}
+	if n, ok := p.HasContext(); ok {
+		return completeCtx(command, n, contexts)
+	}
 
-		ns, ok := p.NSArg()
-		if !ok {
-			return nil
-		}
-		suggests = completeNS(ns, namespaces)
+	return nil
+}
 
-	default:
-		if n, ok := p.HasContext(); ok {
-			suggests = completeCtx(command, n, contexts)
+// xraySuggestions completes the xray command's namespace slot.
+func xraySuggestions(p *Interpreter, namespaces []string) []string {
+	_, ns, ok := p.XrayArgs()
+	if !ok || ns == "" {
+		return nil
+	}
+
+	return completeNS(ns, namespaces)
+}
+
+// contextSlotSuggestions completes the context argument.
+func contextSlotSuggestions(p *Interpreter, command string, contexts []string) []string {
+	n, ok := p.ContextArg()
+	if !ok {
+		return nil
+	}
+
+	return completeCtx(command, n, contexts)
+}
+
+// namespaceSlotSuggestions completes the context when one is pending, else the namespace.
+func namespaceSlotSuggestions(p *Interpreter, command string, namespaces, contexts []string) []string {
+	if n, ok := p.HasContext(); ok {
+		if suggests := completeCtx(command, n, contexts); len(suggests) > 0 {
+			return suggests
 		}
 	}
-	slices.Sort(suggests)
+	ns, ok := p.NSArg()
+	if !ok {
+		return nil
+	}
 
-	return suggests
+	return completeNS(ns, namespaces)
 }
 
 func completeNS(s string, nn []string) []string {

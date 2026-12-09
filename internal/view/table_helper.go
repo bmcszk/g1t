@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/bmcszk/g1t/internal/config/data"
-	cfgdata "github.com/bmcszk/g1t/internal/config/data"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/slogs"
 	"github.com/bmcszk/g1t/internal/ui"
@@ -33,7 +32,7 @@ func computeFilename(dumpPath, ns, title, path string) (string, error) {
 	}
 
 	var fName string
-	if ns == cfgdata.ClusterScope {
+	if ns == data.ClusterScope {
 		fName = fmt.Sprintf(ui.NoNSFmat, name, now)
 	} else {
 		fName = fmt.Sprintf(ui.FullFmat, name, ns, now)
@@ -44,8 +43,8 @@ func computeFilename(dumpPath, ns, title, path string) (string, error) {
 
 func saveTable(dir, title, path string, mdata *model1.TableData) (string, error) {
 	ns := mdata.GetNamespace()
-	if ns == cfgdata.BlankNamespace || ns == cfgdata.NamespaceAll || ns == cfgdata.ClusterScope {
-		ns = cfgdata.NamespaceAll
+	if ns == data.BlankNamespace || ns == data.NamespaceAll || ns == data.ClusterScope {
+		ns = data.NamespaceAll
 	}
 
 	fPath, err := computeFilename(dir, ns, title, path)

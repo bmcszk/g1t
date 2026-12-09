@@ -688,53 +688,76 @@ func (t *Table) buildRow(r int, re, ore *model1.RowEvent, h model1.Header, pads 
 	}
 
 	marked := t.IsMarked(re.Row.ID)
-	var col int
 	ns := t.GetModel().GetNamespace()
+	var col int
 	for c, field := range re.Row.Fields {
-		if c >= len(h) {
-			slog.Error("Field/header overflow detected. Check your mappings!",
-				slogs.GVR, t.GVR(),
-				slogs.Cell, c,
-				slogs.HeaderSize, len(h),
-			)
+		if !t.columnShown(h, c) {
 			continue
 		}
-		if t.shouldExcludeColumn(h[c]) {
-			continue
-		}
-
-		if !re.Deltas.IsBlank() && !h.IsTimeCol(c) {
-			var old string
-			if c < len(ore.Deltas) {
-				old = ore.Deltas[c]
-			}
-			if c < len(re.Deltas) {
-				old = re.Deltas[c]
-			}
-			field += Deltas(old, field)
-		}
-
-		if h[c].Decorator != nil {
-			field = h[c].Decorator(field)
-		}
-		if h[c].Align == tview.AlignLeft {
-			field = formatCell(field, pads[c])
-		}
-
-		cell := tview.NewTableCell(field)
-		cell.SetExpansion(1)
-		cell.SetAlign(h[c].Align)
-		fgColor := t.fieldColorOf(re, c, color(ns, h, re))
-		cell.SetTextColor(fgColor)
-		if marked {
-			cell.SetTextColor(t.styles.Table().MarkColor.Color())
-		}
+		text := cellText(re, ore, h, c, field, pads)
+		cell := t.newCell(text, h[c].Align, t.fieldColorOf(re, c, color(ns, h, re)), marked)
 		if col == 0 {
 			cell.SetReference(re.Row.ID)
 		}
 		t.SetCell(r, col, cell)
 		col++
 	}
+}
+
+// columnShown reports whether field c has a header column the current mode shows; an overflowing field is logged.
+func (t *Table) columnShown(h model1.Header, c int) bool {
+	if c >= len(h) {
+		slog.Error("Field/header overflow detected. Check your mappings!",
+			slogs.GVR, t.GVR(),
+			slogs.Cell, c,
+			slogs.HeaderSize, len(h),
+		)
+
+		return false
+	}
+
+	return !t.shouldExcludeColumn(h[c])
+}
+
+// cellText renders one field: the delta against the previous value, the column's decorator, then its padding.
+func cellText(re, ore *model1.RowEvent, h model1.Header, c int, field string, pads MaxyPad) string {
+	if !re.Deltas.IsBlank() && !h.IsTimeCol(c) {
+		field += Deltas(previousField(re, ore, c), field)
+	}
+	if h[c].Decorator != nil {
+		field = h[c].Decorator(field)
+	}
+	if h[c].Align == tview.AlignLeft {
+		field = formatCell(field, pads[c])
+	}
+
+	return field
+}
+
+// previousField is the field's prior value: the row delta when it carries the column, else the previous row's.
+func previousField(re, ore *model1.RowEvent, c int) string {
+	if c < len(ore.Deltas) {
+		if c < len(re.Deltas) {
+			return re.Deltas[c]
+		}
+
+		return ore.Deltas[c]
+	}
+
+	return ""
+}
+
+// newCell wraps the text in a cell that fills the row; the marked row takes the mark color.
+func (t *Table) newCell(text string, align int, textColor tcell.Color, marked bool) *tview.TableCell {
+	cell := tview.NewTableCell(text)
+	cell.SetExpansion(1)
+	cell.SetAlign(align)
+	cell.SetTextColor(textColor)
+	if marked {
+		cell.SetTextColor(t.styles.Table().MarkColor.Color())
+	}
+
+	return cell
 }
 
 func (t *Table) fieldColorOf(re *model1.RowEvent, col int, rowColor tcell.Color) tcell.Color {
@@ -903,49 +926,72 @@ func (t *Table) getTitleGVR() resource.GVR {
 }
 
 func (t *Table) styleTitle() string {
+	styles := t.styles.Frame()
+	title := SkinTitle(t.titleText(), &styles)
+	if buff := t.titleFilter(); buff != "" {
+		return title + SkinTitle(fmt.Sprintf(SearchFmt, buff), &styles)
+	}
+
+	return title
+}
+
+// titleText names the view, its namespace scope and the shown row count.
+func (t *Table) titleText() string {
+	gvr := t.getTitleGVR()
+	shown := render.AsThousands(t.rowCountShown())
+	ns := t.titleNamespace()
+	if ns == cfgdata.ClusterScope {
+		return fmt.Sprintf(TitleFmt, gvr, shown)
+	}
+
+	return fmt.Sprintf(NSTitleFmt, gvr, ns, shown)
+}
+
+// rowCountShown is the title's row count: the data rows, without the header row.
+func (t *Table) rowCountShown() int64 {
 	rc := int64(t.GetRowCount())
 	if rc > 0 {
 		rc--
 	}
 
+	return rc
+}
+
+// titleNamespace is the namespace the title shows: the path or the extras override the model's namespace.
+func (t *Table) titleNamespace() string {
 	ns := t.GetModel().GetNamespace()
 	if ns == cfgdata.BlankNamespace || ns == cfgdata.NamespaceAll || ns == cfgdata.ClusterScope {
 		ns = cfgdata.NamespaceAll
 	}
-	path := t.Path
-	if path != "" {
-		ns = path
+	if t.Path != "" {
+		ns = t.Path
 	}
 	if t.Extras != "" {
 		ns = t.Extras
 	}
 
-	var (
-		title  string
-		gvr    = t.getTitleGVR()
-		styles = t.styles.Frame()
-	)
-	if ns == cfgdata.ClusterScope {
-		title = SkinTitle(fmt.Sprintf(TitleFmt, gvr, render.AsThousands(rc)), &styles)
-	} else {
-		title = SkinTitle(fmt.Sprintf(NSTitleFmt, gvr, ns, render.AsThousands(rc)), &styles)
-	}
+	return ns
+}
 
+// titleFilter is the truncated label selector or search text the command buffer or the model carries.
+func (t *Table) titleFilter() string {
 	buff := t.cmdBuff.GetText()
 	if internal.IsLabelSelector(buff) {
-		if sel, err := ExtractLabelSelector(buff); err == nil {
-			buff = render.Truncate(string(sel), maxTruncate)
+		sel, err := ExtractLabelSelector(buff)
+		if err != nil {
+			return buff
 		}
-	} else if l, ok := t.GetModel().GetLabelSelector().(model.LabelQuery); ok && l != "" {
-		buff = render.Truncate(string(l), maxTruncate)
-	} else if buff != "" {
-		buff = render.Truncate(buff, maxTruncate)
+
+		return render.Truncate(string(sel), maxTruncate)
 	}
-	if buff == "" {
-		return title
+	if l, ok := t.GetModel().GetLabelSelector().(model.LabelQuery); ok && l != "" {
+		return render.Truncate(string(l), maxTruncate)
+	}
+	if buff != "" {
+		return render.Truncate(buff, maxTruncate)
 	}
 
-	return title + SkinTitle(fmt.Sprintf(SearchFmt, buff), &styles)
+	return ""
 }
 
 // ROIndicator returns an icon showing whether the session is in readonly mode or not.

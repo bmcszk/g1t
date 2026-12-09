@@ -235,73 +235,80 @@ func TestExpand_BranchesPopupAddsTheUpstreamWalk(t *testing.T) {
 // ----------------------------------------------------------------------------
 // Helpers...
 
-func launchGitViewerIn(t *testing.T, a *App, gvr resource.GVR) ResourceViewer {
-	t.Helper()
-	switch gvr {
-	case commitCmd:
+// gitViewerCtors builds the view each git address names; the cast pins the concrete view the tests drive.
+var gitViewerCtors = map[resource.GVR]func(t *testing.T, gvr resource.GVR) ResourceViewer{
+	commitCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewCommits(gvr).(*Commits)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case statusCmd:
+	},
+	statusCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewStatus(gvr).(*Status)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case treeCmd:
+	},
+	treeCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewTree(gvr).(*Tree)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case tagsCmd:
+	},
+	tagsCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewTags(gvr).(*Tags)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case stashesCmd:
+	},
+	stashesCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewStashes(gvr).(*Stashes)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case reflogCmd:
+	},
+	reflogCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewReflog(gvr).(*Reflog)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case diffCmd:
+	},
+	diffCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewDiff(gvr).(*Diff)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case blobCmd:
+	},
+	blobCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewBlob(gvr).(*Blob)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case branchesCmd:
+	},
+	branchesCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewBranches(gvr).(*Branches)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	case remotesCmd:
+	},
+	remotesCmd: func(t *testing.T, gvr resource.GVR) ResourceViewer {
 		v, ok := NewRemotes(gvr).(*Remotes)
 		require.True(t, ok)
-		require.NoError(t, a.inject(v, true))
 
 		return v
-	}
-	require.FailNowf(t, "no expandable view", "gvr %s", gvr)
+	},
+}
 
-	return nil
+func launchGitViewerIn(t *testing.T, a *App, gvr resource.GVR) ResourceViewer {
+	t.Helper()
+	ctor, ok := gitViewerCtors[gvr]
+	if !ok {
+		require.FailNowf(t, "no expandable view", "gvr %s", gvr)
+	}
+	v := ctor(t, gvr)
+	require.NoError(t, a.inject(v, true))
+
+	return v
 }
 
 // expandText is the text area of a details popup, which is the one item the popup holds.

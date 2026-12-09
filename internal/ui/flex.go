@@ -70,7 +70,7 @@ func (f *Flex) ItemAt(index int) tview.Primitive {
 
 // layout replays the tracked order onto the embedded flex.
 func (f *Flex) layout() {
-	f.Flex.Clear()
+	f.Clear()
 	for _, item := range f.items {
 		f.Flex.AddItem(item.primitive, item.fixedSize, item.proportion, item.focus)
 	}

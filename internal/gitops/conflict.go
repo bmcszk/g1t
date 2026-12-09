@@ -61,47 +61,104 @@ var (
 
 // ParseConflicts splits a conflicted file into literal text and marker blocks, in file order.
 func ParseConflicts(content string) ([]ConflictPart, error) {
-	var (
-		parts []ConflictPart
-		text  []string
-		block *ConflictBlock
-		state = stateText
-	)
-	flush := func() {
-		if len(text) > 0 {
-			parts = append(parts, ConflictPart{Lines: text})
-			text = nil
-		}
-	}
+	s := conflictScanner{state: stateText}
 	for _, line := range splitLines(content) {
-		switch {
-		case hasMarker(line, oursMarker) && state == stateText:
-			flush()
-			block, state = &ConflictBlock{}, stateOurs
-		case hasMarker(line, baseMarker) && state == stateOurs:
-			state = stateBase
-		case hasMarker(line, sepMarker) && (state == stateOurs || state == stateBase):
-			state = stateTheirs
-		case hasMarker(line, theirsMarker) && state == stateTheirs:
-			parts = append(parts, ConflictPart{Block: block})
-			block, state = nil, stateText
-		case state == stateText:
-			text = append(text, line)
-		case state == stateOurs:
-			block.Ours = append(block.Ours, line)
-		case state == stateTheirs:
-			block.Theirs = append(block.Theirs, line)
-		}
+		s.scan(line)
 	}
-	if state != stateText {
+	if s.state != stateText {
 		return nil, ErrMalformedConflict
 	}
-	flush()
+	parts := s.finish()
 	if blocksOf(parts) == 0 {
 		return nil, ErrNoConflicts
 	}
 
 	return parts, nil
+}
+
+// conflictScanner accumulates the parts of one conflicted file as the marker grammar walks its lines.
+type conflictScanner struct {
+	parts []ConflictPart
+	text  []string
+	block *ConflictBlock
+	state markerState
+}
+
+func (s *conflictScanner) scan(line string) {
+	switch s.state {
+	case stateText:
+		s.accumulateText(line)
+	case stateOurs:
+		s.accumulateOurs(line)
+	case stateBase:
+		s.accumulateBase(line)
+	case stateTheirs:
+		s.accumulateTheirs(line)
+	}
+}
+
+// accumulateText opens a block on the ours marker and keeps every other line as literal text.
+func (s *conflictScanner) accumulateText(line string) {
+	if hasMarker(line, oursMarker) {
+		s.startBlock()
+
+		return
+	}
+	s.text = append(s.text, line)
+}
+
+// accumulateOurs moves to the ancestor section on the base marker, to ours on the separator, and records ours' lines.
+func (s *conflictScanner) accumulateOurs(line string) {
+	switch {
+	case hasMarker(line, baseMarker):
+		s.state = stateBase
+	case hasMarker(line, sepMarker):
+		s.state = stateTheirs
+	default:
+		s.block.Ours = append(s.block.Ours, line)
+	}
+}
+
+// accumulateBase drops the ancestor's lines, moving to ours on the separator.
+func (s *conflictScanner) accumulateBase(line string) {
+	if hasMarker(line, sepMarker) {
+		s.state = stateTheirs
+	}
+}
+
+// accumulateTheirs closes the block on its end marker and records theirs' lines.
+func (s *conflictScanner) accumulateTheirs(line string) {
+	if hasMarker(line, theirsMarker) {
+		s.closeBlock()
+
+		return
+	}
+	s.block.Theirs = append(s.block.Theirs, line)
+}
+
+func (s *conflictScanner) startBlock() {
+	s.flushText()
+	s.block, s.state = &ConflictBlock{}, stateOurs
+}
+
+func (s *conflictScanner) closeBlock() {
+	s.parts = append(s.parts, ConflictPart{Block: s.block})
+	s.block, s.state = nil, stateText
+}
+
+// flushText closes the literal run in front of a block.
+func (s *conflictScanner) flushText() {
+	if len(s.text) > 0 {
+		s.parts = append(s.parts, ConflictPart{Lines: s.text})
+		s.text = nil
+	}
+}
+
+// finish closes the trailing literal run.
+func (s *conflictScanner) finish() []ConflictPart {
+	s.flushText()
+
+	return s.parts
 }
 
 // ResolveConflicts emits the file with every block replaced by the side chosen for it.

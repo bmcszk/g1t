@@ -86,36 +86,58 @@ func ParseWorktreePorcelain(out string) ([]WorktreeRow, error) {
 			row = nil
 		}
 	}
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		switch {
 		case line == "":
 			flush()
 		case strings.HasPrefix(line, worktreePathPrefix):
 			flush()
-			row = &WorktreeRow{Path: strings.TrimPrefix(line, worktreePathPrefix)}
-			if row.Path == "" {
-				return nil, fmt.Errorf("parse worktree record %q: empty path", line)
+			var err error
+			if row, err = newWorktreeRow(line); err != nil {
+				return nil, err
 			}
 		case row == nil:
 			return nil, fmt.Errorf("parse worktree record %q: no worktree path", line)
-		case strings.HasPrefix(line, worktreeHeadPrefix):
-			row.Head = strings.TrimPrefix(line, worktreeHeadPrefix)
-		case strings.HasPrefix(line, worktreeBranchPrefix):
-			row.Branch = strings.TrimPrefix(strings.TrimPrefix(line, worktreeBranchPrefix), branchRefPrefix)
-		case line == "detached":
-			row.Detached = true
-		case line == "bare":
-			row.Bare = true
-		case strings.HasPrefix(line, "locked"), strings.HasPrefix(line, "prunable"):
-			// A locked or stale worktree carries one extra line. v1 shows neither as a column, and dropping the line here
-			// keeps a worktree the view cannot act on from failing the whole listing.
 		default:
-			return nil, fmt.Errorf("parse worktree record for %s: unknown line %q", row.Path, line)
+			if err := applyWorktreeAttr(row, line); err != nil {
+				return nil, err
+			}
 		}
 	}
 	flush()
 
 	return rows, nil
+}
+
+// newWorktreeRow opens the block of the worktree whose path starts the given line.
+func newWorktreeRow(line string) (*WorktreeRow, error) {
+	row := &WorktreeRow{Path: strings.TrimPrefix(line, worktreePathPrefix)}
+	if row.Path == "" {
+		return nil, fmt.Errorf("parse worktree record %q: empty path", line)
+	}
+
+	return row, nil
+}
+
+// applyWorktreeAttr reads one attribute line onto the open worktree block and rejects a line git does not print.
+func applyWorktreeAttr(row *WorktreeRow, line string) error {
+	switch {
+	case strings.HasPrefix(line, worktreeHeadPrefix):
+		row.Head = strings.TrimPrefix(line, worktreeHeadPrefix)
+	case strings.HasPrefix(line, worktreeBranchPrefix):
+		row.Branch = strings.TrimPrefix(strings.TrimPrefix(line, worktreeBranchPrefix), branchRefPrefix)
+	case line == "detached":
+		row.Detached = true
+	case line == "bare":
+		row.Bare = true
+	case strings.HasPrefix(line, "locked"), strings.HasPrefix(line, "prunable"):
+		// A locked or stale worktree carries one extra line. v1 shows neither as a column, and dropping the line here
+		// keeps a worktree the view cannot act on from failing the whole listing.
+	default:
+		return fmt.Errorf("parse worktree record for %s: unknown line %q", row.Path, line)
+	}
+
+	return nil
 }
 
 // markCurrent flags the row git stands in right now, which is the row the worktrees view paints as taken.

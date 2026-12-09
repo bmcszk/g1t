@@ -64,7 +64,7 @@ func loadRemotes(ctx context.Context, repo git.Repo) ([]RemoteRow, error) {
 func parseRemoteVerbose(out string) ([]RemoteRow, error) {
 	var rows []RemoteRow
 	at := make(map[string]int)
-	for _, line := range strings.Split(out, "\n") {
+	for line := range strings.SplitSeq(out, "\n") {
 		if line == "" {
 			continue
 		}

@@ -105,31 +105,39 @@ func closestLForChroma(targetL, c, h float64) float64 {
 	if maxChromaForLH(targetL, h) >= c {
 		return targetL
 	}
-
-	// Search toward 0.5 first (where gamut is larger)
 	if targetL < 0.5 {
-		for ll := targetL; ll <= 0.5; ll += 0.01 {
-			if maxChromaForLH(ll, h) >= c {
-				return ll
-			}
+		return closestLUp(targetL, c, h)
+	}
+
+	return closestLDown(targetL, c, h)
+}
+
+// closestLUp climbs from targetL toward 0.95, taking 0.5 first where the gamut is widest.
+func closestLUp(targetL, c, h float64) float64 {
+	for ll := targetL; ll <= 0.5; ll += 0.01 {
+		if maxChromaForLH(ll, h) >= c {
+			return ll
 		}
-		// Continue searching above 0.5 if needed
-		for ll := 0.51; ll <= 0.95; ll += 0.01 {
-			if maxChromaForLH(ll, h) >= c {
-				return ll
-			}
+	}
+	for ll := 0.51; ll <= 0.95; ll += 0.01 {
+		if maxChromaForLH(ll, h) >= c {
+			return ll
 		}
-	} else {
-		for ll := targetL; ll >= 0.5; ll -= 0.01 {
-			if maxChromaForLH(ll, h) >= c {
-				return ll
-			}
+	}
+
+	return targetL
+}
+
+// closestLDown descends from targetL toward 0.05, taking 0.5 first where the gamut is widest.
+func closestLDown(targetL, c, h float64) float64 {
+	for ll := targetL; ll >= 0.5; ll -= 0.01 {
+		if maxChromaForLH(ll, h) >= c {
+			return ll
 		}
-		// Continue searching below 0.5 if needed
-		for ll := 0.49; ll >= 0.05; ll -= 0.01 {
-			if maxChromaForLH(ll, h) >= c {
-				return ll
-			}
+	}
+	for ll := 0.49; ll >= 0.05; ll -= 0.01 {
+		if maxChromaForLH(ll, h) >= c {
+			return ll
 		}
 	}
 
