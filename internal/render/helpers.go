@@ -206,41 +206,74 @@ func humanDuration(d time.Duration) string {
 		return strconv.Itoa(seconds) + "s"
 	}
 
+	if s, ok := humanMinutes(d); ok {
+		return s
+	}
+	if s, ok := humanHours(d); ok {
+		return s
+	}
+	if s, ok := humanDays(d); ok {
+		return s
+	}
+
+	return humanYears(d)
+}
+
+// humanMinutes renders a duration under three hours in minutes, carrying the seconds under ten minutes.
+func humanMinutes(d time.Duration) (string, bool) {
 	minutes := int(d / time.Minute)
-	if minutes < 10 {
-		s := int(d/time.Second) % 60
-		if s == 0 {
-			return strconv.Itoa(minutes) + "m"
-		}
-		return strconv.Itoa(minutes) + "m" + strconv.Itoa(s) + "s"
-	} else if minutes < 60*3 {
-		return strconv.Itoa(minutes) + "m"
+	if minutes >= 60*3 {
+		return "", false
+	}
+	if minutes >= 10 {
+		return strconv.Itoa(minutes) + "m", true
+	}
+	if s := int(d/time.Second) % 60; s != 0 {
+		return strconv.Itoa(minutes) + "m" + strconv.Itoa(s) + "s", true
 	}
 
+	return strconv.Itoa(minutes) + "m", true
+}
+
+// humanHours renders a duration under two days in hours, carrying the minutes under eight hours.
+func humanHours(d time.Duration) (string, bool) {
 	hours := int(d / time.Hour)
-	if hours < 8 {
-		m := int(d/time.Minute) % 60
-		if m == 0 {
-			return strconv.Itoa(hours) + "h"
-		}
-		return strconv.Itoa(hours) + "h" + strconv.Itoa(m) + "m"
-	} else if hours < 48 {
-		return strconv.Itoa(hours) + "h"
-	} else if hours < 24*8 {
-		h := hours % 24
-		if h == 0 {
-			return strconv.Itoa(hours/24) + "d"
-		}
-		return strconv.Itoa(hours/24) + "d" + strconv.Itoa(h) + "h"
-	} else if hours < 24*365*2 {
-		return strconv.Itoa(hours/24) + "d"
-	} else if hours < 24*365*8 {
-		dy := (hours / 24) % 365
-		if dy == 0 {
-			return strconv.Itoa(hours/24/365) + "y"
-		}
-		return strconv.Itoa(hours/24/365) + "y" + strconv.Itoa(dy) + "d"
+	if hours >= 24*2 {
+		return "", false
+	}
+	if hours >= 8 {
+		return strconv.Itoa(hours) + "h", true
+	}
+	if m := int(d/time.Minute) % 60; m != 0 {
+		return strconv.Itoa(hours) + "h" + strconv.Itoa(m) + "m", true
 	}
 
-	return strconv.Itoa(hours/24/365) + "y"
+	return strconv.Itoa(hours) + "h", true
+}
+
+// humanDays renders a duration under two years in days, carrying the hours under eight days.
+func humanDays(d time.Duration) (string, bool) {
+	hours := int(d / time.Hour)
+	if hours >= 24*365*2 {
+		return "", false
+	}
+	if hours >= 24*8 {
+		return strconv.Itoa(hours/24) + "d", true
+	}
+	if h := hours % 24; h != 0 {
+		return strconv.Itoa(hours/24) + "d" + strconv.Itoa(h) + "h", true
+	}
+
+	return strconv.Itoa(hours/24) + "d", true
+}
+
+// humanYears renders a duration of two years or more, carrying the days under eight years.
+func humanYears(d time.Duration) string {
+	hours := int(d / time.Hour)
+	years := hours / 24 / 365
+	if days := (hours / 24) % 365; hours < 24*365*8 && days != 0 {
+		return strconv.Itoa(years) + "y" + strconv.Itoa(days) + "d"
+	}
+
+	return strconv.Itoa(years) + "y"
 }

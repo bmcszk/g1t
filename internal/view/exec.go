@@ -131,60 +131,14 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 		clearScreen()
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	defer func() {
-		if !opts.background {
-			cancel()
-			clearScreen()
-		}
-	}()
+	defer finishExec(opts, cancel)
 
 	var interrupted bool
 	sigChan := make(chan os.Signal, 1)
 	signal.Notify(sigChan, os.Interrupt, syscall.SIGTERM)
-	go func(cancel context.CancelFunc) {
-		defer slog.Debug("Got signal canceled")
-		select {
-		case sig := <-sigChan:
-			slog.Debug("Command canceled with signal", slogs.Sig, sig)
-			cancel()
-		case <-ctx.Done():
-			slog.Debug("Signal context canceled!")
-		}
-		interrupted = true
-	}(cancel)
+	go watchInterrupt(ctx, cancel, sigChan, &interrupted)
 
-	cmds := make([]*exec.Cmd, 0, 1)
-	cmd := exec.CommandContext(ctx, opts.binary, opts.args...)
-	slog.Debug("Exec command", slogs.Command, opts)
-
-	if env := os.Getenv("G1T_EDITOR"); env != "" {
-		// There may be situations where the user sets the editor as the binary
-		// followed by some arguments (e.g. "code -w" to make it work with vscode)
-		//
-		// In such cases, the actual binary is only the first token
-		if binTokens, err := shlex.Split(env); err == nil && len(binTokens) > 0 {
-			if bin, err := exec.LookPath(binTokens[0]); err == nil {
-				binTokens[0] = bin
-				for i := range binTokens {
-					binTokens[i] = shellQuote(binTokens[i])
-				}
-				cmd.Env = append(os.Environ(), fmt.Sprintf("G1T_EDITOR=%s", strings.Join(binTokens, " ")))
-			}
-		}
-	}
-
-	cmds = append(cmds, cmd)
-
-	for _, p := range opts.pipes {
-		tokens, err := shlex.Split(p)
-		if err != nil || len(tokens) < 2 {
-			continue
-		}
-		cmd := exec.CommandContext(ctx, tokens[0], tokens[1:]...)
-		slog.Debug("Exec command", slogs.Command, cmd)
-		cmds = append(cmds, cmd)
-	}
-
+	cmds := commandChain(ctx, opts)
 	var o, e bytes.Buffer
 	err := pipe(ctx, opts, statusChan, &o, &e, cmds...)
 	if err != nil && !interrupted {
@@ -192,10 +146,87 @@ func execute(opts *shellOpts, statusChan chan<- string) error {
 			slogs.Error, err,
 			slogs.Command, cmds,
 		)
+
 		return errors.Join(err, fmt.Errorf("%s", e.String()))
 	}
 
 	return nil
+}
+
+// finishExec releases the command's context and clears the screen, unless the command runs in the background.
+func finishExec(opts *shellOpts, cancel context.CancelFunc) {
+	if opts.background {
+		return
+	}
+	cancel()
+	clearScreen()
+}
+
+// watchInterrupt cancels the command's context on the first signal and flags the run as interrupted.
+func watchInterrupt(ctx context.Context, cancel context.CancelFunc, sigChan <-chan os.Signal, interrupted *bool) {
+	defer slog.Debug("Got signal canceled")
+
+	select {
+	case sig := <-sigChan:
+		slog.Debug("Command canceled with signal", slogs.Sig, sig)
+		cancel()
+	case <-ctx.Done():
+		slog.Debug("Signal context canceled!")
+	}
+	*interrupted = true
+}
+
+// commandChain builds the command and the pipes it feeds.
+func commandChain(ctx context.Context, opts *shellOpts) []*exec.Cmd {
+	cmds := make([]*exec.Cmd, 0, 1)
+	cmd := exec.CommandContext(ctx, opts.binary, opts.args...)
+	slog.Debug("Exec command", slogs.Command, opts)
+	applyEditorEnv(cmd)
+	cmds = append(cmds, cmd)
+	for _, p := range opts.pipes {
+		if pipeCmd, ok := pipeCommand(ctx, p); ok {
+			cmds = append(cmds, pipeCmd)
+		}
+	}
+
+	return cmds
+}
+
+// applyEditorEnv points the command's G1T_EDITOR at the resolved binary, keeping the editor's own arguments.
+func applyEditorEnv(cmd *exec.Cmd) {
+	env := os.Getenv("G1T_EDITOR")
+	if env == "" {
+		return
+	}
+	// There may be situations where the user sets the editor as the binary
+	// followed by some arguments (e.g. "code -w" to make it work with vscode)
+	//
+	// In such cases, the actual binary is only the first token
+	binTokens, err := shlex.Split(env)
+	if err != nil || len(binTokens) == 0 {
+		return
+	}
+	bin, err := exec.LookPath(binTokens[0])
+	if err != nil {
+		return
+	}
+	binTokens[0] = bin
+	for i := range binTokens {
+		binTokens[i] = shellQuote(binTokens[i])
+	}
+	cmd.Env = append(os.Environ(), fmt.Sprintf("G1T_EDITOR=%s", strings.Join(binTokens, " ")))
+}
+
+// pipeCommand parses one pipe stage into a command; a stage without a binary and an argument is skipped.
+func pipeCommand(ctx context.Context, stage string) (*exec.Cmd, bool) {
+	tokens, err := shlex.Split(stage)
+	if err != nil || len(tokens) < 2 {
+		return nil, false
+	}
+	cmd := exec.CommandContext(ctx, tokens[0], tokens[1:]...)
+	slog.Debug("Exec command", slogs.Command, cmd)
+
+	return cmd, true
 }
 
 func clearScreen() {
@@ -206,50 +237,64 @@ func pipe(_ context.Context, opts *shellOpts, statusChan chan<- string, w, e *by
 	if len(cmds) == 0 {
 		return nil
 	}
-
 	if len(cmds) == 1 {
-		cmd := cmds[0]
-		if opts.background {
-			go func() {
-				cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, w, e
-				if err := cmd.Run(); err != nil {
-					slog.Error("Command exec failed", slogs.Error, err)
-				} else {
-					for _, l := range strings.Split(w.String(), "\n") {
-						if l != "" {
-							statusChan <- fmt.Sprintf("%s %s", outputPrefix, l)
-						}
-					}
-					statusChan <- fmt.Sprintf("Command completed successfully: %q", render.Truncate(cmd.String(), 20))
-					slog.Info("Command ran successfully", slogs.Command, cmd.String())
-				}
-				close(statusChan)
-			}()
-			return nil
-		}
-		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-		_, _ = cmd.Stdout.Write([]byte(opts.banner))
-
-		slog.Debug("Exec started")
-		err := cmd.Run()
-		var ex *exec.ExitError
-		// Check if exec failed from a signal
-		if errors.As(err, &ex) && !ex.Exited() {
-			return nil
-		}
-		slog.Debug("Command exec done", slogs.Error, err)
-		if err == nil {
-			statusChan <- fmt.Sprintf("Command completed successfully: %q", cmd.String())
-		}
-		close(statusChan)
-
-		if err != nil {
-			err = fmt.Errorf("command failed. Check g1t logs: %w", err)
-		}
-
-		return err
+		return pipeOne(opts, statusChan, w, e, cmds[0])
 	}
 
+	return pipeChain(cmds)
+}
+
+// pipeOne runs the single command: in the background while the view lives, or over the suspended screen.
+func pipeOne(opts *shellOpts, statusChan chan<- string, w, e *bytes.Buffer, cmd *exec.Cmd) error {
+	if opts.background {
+		go runInBackground(cmd, statusChan, w, e)
+
+		return nil
+	}
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
+	_, _ = cmd.Stdout.Write([]byte(opts.banner))
+
+	slog.Debug("Exec started")
+	err := cmd.Run()
+	var ex *exec.ExitError
+	// Check if exec failed from a signal
+	if errors.As(err, &ex) && !ex.Exited() {
+		return nil
+	}
+	slog.Debug("Command exec done", slogs.Error, err)
+	if err == nil {
+		statusChan <- fmt.Sprintf("Command completed successfully: %q", cmd.String())
+	}
+	close(statusChan)
+
+	if err != nil {
+		err = fmt.Errorf("command failed. Check g1t logs: %w", err)
+	}
+
+	return err
+}
+
+// runInBackground runs the command while the view keeps the terminal, reporting its output lines as status.
+func runInBackground(cmd *exec.Cmd, statusChan chan<- string, w, e *bytes.Buffer) {
+	defer close(statusChan)
+
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, w, e
+	if err := cmd.Run(); err != nil {
+		slog.Error("Command exec failed", slogs.Error, err)
+
+		return
+	}
+	for _, l := range strings.Split(w.String(), "\n") {
+		if l != "" {
+			statusChan <- fmt.Sprintf("%s %s", outputPrefix, l)
+		}
+	}
+	statusChan <- fmt.Sprintf("Command completed successfully: %q", render.Truncate(cmd.String(), 20))
+	slog.Info("Command ran successfully", slogs.Command, cmd.String())
+}
+
+// pipeChain wires each command's output into the next command's input and runs them in order.
+func pipeChain(cmds []*exec.Cmd) error {
 	last := len(cmds) - 1
 	for i := range cmds {
 		cmds[i].Stderr = os.Stderr
@@ -267,5 +312,5 @@ func pipe(_ context.Context, opts *shellOpts, statusChan chan<- string, w, e *by
 		}
 	}
 
-	return cmds[len(cmds)-1].Wait()
+	return cmds[last].Wait()
 }

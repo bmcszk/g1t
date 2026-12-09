@@ -149,13 +149,7 @@ func (p *Prompt) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 		p.model.Delete()
 
 	case tcell.KeyRune:
-		r := evt.Rune()
-		// Filter out control characters and non-printable runes that may come from
-		// terminal escape sequences (e.g., cursor position reports like [7;15R)
-		// Only accept printable characters for user input
-		if isValidInputRune(r) {
-			p.model.Add(r)
-		}
+		p.addRune(evt.Rune())
 
 	case tcell.KeyEscape:
 		p.model.ClearText(true)
@@ -168,6 +162,23 @@ func (p *Prompt) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 	case tcell.KeyCtrlW, tcell.KeyCtrlU:
 		p.model.ClearText(true)
 
+	default:
+		p.moveSuggestion(evt.Key(), m)
+	}
+
+	return nil
+}
+
+// addRune types the rune, dropping the control characters and cursor reports that reach the prompt.
+func (p *Prompt) addRune(r rune) {
+	if isValidInputRune(r) {
+		p.model.Add(r)
+	}
+}
+
+// moveSuggestion walks the suggestion list the key asks for.
+func (p *Prompt) moveSuggestion(key tcell.Key, m Suggester) {
+	switch key {
 	case tcell.KeyUp:
 		if s, ok := m.NextSuggestion(); ok {
 			p.model.SetText(p.model.GetText(), s, true)
@@ -179,13 +190,18 @@ func (p *Prompt) keyboard(evt *tcell.EventKey) *tcell.EventKey {
 		}
 
 	case tcell.KeyTab, tcell.KeyRight, tcell.KeyCtrlF:
-		if s, ok := m.CurrentSuggestion(); ok {
-			p.model.SetText(p.model.GetText()+s, "", true)
-			m.ClearSuggestions()
-		}
+		p.takeSuggestion(m)
 	}
+}
 
-	return nil
+// takeSuggestion accepts the highlighted suggestion as part of the typed text.
+func (p *Prompt) takeSuggestion(m Suggester) {
+	s, ok := m.CurrentSuggestion()
+	if !ok {
+		return
+	}
+	p.model.SetText(p.model.GetText()+s, "", true)
+	m.ClearSuggestions()
 }
 
 // StylesChanged notifies skin changed.

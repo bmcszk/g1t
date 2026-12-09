@@ -361,19 +361,34 @@ func pairChanges(stream []diffStreamLine) {
 			at++
 			continue
 		}
-		start, dels := at, 0
-		for at < len(stream) && stream[at].changed && !stream[at].added {
-			at++
-			dels++
-		}
-		for adds := 0; adds < dels && at < len(stream) && stream[at].changed && stream[at].added; adds++ {
-			stream[start+adds].pairRow, stream[at].pairRow = stream[at].row, stream[start+adds].row
-			at++
-		}
+		start := at
+		var dels int
+		at, dels = skipDeletions(stream, at)
+		at = pairDeletions(stream, start, dels, at)
 		if dels == 0 {
 			at++
 		}
 	}
+}
+
+// skipDeletions walks the deletions that open the change run at the index and reports where the walk stopped, and how many.
+func skipDeletions(stream []diffStreamLine, index int) (stop, dels int) {
+	for index < len(stream) && stream[index].changed && !stream[index].added {
+		index++
+		dels++
+	}
+
+	return index, dels
+}
+
+// pairDeletions links each deletion of the run starting at start with the addition at its position.
+func pairDeletions(stream []diffStreamLine, start, dels, at int) int {
+	for adds := 0; adds < dels && at < len(stream) && stream[at].changed && stream[at].added; adds++ {
+		stream[start+adds].pairRow, stream[at].pairRow = stream[at].row, stream[start+adds].row
+		at++
+	}
+
+	return at
 }
 
 func isPatchChange(kind string) bool {

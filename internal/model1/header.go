@@ -177,17 +177,32 @@ func (h Header) FilterColIndices(ns string, wide bool) map[int]struct{} {
 	if len(h) == 0 {
 		return nil
 	}
-	nsed := ns != data.BlankNamespace && ns != data.NamespaceAll && ns != data.ClusterScope
-
 	cc := make(map[int]struct{}, len(h))
 	for i, c := range h {
-		if c.Name == "AGE" || !wide && c.Wide || c.Hide || (nsed && c.Name == "NAMESPACE") {
+		if hiddenColumn(c, ns, wide) {
 			continue
 		}
 		cc[i] = struct{}{}
 	}
 
 	return cc
+}
+
+// hiddenColumn reports whether the namespace and the wide mode leave the column out of the listing.
+func hiddenColumn(c HeaderColumn, ns string, wide bool) bool {
+	if c.Name == "AGE" || c.Hide {
+		return true
+	}
+	if !wide && c.Wide {
+		return true
+	}
+
+	return narrowsNamespace(ns) && c.Name == "NAMESPACE"
+}
+
+// narrowsNamespace reports whether the namespace names one namespace rather than listing all of them.
+func narrowsNamespace(ns string) bool {
+	return ns != data.BlankNamespace && ns != data.NamespaceAll && ns != data.ClusterScope
 }
 
 // ColumnNames return header col names

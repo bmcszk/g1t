@@ -178,46 +178,85 @@ func (v *CustomView) getVS(gvr, ns string) *ViewSetting {
 	if ns == data.BlankNamespace {
 		ns = data.NamespaceAll
 	}
-	k := gvr
-	kk := slices.Collect(maps.Keys(v.Views))
-	slices.SortFunc(kk, strings.Compare)
-	slices.Reverse(kk)
-	for _, key := range kk {
+	for _, key := range v.sortedViewKeys() {
 		if !strings.HasPrefix(key, gvr) && !strings.HasPrefix(gvr, key) {
 			continue
 		}
-
-		switch {
-		case strings.Contains(key, "@"):
-			tt := strings.Split(key, "@")
-			if len(tt) != 2 {
-				break
-			}
-			nsk := gvr
-			if ns != "" {
-				nsk += "@" + ns
-			}
-			if rx, err := regexp.Compile(tt[1]); err == nil && rx.MatchString(nsk) {
-				vs := v.Views[key]
-				return &vs
-			}
-		case strings.HasPrefix(k, key):
-			kk := strings.Fields(k)
-			if len(kk) == 2 {
-				if v, ok := v.Views[kk[0]+"@"+kk[1]]; ok {
-					return &v
-				}
-				if key == kk[0] {
-					vs := v.Views[key]
-					return &vs
-				}
-			}
-			fallthrough
-		case key == k:
-			vs := v.Views[key]
-			return &vs
+		if vs := v.matchViewSetting(key, gvr, ns); vs != nil {
+			return vs
 		}
 	}
 
 	return nil
+}
+
+// sortedViewKeys lists the configured view keys longest-first, so the most specific key wins.
+func (v *CustomView) sortedViewKeys() []string {
+	kk := slices.Collect(maps.Keys(v.Views))
+	slices.SortFunc(kk, strings.Compare)
+	slices.Reverse(kk)
+
+	return kk
+}
+
+// matchViewSetting resolves one configured view key against the requested command and namespace.
+func (v *CustomView) matchViewSetting(key, gvr, ns string) *ViewSetting {
+	switch {
+	case strings.Contains(key, "@"):
+		return v.matchNamespacedView(key, gvr, ns)
+	case strings.HasPrefix(gvr, key):
+		if vs := v.matchCommandNamespaceView(key, gvr); vs != nil {
+			return vs
+		}
+		if key != gvr {
+			return nil
+		}
+
+		return v.viewSetting(key)
+	case key == gvr:
+		return v.viewSetting(key)
+	}
+
+	return nil
+}
+
+// matchNamespacedView matches a namespaced key's regexp against the requested command and namespace.
+func (v *CustomView) matchNamespacedView(key, gvr, ns string) *ViewSetting {
+	tt := strings.Split(key, "@")
+	if len(tt) != 2 {
+		return nil
+	}
+	nsk := gvr
+	if ns != "" {
+		nsk += "@" + ns
+	}
+	rx, err := regexp.Compile(tt[1])
+	if err != nil || !rx.MatchString(nsk) {
+		return nil
+	}
+
+	return v.viewSetting(key)
+}
+
+// matchCommandNamespaceView resolves a "command namespace" request against its key and the key's namespaced entry.
+func (v *CustomView) matchCommandNamespaceView(key, gvr string) *ViewSetting {
+	kk := strings.Fields(gvr)
+	if len(kk) != 2 {
+		return nil
+	}
+	if vs, ok := v.Views[kk[0]+"@"+kk[1]]; ok {
+		return &vs
+	}
+	if key != kk[0] {
+		return nil
+	}
+
+	return v.viewSetting(key)
+}
+
+// viewSetting returns the configured setting for the key.
+func (v *CustomView) viewSetting(key string) *ViewSetting {
+	vs := v.Views[key]
+
+	return &vs
 }
