@@ -1,0 +1,89 @@
+name: g1t Release
+
+on:
+  push:
+    tags:
+      - rc*
+      - v*
+
+permissions: {}
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache-dependency-path: go.sum
+
+      - name: Version
+        id: meta
+        run: echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+
+      - name: Build artifacts
+        run: |
+          set -euo pipefail
+          VERSION=${GITHUB_REF_NAME}
+          mkdir -p dist
+          for plat in linux/amd64 linux/arm64 darwin/amd64 darwin/arm64; do
+            os=${plat%%/*}; arch=${plat##*/}
+            out=dist/g1t_${VERSION}_${os}_${arch}
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build \
+              -ldflags "-w -s -X github.com/bmcszk/g1t/cmd.version=${VERSION} \
+              -X github.com/bmcszk/g1t/cmd.commit=${GITHUB_SHA} \
+              -X github.com/bmcszk/g1t/cmd.date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+              -o "$out" .
+          done
+          cd dist
+          sha256sum g1t_* > checksums.txt
+          sha256sum -c checksums.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: g1t-release
+          path: dist
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    if: github.repository_owner == 'bmcszk' && startsWith(github.ref, 'refs/tags/')
+    permissions:
+      contents: write
+      id-token: write
+    steps:
+      - name: Download artifacts
+        uses: actions/download-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2 (same monorepo lineage, keeps the pin count low)
+        with:
+          name: g1t-release
+          path: dist
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Sign artifacts (keyless)
+        run: |
+          set -euo pipefail
+          cd dist
+          for f in g1t_*; do
+            cosign sign-blob --yes --output-signature "$f.sig" --bundle "$f.bundle" "$f"
+          done
+          cosign sign-blob --yes --output-signature checksums.txt.sig --bundle checksums.txt.bundle checksums.txt
+
+      - name: Create release
+        run: |
+          set -euo pipefail
+          gh release create "${GITHUB_REF_NAME}" --title "g1t ${GITHUB_REF_NAME}" \
+            --generate-notes --verify-tag
+          gh release upload "${GITHUB_REF_NAME}" dist/* --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
