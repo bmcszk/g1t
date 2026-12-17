@@ -4,6 +4,8 @@
 package view
 
 import (
+	"context"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -11,6 +13,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bmcszk/g1t/internal/dao"
 	"github.com/bmcszk/g1t/internal/ui"
 )
 
@@ -199,4 +202,145 @@ func remoteHeadOfMain(t *testing.T, dir string) string {
 	}
 
 	return fields[0]
+}
+
+func TestRemotes_AddPromptsNameAndURLAndCreatesTheRemote(t *testing.T) {
+	// given a bare fixture remote to add and a prompt that answers name then URL
+	dir, _ := buildRefsRepo(t)
+	mirror := filepath.Join(t.TempDir(), "mirror.git")
+	runGit(t, dir, "init", "-q", "--bare", mirror)
+	t.Chdir(dir)
+	v := launchRemotes(t)
+	labels := promptRemoteAnswers(t, v, "Add remote", "mirror", mirror)
+
+	// when a adds the remote
+	pressKey(t, v.Actions(), ui.KeyA)
+
+	// then the dao lists it and the flash reports it
+	assert.Equal(t, []string{"name", "url"}, *labels)
+	assert.Equal(t, mirror, remoteURLViaDAO(t, dir, "mirror"))
+	assert.Contains(t, flashText(t, v), "Added remote mirror")
+}
+
+func TestRemotes_AddCancelledAtNameWritesNothing(t *testing.T) {
+	// given a canceled name prompt
+	dir, _ := buildRefsRepo(t)
+	t.Chdir(dir)
+	v := launchRemotes(t)
+	v.prompt = func(string, string) (string, bool) { return "", false }
+
+	// when a runs
+	pressKey(t, v.Actions(), ui.KeyA)
+
+	// then only the fixture origin remains
+	assert.Equal(t, []string{"origin"}, remoteNamesViaDAO(t, dir))
+}
+
+func TestRemotes_EditPromptsNameAndURLAndSetsTheURL(t *testing.T) {
+	// given a second bare fixture remote and a prompt that points origin at it
+	dir, _ := buildRefsRepo(t)
+	mirror := filepath.Join(t.TempDir(), "mirror.git")
+	runGit(t, dir, "init", "-q", "--bare", mirror)
+	t.Chdir(dir)
+	v := launchRemotes(t)
+	labels := promptRemoteAnswers(t, v, "Edit remote", "origin", mirror)
+
+	// when e edits the remote
+	pressKey(t, v.Actions(), ui.KeyE)
+
+	// then the dao reports the new fetch URL and the flash reports it
+	assert.Equal(t, []string{"name", "url"}, *labels)
+	assert.Equal(t, mirror, remoteURLViaDAO(t, dir, "origin"))
+	assert.Contains(t, flashText(t, v), "Updated remote origin")
+}
+
+func TestRemotes_RemoveAsksAndRemovesTheRemote(t *testing.T) {
+	// given a confirmed removal on the fixture origin
+	dir, _ := buildRefsRepo(t)
+	t.Chdir(dir)
+	v := launchRemotes(t)
+	answers := &fakeAnswers{confirm: true}
+	v.deps = answers.deps()
+	selectRemote(t, v)
+
+	// when Shift-E removes it
+	pressKey(t, v.Actions(), ui.KeyShiftE)
+
+	// then the dao lists no remotes and the confirm asked first
+	assert.Empty(t, remoteNamesViaDAO(t, dir))
+	assert.Equal(t, []string{"Remove remote"}, answers.titles)
+	assert.Contains(t, flashText(t, v), "Removed remote origin")
+}
+
+func TestRemotes_RemoveDeclinedKeepsTheRemote(t *testing.T) {
+	// given a declined removal
+	dir, _ := buildRefsRepo(t)
+	t.Chdir(dir)
+	v := launchRemotes(t)
+	v.deps = (&fakeAnswers{confirm: false}).deps()
+	selectRemote(t, v)
+
+	// when Shift-E runs
+	pressKey(t, v.Actions(), ui.KeyShiftE)
+
+	// then the fixture origin stays
+	assert.Equal(t, []string{"origin"}, remoteNamesViaDAO(t, dir))
+}
+
+// promptRemoteAnswers answers the two questions a remote add or edit asks, checking the title and returning values.
+func promptRemoteAnswers(t *testing.T, v *Remotes, title, name, url string) *[]string {
+	t.Helper()
+	labels := make([]string, 0, 2)
+	v.prompt = func(gotTitle, label string) (string, bool) {
+		assert.Equal(t, title, gotTitle)
+		labels = append(labels, label)
+		if label == "name" {
+			return name, true
+		}
+
+		return url, true
+	}
+
+	return &labels
+}
+
+// remoteNamesViaDAO lists the remote row names through the dao accessor.
+func remoteNamesViaDAO(t *testing.T, dir string) []string {
+	t.Helper()
+	rows := remoteRowsViaDAO(t, dir)
+	names := make([]string, 0, len(rows))
+	for _, row := range rows {
+		names = append(names, row.Name)
+	}
+
+	return names
+}
+
+// remoteURLViaDAO reports the fetch URL of one remote row through the dao accessor.
+func remoteURLViaDAO(t *testing.T, dir, name string) string {
+	t.Helper()
+	for _, row := range remoteRowsViaDAO(t, dir) {
+		if row.Name == name {
+			return row.FetchURL
+		}
+	}
+	require.FailNowf(t, "remote row not found", "name %q", name)
+
+	return ""
+}
+
+func remoteRowsViaDAO(t *testing.T, dir string) []dao.RemoteRow {
+	t.Helper()
+	accessor, err := dao.AccessorFor(nil, remotesCmd)
+	require.NoError(t, err)
+	oo, err := accessor.List(context.Background(), dir)
+	require.NoError(t, err)
+	rows := make([]dao.RemoteRow, 0, len(oo))
+	for _, o := range oo {
+		row, ok := o.(dao.RemoteRow)
+		require.Truef(t, ok, "expected dao.RemoteRow, but got %T", o)
+		rows = append(rows, row)
+	}
+
+	return rows
 }

@@ -9,6 +9,8 @@ import (
 	"strings"
 )
 
+const remoteCmd = "remote"
+
 // Push publishes branch to the remote.
 func (o *Ops) Push(ctx context.Context, remote, branch string) (OpRecord, error) {
 	if err := o.admit(ctx, OpPush, false); err != nil {
@@ -88,6 +90,56 @@ func (o *Ops) Prune(ctx context.Context, remote string) (OpRecord, error) {
 	}
 
 	return o.apply(ctx, &opPlan{kind: OpRemotePrune, args: []string{"remote", "prune", remote}})
+}
+
+// AddRemote registers a named remote URL next to the one origin the repo already has.
+func (o *Ops) AddRemote(ctx context.Context, name, url string) (OpRecord, error) {
+	if err := o.admit(ctx, OpRemoteAdd, false); err != nil {
+		return OpRecord{}, err
+	}
+	if err := remoteURLArgs(OpRemoteAdd, name, url); err != nil {
+		return OpRecord{}, err
+	}
+
+	return o.apply(ctx, &opPlan{kind: OpRemoteAdd, args: []string{remoteCmd, addCommand, name, url}})
+}
+
+// SetRemoteURL points an existing remote at url.
+func (o *Ops) SetRemoteURL(ctx context.Context, name, url string) (OpRecord, error) {
+	if err := o.admit(ctx, OpRemoteSetURL, false); err != nil {
+		return OpRecord{}, err
+	}
+	if err := remoteURLArgs(OpRemoteSetURL, name, url); err != nil {
+		return OpRecord{}, err
+	}
+
+	return o.apply(ctx, &opPlan{kind: OpRemoteSetURL, args: []string{remoteCmd, "set-url", name, url}})
+}
+
+// RemoveRemote deletes a remote after a confirm; its remote-tracking branches go with it.
+func (o *Ops) RemoveRemote(ctx context.Context, name string) (OpRecord, error) {
+	if err := o.admit(ctx, OpRemoteRemove, false); err != nil {
+		return OpRecord{}, err
+	}
+	if strings.TrimSpace(name) == "" {
+		return OpRecord{}, fmt.Errorf("%s: %w", OpRemoteRemove, ErrNoRemote)
+	}
+	if !o.ask("Remove remote", "Remove remote "+name+"? Its remote-tracking branches go with it.") {
+		return OpRecord{}, fmt.Errorf("%s: %w", OpRemoteRemove, ErrDeclined)
+	}
+
+	return o.apply(ctx, &opPlan{kind: OpRemoteRemove, args: []string{remoteCmd, "remove", name}})
+}
+
+func remoteURLArgs(kind OpKind, name, url string) error {
+	if strings.TrimSpace(name) == "" {
+		return fmt.Errorf("%s: %w", kind, ErrNoRemote)
+	}
+	if strings.TrimSpace(url) == "" {
+		return fmt.Errorf("%s: %w", kind, ErrNoURL)
+	}
+
+	return nil
 }
 
 func targetArgs(kind OpKind, remote, branch string) error {
