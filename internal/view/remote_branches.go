@@ -19,6 +19,16 @@ import (
 
 const remoteBranchesCmd resource.GVR = "git/remote-branches"
 
+// Task ranks order this view's menu and help column: checking a branch out and reading it lead, then the remote's
+// refresh and upstream pair, then the sync keys.
+const (
+	remoteBranchesRankCheckout = iota + 1
+	remoteBranchesRankRead
+	remoteBranchesRankFetch
+	remoteBranchesRankUpstream
+	remoteBranchesRankSync
+)
+
 // RemoteBranches represents the branches one remote carries, each with the divergence of the local branch tracking it.
 type RemoteBranches struct {
 	ResourceViewer
@@ -77,11 +87,13 @@ func (r *RemoteBranches) Start() {
 func (r *RemoteBranches) bindKeys(aa *ui.KeyActions) {
 	aa.Delete(ui.KeySpace, tcell.KeyEnter)
 	aa.Bulk(ui.KeyMap{
-		ui.KeySpace:    ui.NewKeyAction("Checkout", r.checkoutCmd, true),
-		tcell.KeyEnter: ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
-		ui.KeyX:        ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
-		ui.KeyF:        ui.NewKeyAction("Fetch", r.fetchCmd, true),
-		ui.KeyU:        ui.NewKeyAction("Set Upstream", r.upstreamCmd, true),
+		ui.KeySpace:    keyActionTask(remoteBranchesRankCheckout, "Checkout", r.checkoutCmd),
+		tcell.KeyEnter: keyActionTask(remoteBranchesRankRead, "Expand (full row)", r.expandCmd),
+		ui.KeyX:        keyActionTask(remoteBranchesRankRead, "Expand (full row)", r.expandCmd),
+		ui.KeyF:        keyActionTask(remoteBranchesRankFetch, "Fetch", r.fetchCmd),
+		ui.KeyU:        keyActionTask(remoteBranchesRankUpstream, "Set Upstream", r.upstreamCmd),
+		ui.KeyP:        keyActionTask(remoteBranchesRankSync, "Pull", r.pullUpstreamCmd),
+		ui.KeyShiftP:   keyActionTask(remoteBranchesRankSync, "Push", r.pushUpstreamCmd),
 		ui.KeyShiftD:   keyActionDanger("Prune", r.pruneCmd),
 	})
 }

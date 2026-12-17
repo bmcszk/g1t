@@ -391,3 +391,58 @@ func headOf(t *testing.T, dir string) string {
 
 	return strings.TrimSpace(runGit(t, dir, "rev-parse", "HEAD"))
 }
+
+func TestBranches_PPushesTheCurrentBranch(t *testing.T) {
+	// given a main branch one commit ahead of origin/main
+	dir, _ := buildRefsRepo(t)
+	writeFile(t, dir, "second.txt", "second\n")
+	runGit(t, dir, "add", "second.txt")
+	runGit(t, dir, "commit", "-q", "-m", "second")
+	t.Chdir(dir)
+	v := launchBranches(t)
+
+	// when P pushes
+	pressKey(t, v.Actions(), ui.KeyShiftP)
+
+	// then origin/main moved to the local tip and the flash reports it
+	assert.Equal(t, headOf(t, dir), remoteHeadOf(t, dir, "main"))
+	assert.Contains(t, flashText(t, v), "Pushed")
+}
+
+func TestBranches_pPullBringsTheRemoteCommit(t *testing.T) {
+	// given origin/main moved ahead by the other clone
+	dir, bare := buildRefsRepo(t)
+	pushed := pushRemoteCommit(t, bare, "main", "remote.txt", "remote\n", "remote work")
+	t.Chdir(dir)
+	v := launchBranches(t)
+	require.NotEqual(t, pushed, headOf(t, dir))
+
+	// when p pulls
+	pressKey(t, v.Actions(), ui.KeyP)
+
+	// then the current branch holds the remote tip and the flash reports it
+	assert.Equal(t, pushed, headOf(t, dir))
+	assert.Contains(t, flashText(t, v), "Pulled")
+}
+
+func TestBranches_pWithoutUpstreamPromptsAndSetsIt(t *testing.T) {
+	// given a local branch with no upstream and a remote branch ahead of it
+	dir, bare := buildRefsRepo(t)
+	runGit(t, dir, "checkout", "-q", "dev")
+	branchTip := pushRemoteCommitOn(t, bare, "main", "topic", "remote.txt", "remote\n", "remote work")
+	t.Chdir(dir)
+	v := launchBranches(t)
+	v.pick = func(title string, options []string) (int, bool) {
+		assert.Equal(t, "Set upstream", title)
+
+		return indexOf(t, options, "origin/topic"), true
+	}
+
+	// when p runs without an upstream
+	pressKey(t, v.Actions(), ui.KeyP)
+
+	// then the picked upstream was set on the branch and the pull proceeded
+	assert.Equal(t, "origin/topic", upstreamOf(t, dir, "dev"))
+	assert.Equal(t, branchTip, headOf(t, dir))
+	assert.Contains(t, flashText(t, v), "Pulled")
+}

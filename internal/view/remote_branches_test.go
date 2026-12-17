@@ -265,3 +265,60 @@ func remoteBranchCells(t *testing.T, v *RemoteBranches, name string) []string {
 
 	return nil
 }
+
+func TestRemoteBranches_PPushesTheCurrentBranch(t *testing.T) {
+	// given main one commit ahead of origin/main
+	dir, _ := buildTwinRepo(t)
+	writeFile(t, dir, "second.txt", "second\n")
+	runGit(t, dir, "add", "second.txt")
+	runGit(t, dir, "commit", "-q", "-m", "second")
+	t.Chdir(dir)
+	v := launchRemoteBranches(t)
+
+	// when P pushes
+	pressKey(t, v.Actions(), ui.KeyShiftP)
+
+	// then origin/main carries the tip and the flash reports it
+	assert.Equal(t, headOf(t, dir), remoteHeadOf(t, dir, "main"))
+	assert.Contains(t, flashText(t, v), "Pushed")
+}
+
+func TestRemoteBranches_pPullBringsTheRemoteCommit(t *testing.T) {
+	// given origin/main moved ahead by the other clone
+	dir, bare := buildTwinRepo(t)
+	pushed := pushRemoteCommit(t, bare, "main", "remote.txt", "remote\n", "remote work")
+	t.Chdir(dir)
+	v := launchRemoteBranches(t)
+	require.NotEqual(t, pushed, headOf(t, dir))
+
+	// when p pulls
+	pressKey(t, v.Actions(), ui.KeyP)
+
+	// then the current branch holds the remote tip and the flash reports it
+	assert.Equal(t, pushed, headOf(t, dir))
+	assert.Contains(t, flashText(t, v), "Pulled")
+}
+
+func TestRemoteBranches_PWithoutUpstreamPromptsAndSetsIt(t *testing.T) {
+	// given a local branch with no upstream and a commit of its own
+	dir, _ := buildTwinRepo(t)
+	runGit(t, dir, "checkout", "-q", "dev")
+	writeFile(t, dir, "dev.txt", "dev\n")
+	runGit(t, dir, "add", "dev.txt")
+	runGit(t, dir, "commit", "-q", "-m", "dev work")
+	t.Chdir(dir)
+	v := launchRemoteBranches(t)
+	v.pick = func(title string, options []string) (int, bool) {
+		assert.Equal(t, "Set upstream", title)
+
+		return indexOf(t, options, "origin/topic"), true
+	}
+
+	// when P runs without an upstream
+	pressKey(t, v.Actions(), ui.KeyShiftP)
+
+	// then the picked upstream was set and the push proceeded
+	assert.Equal(t, "origin/topic", upstreamOf(t, dir, "dev"))
+	assert.Contains(t, runGit(t, dir, "ls-remote", "origin", "topic"), headOf(t, dir))
+	assert.Contains(t, flashText(t, v), "Pushed")
+}

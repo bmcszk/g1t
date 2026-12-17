@@ -29,6 +29,7 @@ const (
 	branchesRankCreate
 	branchesRankRename
 	branchesRankUpstream
+	branchesRankSync
 	branchesRankMerge
 )
 
@@ -89,6 +90,8 @@ func (b *Branches) bindKeys(aa *ui.KeyActions) {
 		tcell.KeyEnter: keyActionTask(branchesRankRead, "Expand (full row)", b.expandCmd),
 		ui.KeyN:        keyActionTask(branchesRankCreate, "New Branch", b.createCmd),
 		ui.KeyU:        keyActionTask(branchesRankUpstream, "Set Upstream", b.upstreamCmd),
+		ui.KeyP:        keyActionTask(branchesRankSync, "Pull", b.pullUpstreamCmd),
+		ui.KeyShiftP:   keyActionTask(branchesRankSync, "Push", b.pushUpstreamCmd),
 		ui.KeyShiftD:   keyActionDanger("Delete", b.deleteCmd),
 		ui.KeyShiftM:   keyActionTask(branchesRankMerge, "Merge Into Current", b.mergeCmd),
 		ui.KeyShiftR:   keyActionTask(branchesRankRename, "Rename", b.renameCmd),
@@ -355,11 +358,17 @@ func (b *Branches) readRows() ([]dao.BranchRow, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return loadBranchRows(context.Background(), path)
+}
+
+// loadBranchRows reads the branch rows of one worktree through the branches accessor.
+func loadBranchRows(ctx context.Context, path string) ([]dao.BranchRow, error) {
 	accessor, err := dao.AccessorFor(nil, branchesCmd)
 	if err != nil {
 		return nil, fmt.Errorf("branches accessor: %w", err)
 	}
-	oo, err := accessor.List(context.Background(), path)
+	oo, err := accessor.List(ctx, path)
 	if err != nil {
 		return nil, fmt.Errorf("load %s: %w", path, err)
 	}

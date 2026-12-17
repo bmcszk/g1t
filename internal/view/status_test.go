@@ -509,3 +509,112 @@ func TestStatus_HeaderDrawsTheNerdDirtyCount(t *testing.T) {
 	// then
 	assert.Contains(t, v.GetTable().GetTitle(), "\uea712")
 }
+
+func TestStatus_PPushesTheCurrentBranch(t *testing.T) {
+	// given a branch one commit ahead of origin/main
+	dir, _ := buildRefsRepo(t)
+	writeFile(t, dir, "second.txt", "second\n")
+	runGit(t, dir, "add", "second.txt")
+	runGit(t, dir, "commit", "-q", "-m", "second")
+	t.Chdir(dir)
+	v := launchStatus(t)
+
+	// when P pushes the current branch
+	press(t, v, ui.KeyShiftP)
+
+	// then origin/main carries the new tip and the flash reports it
+	assert.Equal(t, headOf(t, dir), remoteHeadOf(t, dir, "main"))
+	assert.Contains(t, flashText(t, v), "Pushed")
+}
+
+func TestStatus_pPullBringsTheRemoteCommit(t *testing.T) {
+	// given a commit the other clone pushed to origin/main
+	dir, bare := buildRefsRepo(t)
+	pushed := pushRemoteCommit(t, bare, "main", "remote.txt", "remote\n", "remote work")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	require.NotEqual(t, pushed, headOf(t, dir))
+
+	// when p pulls the branch's upstream
+	press(t, v, ui.KeyP)
+
+	// then the current branch holds the remote commit and the flash reports it
+	assert.Equal(t, pushed, headOf(t, dir))
+	assert.Contains(t, flashText(t, v), "Pulled")
+}
+
+func TestStatus_PWithoutUpstreamPromptsAndSetsIt(t *testing.T) {
+	// given a local branch with no upstream and a commit of its own
+	dir, _ := buildRefsRepo(t)
+	runGit(t, dir, "checkout", "-q", "dev")
+	writeFile(t, dir, "dev.txt", "dev\n")
+	runGit(t, dir, "add", "dev.txt")
+	runGit(t, dir, "commit", "-q", "-m", "dev work")
+	t.Chdir(dir)
+	v := launchStatus(t)
+	var offered []string
+	v.pick = func(title string, options []string) (int, bool) {
+		assert.Equal(t, "Set upstream", title)
+		offered = options
+
+		return indexOf(t, options, "origin/topic"), true
+	}
+
+	// when P runs on the branch with no upstream
+	press(t, v, ui.KeyShiftP)
+
+	// then the prompt offered the remote branches, set the picked upstream, and pushed to it
+	assert.Equal(t, []string{"origin/main", "origin/topic"}, offered)
+	assert.Equal(t, "origin/topic", upstreamOf(t, dir, "dev"))
+	assert.Contains(t, runGit(t, dir, "ls-remote", "origin", "topic"), headOf(t, dir))
+	assert.Contains(t, flashText(t, v), "Pushed")
+}
+
+// pushRemoteCommit clones bare, commits one file on branch's remote tip, pushes it, and returns the new tip.
+func pushRemoteCommit(t *testing.T, bare, branch, name, content, message string) string {
+	t.Helper()
+
+	return pushRemoteCommitOn(t, bare, branch, branch, name, content, message)
+}
+
+// pushRemoteCommitOn commits on sourceBranch of a clone of bare and pushes the commit to targetBranch.
+func pushRemoteCommitOn(t *testing.T, bare, sourceBranch, targetBranch, name, content, message string) string {
+	t.Helper()
+	root := filepath.Dir(bare)
+	other := filepath.Join(t.TempDir(), "other")
+	runGit(t, root, "clone", "-q", bare, other)
+	runGit(t, other, "config", "user.name", "G1t Other")
+	runGit(t, other, "config", "user.email", "other@example.com")
+	runGit(t, other, "config", "commit.gpgsign", "false")
+	runGit(t, other, "checkout", "-q", "-B", sourceBranch, "origin/"+sourceBranch)
+	writeFile(t, other, name, content)
+	runGit(t, other, "add", name)
+	runGit(t, other, "commit", "-q", "-m", message)
+	runGit(t, other, "push", "-q", "origin", "HEAD:"+targetBranch)
+
+	return headOf(t, other)
+}
+
+// remoteHeadOf reads the tip branch names on origin.
+func remoteHeadOf(t *testing.T, dir, branch string) string {
+	t.Helper()
+	fields := strings.Fields(runGit(t, dir, "ls-remote", "origin", branch))
+	if len(fields) == 0 {
+		return ""
+	}
+
+	return fields[0]
+}
+
+// indexOf reports the position of want in options, failing the test when it is missing.
+func indexOf(t *testing.T, options []string, want string) int {
+	t.Helper()
+	for i, option := range options {
+		if option == want {
+			return i
+		}
+	}
+	require.FailNowf(t, "option not offered", "want %q in %v", want, options)
+
+	return -1
+}

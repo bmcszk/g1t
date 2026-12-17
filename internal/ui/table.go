@@ -493,11 +493,13 @@ func (t *Table) GetNamespace() string {
 
 func (t *Table) doUpdate(data *model1.TableData) *model1.TableData {
 	if dns := data.GetNamespace(); dns == cfgdata.NamespaceAll || dns == cfgdata.BlankNamespace {
-		t.actions.Add(
-			KeyShiftP,
-			NewKeyAction("Sort Namespace", t.SortColCmd("NAMESPACE", true), false),
-		)
-	} else {
+		if _, bound := t.actions.Get(KeyShiftP); !bound {
+			t.actions.Add(
+				KeyShiftP,
+				NewKeyAction("Sort Namespace", t.SortColCmd("NAMESPACE", true), false),
+			)
+		}
+	} else if a, bound := t.actions.Get(KeyShiftP); bound && a.Description == "Sort Namespace" {
 		t.actions.Delete(KeyShiftP)
 	}
 

@@ -37,6 +37,18 @@ func (o *Ops) PushForce(ctx context.Context, remote, branch string) (OpRecord, e
 	return o.apply(ctx, &opPlan{kind: OpPushForce, args: []string{pushCmd, "--force-with-lease", remote, branch}})
 }
 
+// PushUpstream publishes HEAD to the named branch on remote, which is the branch a local branch tracks when the two names differ.
+func (o *Ops) PushUpstream(ctx context.Context, remote, branch string) (OpRecord, error) {
+	if err := o.admit(ctx, OpPush, false); err != nil {
+		return OpRecord{}, err
+	}
+	if err := targetArgs(OpPush, remote, branch); err != nil {
+		return OpRecord{}, err
+	}
+
+	return o.apply(ctx, &opPlan{kind: OpPush, args: []string{pushCmd, remote, "HEAD:" + branch}})
+}
+
 // Pull merges the remote branch into the current one without opening an editor.
 func (o *Ops) Pull(ctx context.Context, remote, branch string) (OpRecord, error) {
 	if err := o.admit(ctx, OpPull, false); err != nil {
