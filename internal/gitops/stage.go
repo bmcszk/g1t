@@ -20,7 +20,7 @@ func (o *Ops) Stage(ctx context.Context, paths ...string) (OpRecord, error) {
 
 	return o.apply(ctx, &opPlan{
 		kind: OpStage,
-		args: append([]string{"add", endOfOptions}, named...),
+		args: append([]string{addCommand, endOfOptions}, named...),
 		undo: true,
 		inverse: func(*OpRecord) Inverse {
 			return func(ctx context.Context) error {
@@ -47,7 +47,7 @@ func (o *Ops) Unstage(ctx context.Context, paths ...string) (OpRecord, error) {
 		undo: true,
 		inverse: func(*OpRecord) Inverse {
 			return func(ctx context.Context) error {
-				return o.repo.Command(append([]string{"add", endOfOptions}, named...)...).Run(ctx)
+				return o.repo.Command(append([]string{addCommand, endOfOptions}, named...)...).Run(ctx)
 			}
 		},
 	})

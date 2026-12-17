@@ -35,6 +35,7 @@ const (
 	statusRankStage = iota + 1
 	statusRankStageAll
 	statusRankCommit
+	statusRankSync
 	statusRankStash
 	statusRankResolve
 	statusRankOpMenu
@@ -97,6 +98,8 @@ func (s *Status) bindKeys(aa *ui.KeyActions) {
 		ui.KeyU:        keyActionTask(statusRankStage, "Stage/Unstage", s.toggleStageCmd),
 		ui.KeyA:        keyActionTask(statusRankStageAll, "Stage All", s.stageAllCmd),
 		ui.KeyC:        keyActionTask(statusRankCommit, "Commit", s.commitCmd),
+		ui.KeyP:        keyActionTask(statusRankSync, "Pull", s.pullUpstreamCmd),
+		ui.KeyShiftP:   keyActionTask(statusRankSync, "Push", s.pushUpstreamCmd),
 		ui.KeyS:        keyActionTask(statusRankStash, "Stash", s.stashCmd),
 		ui.KeyM:        keyActionTask(statusRankOpMenu, "Merge/Rebase Menu", s.opMenuCmd),
 		ui.KeyR:        keyActionTask(statusRankResolve, "Resolve Conflicts", s.resolveCmd),
