@@ -291,7 +291,7 @@ func TestHelp_HintsCoverEveryGitViewBinding(t *testing.T) {
 		"git/commits":         {ui.KeyZ, ui.KeyT, ui.KeyShiftD, ui.KeyShiftF, ui.KeyShiftG, ui.KeyShiftH, ui.KeyShiftC, ui.KeyShiftV, tcell.KeyEnter},
 		"git/diff":            {tcell.KeyLeft, tcell.KeyRight, ui.KeyLeftBracket, ui.KeyRightBracket, ui.KeyW, ui.KeyShiftW, ui.KeyT, ui.KeyS, ui.KeyX, ui.KeyL},
 		"git/status":          {ui.KeySpace, ui.KeyU, ui.KeyA, ui.KeyC, ui.KeyP, ui.KeyShiftP, ui.KeyS, ui.KeyR, ui.KeyShiftR, ui.KeyM, tcell.KeyEnter, ui.KeyShiftD, ui.KeyShiftE},
-		"git/branches":        {ui.KeySpace, ui.KeyN, ui.KeyP, ui.KeyShiftP, ui.KeyShiftD, ui.KeyShiftR, ui.KeyU, ui.KeyShiftM, tcell.KeyEnter},
+		"git/branches":        {ui.KeySpace, ui.KeyN, ui.KeyShiftN, ui.KeyP, ui.KeyShiftP, ui.KeyShiftD, ui.KeyShiftR, ui.KeyU, ui.KeyShiftM, tcell.KeyEnter},
 		"git/remotes":         {ui.KeyF, ui.KeyP, ui.KeyShiftD, tcell.KeyEnter, ui.KeyX},
 		"git/remote-branches": {ui.KeySpace, ui.KeyF, ui.KeyP, ui.KeyShiftP, ui.KeyShiftD, ui.KeyU, tcell.KeyEnter, ui.KeyX},
 		"git/tags":            {ui.KeySpace, ui.KeyN, ui.KeyShiftD, ui.KeyP, tcell.KeyEnter},
@@ -347,7 +347,7 @@ func TestHelp_ListsEachGitViewHintsInTaskOrder(t *testing.T) {
 		},
 		"git/branches": {
 			tcell.KeyNames[ui.KeySpace], tcell.KeyNames[tcell.KeyEnter],
-			tcell.KeyNames[ui.KeyN],
+			tcell.KeyNames[ui.KeyN], tcell.KeyNames[ui.KeyShiftN],
 			tcell.KeyNames[ui.KeyShiftR],
 			tcell.KeyNames[ui.KeyU],
 			tcell.KeyNames[ui.KeyP], tcell.KeyNames[ui.KeyShiftP],

@@ -27,6 +27,7 @@ const (
 	branchesRankCheckout = iota + 1
 	branchesRankRead
 	branchesRankCreate
+	branchesRankMove
 	branchesRankRename
 	branchesRankUpstream
 	branchesRankSync
@@ -89,6 +90,7 @@ func (b *Branches) bindKeys(aa *ui.KeyActions) {
 		ui.KeySpace:    keyActionTask(branchesRankCheckout, "Checkout", b.checkoutCmd),
 		tcell.KeyEnter: keyActionTask(branchesRankRead, "Expand (full row)", b.expandCmd),
 		ui.KeyN:        keyActionTask(branchesRankCreate, "New Branch", b.createCmd),
+		ui.KeyShiftN:   keyActionTask(branchesRankMove, "Move Commits To New Branch", b.moveUnpushedCmd),
 		ui.KeyU:        keyActionTask(branchesRankUpstream, "Set Upstream", b.upstreamCmd),
 		ui.KeyP:        keyActionTask(branchesRankSync, "Pull", b.pullUpstreamCmd),
 		ui.KeyShiftP:   keyActionTask(branchesRankSync, "Push", b.pushUpstreamCmd),
@@ -176,6 +178,67 @@ func (b *Branches) checkoutCmd(*tcell.EventKey) *tcell.EventKey {
 	})
 
 	return nil
+}
+
+// moveUnpushedCmd moves the checked-out branch's unpushed commits to a new branch, stacked on it or replayed onto main.
+func (b *Branches) moveUnpushedCmd(*tcell.EventKey) *tcell.EventKey {
+	current, ok := b.checkedOut()
+	if !ok {
+		b.App().Flash().Warn("Detached HEAD: check a branch out first")
+
+		return nil
+	}
+	if current.Upstream == "" || current.Ahead == 0 {
+		b.App().Flash().Warn("No unpushed commits to move")
+
+		return nil
+	}
+	b.write(func(ctx context.Context, ops *gitops.Ops) error {
+		index, picked := b.choose("Move commits to new branch", moveBaseOptions(current.Name))
+		if !picked {
+			return nil
+		}
+		name, typed := b.askName("New branch name", "name")
+		if !typed {
+			return nil
+		}
+		if _, err := ops.MoveUnpushedToBranch(ctx, name, moveBaseChoice(index)); err != nil {
+			return err
+		}
+		b.onLoop(func() {
+			b.app.Flash().Infof("Moved %d commits to %s", current.Ahead, name)
+		})
+
+		return nil
+	})
+
+	return nil
+}
+
+// checkedOut returns the local branch row the worktree stands on.
+func (b *Branches) checkedOut() (dao.BranchRow, bool) {
+	for _, row := range b.rows {
+		if row.Section == dao.BranchSectionLocal && row.Head {
+			return row, true
+		}
+	}
+
+	return dao.BranchRow{}, false
+}
+
+func moveBaseOptions(current string) []string {
+	return []string{
+		"New branch stacked on current branch (" + current + ")",
+		"New branch from main",
+	}
+}
+
+func moveBaseChoice(index int) gitops.MoveBase {
+	if index == 1 {
+		return gitops.MoveBaseMain
+	}
+
+	return gitops.MoveBaseStacked
 }
 
 func (b *Branches) createCmd(*tcell.EventKey) *tcell.EventKey {

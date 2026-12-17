@@ -446,3 +446,103 @@ func TestBranches_pWithoutUpstreamPromptsAndSetsIt(t *testing.T) {
 	assert.Equal(t, branchTip, headOf(t, dir))
 	assert.Contains(t, flashText(t, v), "Pulled")
 }
+
+func TestBranches_ShiftNStackedMovesTheUnpushedRange(t *testing.T) {
+	// given a feature branch two commits ahead of origin/feature with a dirty worktree
+	dir, featureTip, oldHead := buildUnpushedFeatureRepo(t)
+	t.Chdir(dir)
+	v := launchBranches(t)
+	v.pick = func(title string, options []string) (int, bool) {
+		assert.Equal(t, "Move commits to new branch", title)
+		assert.Equal(t, []string{
+			"New branch stacked on current branch (feature)",
+			"New branch from main",
+		}, options)
+
+		return 0, true
+	}
+	v.prompt = func(title, label string) (string, bool) {
+		assert.Equal(t, "New branch name", title)
+		assert.Equal(t, "name", label)
+
+		return "moved", true
+	}
+
+	// when Shift-N moves the unpushed commits to a new branch
+	pressKey(t, v.Actions(), ui.KeyShiftN)
+
+	// then the new branch holds the old tip, feature reset to its upstream, and the worktree kept its files
+	assert.Equal(t, oldHead, revParse(t, dir, "moved"))
+	assert.Equal(t, featureTip, headOf(t, dir))
+	assert.Equal(t, "feature", currentBranch(t, dir))
+	assert.Equal(t, "worktree edit\n", readFile(t, dir, "README.md"))
+	assert.FileExists(t, filepath.Join(dir, "one.txt"))
+	assert.FileExists(t, filepath.Join(dir, "two.txt"))
+	assert.Contains(t, flashText(t, v), "Moved 2 commits to moved")
+}
+
+func TestBranches_ShiftNMainBaseReplaysOntoMain(t *testing.T) {
+	// given the same unpushed feature branch
+	dir, featureTip, _ := buildUnpushedFeatureRepo(t)
+	t.Chdir(dir)
+	v := launchBranches(t)
+	v.pick = func(string, []string) (int, bool) { return 1, true }
+	v.prompt = func(string, string) (string, bool) { return "moved", true }
+
+	// when Shift-N picks the main-based variant
+	pressKey(t, v.Actions(), ui.KeyShiftN)
+
+	// then the new branch sits on main with the unpushed commits, excluding the pushed feature commit
+	assert.Equal(t, []string{"two commit", "one commit", "base"}, strings.Split(strings.TrimSpace(runGit(t, dir, "log", "--format=%s", "moved")), "\n"))
+	assert.Equal(t, featureTip, headOf(t, dir))
+	assert.Equal(t, "feature", currentBranch(t, dir))
+	assert.Equal(t, "worktree edit\n", readFile(t, dir, "README.md"))
+}
+
+func TestBranches_ShiftNNothingUnpushedFlashesRefusal(t *testing.T) {
+	// given a branch with nothing unpushed and seams that must not prompt
+	dir, _ := buildRefsRepo(t)
+	t.Chdir(dir)
+	v := launchBranches(t)
+	v.pick = func(string, []string) (int, bool) {
+		require.FailNow(t, "a branch with nothing unpushed must not prompt for a variant")
+
+		return 0, false
+	}
+	v.prompt = func(string, string) (string, bool) {
+		require.FailNow(t, "a branch with nothing unpushed must not prompt for a name")
+
+		return "", false
+	}
+	before := headOf(t, dir)
+
+	// when Shift-N is pressed
+	pressKey(t, v.Actions(), ui.KeyShiftN)
+
+	// then the view refuses in a flash and changes nothing
+	assert.Contains(t, flashText(t, v), "No unpushed commits")
+	assert.Equal(t, before, headOf(t, dir))
+	assert.Equal(t, []string{"dev", "main"}, localBranchesOf(t, dir))
+}
+
+// buildUnpushedFeatureRepo lays out a feature branch tracking origin/feature with two unpushed commits and one dirty
+// worktree file, returning the worktree path, the pushed feature tip and the old HEAD.
+func buildUnpushedFeatureRepo(t *testing.T) (dir, featureTip, oldHead string) {
+	t.Helper()
+	dir, _ = buildRefsRepo(t)
+	runGit(t, dir, "checkout", "-q", "-b", "feature")
+	writeFile(t, dir, "feature.txt", "feature\n")
+	runGit(t, dir, "add", "feature.txt")
+	runGit(t, dir, "commit", "-q", "-m", "feature commit")
+	runGit(t, dir, "push", "-q", "-u", "origin", "feature")
+	featureTip = headOf(t, dir)
+	writeFile(t, dir, "one.txt", "one\n")
+	runGit(t, dir, "add", "one.txt")
+	runGit(t, dir, "commit", "-q", "-m", "one commit")
+	writeFile(t, dir, "two.txt", "two\n")
+	runGit(t, dir, "add", "two.txt")
+	runGit(t, dir, "commit", "-q", "-m", "two commit")
+	writeFile(t, dir, "README.md", "worktree edit\n")
+
+	return dir, featureTip, headOf(t, dir)
+}
