@@ -270,7 +270,7 @@ func (o *Ops) ResolveConflict(ctx context.Context, path string, sides []Conflict
 		return err
 	}
 
-	return o.repo.Command("add", endOfOptions, path).Run(ctx)
+	return o.repo.Command(addCommand, endOfOptions, path).Run(ctx)
 }
 
 // UndoResolveConflict puts git's marker blocks back for the path, which is how a wrong pick is taken back.

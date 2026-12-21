@@ -4,6 +4,7 @@
 package gitops_test
 
 import (
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -140,4 +141,69 @@ func TestPrune_JournalRecordsItAsNotUndoable(t *testing.T) {
 	require.Len(t, ops.Journal(), 1)
 	assert.Equal(t, gitops.OpRemotePrune, ops.Journal()[0].Kind)
 	assert.False(t, ops.Journal()[0].Undoable)
+}
+
+func TestAddRemote_AddsTheFixtureRemote(t *testing.T) {
+	// given a bare fixture remote beside the origin one
+	h := newHarness(t)
+	mirror := filepath.Join(t.TempDir(), "mirror.git")
+	h.gitIn(filepath.Dir(mirror), "init", "-q", "--bare", mirror)
+	ops := h.ops()
+
+	// when AddRemote names it
+	record, err := ops.AddRemote(t.Context(), "mirror", mirror)
+
+	// then git remote -v carries the new remote and the record names the op
+	require.NoError(t, err)
+	assert.Contains(t, h.git("remote", "-v"), "mirror\t"+mirror)
+	assert.Equal(t, gitops.OpRemoteAdd, record.Kind)
+}
+
+func TestSetRemoteURL_ChangesTheFixtureURL(t *testing.T) {
+	// given a second bare fixture remote and the existing origin
+	h := newHarness(t)
+	mirror := filepath.Join(t.TempDir(), "mirror.git")
+	h.gitIn(filepath.Dir(mirror), "init", "-q", "--bare", mirror)
+	ops := h.ops()
+
+	// when SetRemoteURL points origin at it
+	record, err := ops.SetRemoteURL(t.Context(), "origin", mirror)
+
+	// then both fetch and push URL follow and the record names the op
+	require.NoError(t, err)
+	remoteLine := h.git("remote", "-v")
+	assert.Contains(t, remoteLine, "origin\t"+mirror+" (fetch)")
+	assert.Contains(t, remoteLine, "origin\t"+mirror+" (push)")
+	assert.Equal(t, gitops.OpRemoteSetURL, record.Kind)
+}
+
+func TestRemoveRemote_AsksAndRemovesIt(t *testing.T) {
+	// given a confirmed removal
+	h := newHarness(t)
+	h.confirm = true
+	ops := h.ops()
+
+	// when RemoveRemote runs
+	record, err := ops.RemoveRemote(t.Context(), "origin")
+
+	// then the remote is gone and the question was asked
+	require.NoError(t, err)
+	assert.NotContains(t, h.git("remote", "-v"), "origin")
+	assert.Equal(t, gitops.OpRemoteRemove, record.Kind)
+	require.Len(t, h.prompts, 1)
+	assert.Equal(t, "Remove remote", h.prompts[0].title)
+}
+
+func TestRemoveRemote_DeclinedKeepsIt(t *testing.T) {
+	// given a declined removal
+	h := newHarness(t)
+	h.confirm = false
+	ops := h.ops()
+
+	// when RemoveRemote runs
+	_, err := ops.RemoveRemote(t.Context(), "origin")
+
+	// then the remote stays and the call reports the decline
+	require.ErrorIs(t, err, gitops.ErrDeclined)
+	assert.Contains(t, h.git("remote", "-v"), "origin")
 }

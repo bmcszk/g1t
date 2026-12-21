@@ -16,6 +16,7 @@ import (
 const (
 	journalLimit = 32
 	endOfOptions = "--"
+	addCommand   = "add"
 	branchCmd    = "branch"
 	pushCmd      = "push"
 	messageFlag  = "-m"
@@ -35,6 +36,7 @@ const (
 	OpBranchDelete       OpKind = "branch-delete"
 	OpBranchRename       OpKind = "branch-rename"
 	OpBranchUpstream     OpKind = "branch-upstream"
+	OpMoveUnpushed       OpKind = "move-unpushed"
 	OpCheckout           OpKind = "checkout"
 	OpCheckoutTracking   OpKind = "checkout-tracking"
 	OpStashPush          OpKind = "stash-push"
@@ -47,6 +49,9 @@ const (
 	OpFetch              OpKind = "fetch"
 	OpRemoteBranchDelete OpKind = "remote-branch-delete"
 	OpRemotePrune        OpKind = "remote-prune"
+	OpRemoteAdd          OpKind = "remote-add"
+	OpRemoteSetURL       OpKind = "remote-set-url"
+	OpRemoteRemove       OpKind = "remote-remove"
 	OpTagCreate          OpKind = "tag-create"
 	OpTagDelete          OpKind = "tag-delete"
 	OpTagPush            OpKind = "tag-push"
@@ -75,6 +80,11 @@ var (
 	ErrNoEditor              = errors.New("no editor configured")
 	ErrHeadMoved             = errors.New("HEAD moved since the operation")
 	ErrNoRemote              = errors.New("no remote named")
+	ErrNoURL                 = errors.New("no remote URL named")
+	ErrNoUpstream            = errors.New("branch has no upstream")
+	ErrNothingUnpushed       = errors.New("no unpushed commits to move")
+	ErrDetachedHead          = errors.New("detached HEAD: check a branch out first")
+	ErrUnknownMoveBase       = errors.New("unknown move base")
 	ErrNoBranch              = errors.New("no branch named")
 	ErrNoTag                 = errors.New("no tag named")
 	ErrNoRevision            = errors.New("no revision named")

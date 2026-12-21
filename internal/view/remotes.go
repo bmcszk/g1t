@@ -80,7 +80,10 @@ func (r *Remotes) bindKeys(aa *ui.KeyActions) {
 		ui.KeyX:        ui.NewKeyAction("Expand (full row)", r.expandCmd, true),
 		ui.KeyF:        ui.NewKeyAction("Fetch", r.fetchCmd, true),
 		ui.KeyP:        ui.NewKeyAction("Push", r.pushCmd, true),
+		ui.KeyA:        ui.NewKeyAction("Add Remote", r.addCmd, true),
+		ui.KeyE:        ui.NewKeyAction("Edit Remote", r.editCmd, true),
 		ui.KeyShiftD:   keyActionDanger("Prune", r.pruneCmd),
+		ui.KeyShiftE:   keyActionDanger("Remove", r.removeCmd),
 	})
 }
 
@@ -153,6 +156,68 @@ func fetchRemote(w *writeSeam, remote string) {
 		_, err := ops.Fetch(ctx, remote)
 		return err
 	})
+}
+
+// addCmd asks for the new remote's name and URL, then registers it; a canceled question writes nothing.
+func (r *Remotes) addCmd(*tcell.EventKey) *tcell.EventKey {
+	r.write(func(ctx context.Context, ops *gitops.Ops) error {
+		name, typed := r.askName("Add remote", "name")
+		if !typed {
+			return nil
+		}
+		url, typed := r.askName("Add remote", "url")
+		if !typed {
+			return nil
+		}
+		if _, err := ops.AddRemote(ctx, name, url); err != nil {
+			return err
+		}
+		r.onLoop(func() { r.app.Flash().Infof("Added remote %s", name) })
+
+		return nil
+	})
+
+	return nil
+}
+
+// editCmd asks for the remote's name and its new URL, then points the remote at it.
+func (r *Remotes) editCmd(*tcell.EventKey) *tcell.EventKey {
+	r.write(func(ctx context.Context, ops *gitops.Ops) error {
+		name, typed := r.askName("Edit remote", "name")
+		if !typed {
+			return nil
+		}
+		url, typed := r.askName("Edit remote", "url")
+		if !typed {
+			return nil
+		}
+		if _, err := ops.SetRemoteURL(ctx, name, url); err != nil {
+			return err
+		}
+		r.onLoop(func() { r.app.Flash().Infof("Updated remote %s", name) })
+
+		return nil
+	})
+
+	return nil
+}
+
+// removeCmd removes the selected remote; the ops layer asks for the confirm.
+func (r *Remotes) removeCmd(*tcell.EventKey) *tcell.EventKey {
+	row, ok := r.selected()
+	if !ok {
+		return nil
+	}
+	r.write(func(ctx context.Context, ops *gitops.Ops) error {
+		if _, err := ops.RemoveRemote(ctx, row.Name); err != nil {
+			return err
+		}
+		r.onLoop(func() { r.app.Flash().Infof("Removed remote %s", row.Name) })
+
+		return nil
+	})
+
+	return nil
 }
 
 func (r *Remotes) pushCmd(*tcell.EventKey) *tcell.EventKey {
