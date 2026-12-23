@@ -530,7 +530,7 @@ func TestStatus_PPushesTheCurrentBranch(t *testing.T) {
 func TestStatus_pPullBringsTheRemoteCommit(t *testing.T) {
 	// given a commit the other clone pushed to origin/main
 	dir, bare := buildRefsRepo(t)
-	pushed := pushRemoteCommit(t, bare, "main", "remote.txt", "remote\n", "remote work")
+	pushed := pushRemoteCommit(t, bare, "remote.txt", "remote\n", "remote work")
 	t.Chdir(dir)
 	v := launchStatus(t)
 	require.NotEqual(t, pushed, headOf(t, dir))
@@ -570,11 +570,11 @@ func TestStatus_PWithoutUpstreamPromptsAndSetsIt(t *testing.T) {
 	assert.Contains(t, flashText(t, v), "Pushed")
 }
 
-// pushRemoteCommit clones bare, commits one file on branch's remote tip, pushes it, and returns the new tip.
-func pushRemoteCommit(t *testing.T, bare, branch, name, content, message string) string {
+// pushRemoteCommit clones bare, commits one file on main's remote tip, pushes it, and returns the new tip.
+func pushRemoteCommit(t *testing.T, bare, name, content, message string) string {
 	t.Helper()
 
-	return pushRemoteCommitOn(t, bare, branch, branch, name, content, message)
+	return pushRemoteCommitOn(t, bare, "main", "main", name, content, message)
 }
 
 // pushRemoteCommitOn commits on sourceBranch of a clone of bare and pushes the commit to targetBranch.

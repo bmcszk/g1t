@@ -999,3 +999,79 @@ func buildBranchedLookRepo(t *testing.T) string {
 
 	return dir
 }
+
+func TestCommits_PPushesTheCurrentBranch(t *testing.T) {
+	// given a branch one commit ahead of origin/main
+	dir, _ := buildRefsRepo(t)
+	writeFile(t, dir, "second.txt", "second\n")
+	runGit(t, dir, "add", "second.txt")
+	runGit(t, dir, "commit", "-q", "-m", "second")
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when Shift-P pushes the current branch from the commits view
+	pressKey(t, v.Actions(), ui.KeyShiftP)
+
+	// then origin/main carries the new tip and the flash reports it
+	assert.Equal(t, headOf(t, dir), remoteHeadOf(t, dir, "main"))
+	assert.Contains(t, flashText(t, v), "Pushed")
+}
+
+func TestCommits_pPullBringsTheRemoteCommit(t *testing.T) {
+	// given a commit the other clone pushed to origin/main
+	dir, bare := buildRefsRepo(t)
+	pushed := pushRemoteCommit(t, bare, "upstream.txt", "upstream\n", "upstream work")
+	t.Chdir(dir)
+	v := launchCommits(t)
+	require.NotEqual(t, pushed, headOf(t, dir))
+
+	// when p pulls the branch's upstream from the commits view
+	pressKey(t, v.Actions(), ui.KeyP)
+
+	// then the current branch holds the remote commit and the flash reports it
+	assert.Equal(t, pushed, headOf(t, dir))
+	assert.Contains(t, flashText(t, v), "Pulled")
+}
+
+func TestCommits_PWithoutUpstreamPromptsAndSetsIt(t *testing.T) {
+	// given a local branch with no upstream and a commit of its own
+	dir, _ := buildRefsRepo(t)
+	runGit(t, dir, "checkout", "-q", "dev")
+	writeFile(t, dir, "dev.txt", "dev\n")
+	runGit(t, dir, "add", "dev.txt")
+	runGit(t, dir, "commit", "-q", "-m", "dev work")
+	t.Chdir(dir)
+	v := launchCommits(t)
+	var offered []string
+	v.pick = func(title string, options []string) (int, bool) {
+		assert.Equal(t, "Set upstream", title)
+		offered = options
+
+		return indexOf(t, options, "origin/topic"), true
+	}
+
+	// when Shift-P runs on the branch with no upstream
+	pressKey(t, v.Actions(), ui.KeyShiftP)
+
+	// then the prompt offered the remote branches, set the picked upstream, and pushed to it
+	assert.Equal(t, []string{"origin/main", "origin/topic"}, offered)
+	assert.Equal(t, 0, indexOf(t, offered, "origin/main"))
+	assert.Equal(t, "origin/topic", upstreamOf(t, dir, "dev"))
+	assert.Equal(t, headOf(t, dir), remoteHeadOf(t, dir, "topic"))
+	assert.Contains(t, runGit(t, dir, "ls-remote", "origin", "topic"), headOf(t, dir))
+	assert.Contains(t, flashText(t, v), "Pushed")
+}
+
+func TestCommits_PullAndPushAreHinted(t *testing.T) {
+	// given the commits view
+	dir := buildCommitRepo(t, 2)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// when the hint bar is read
+	hh := v.Actions().Hints()
+
+	// then pull and push are both listed as their own task descriptions
+	assert.Equal(t, "Pull", menuText(t, hh, "p"))
+	assert.Equal(t, "Push", menuText(t, hh, "Shift-P"))
+}

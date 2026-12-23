@@ -288,7 +288,7 @@ func TestHelp_HintsCoverEveryGitViewBinding(t *testing.T) {
 	// given
 	ctx := makeCtx(t)
 	uu := map[resource.GVR][]tcell.Key{
-		"git/commits":         {ui.KeyZ, ui.KeyT, ui.KeyShiftD, ui.KeyShiftF, ui.KeyShiftG, ui.KeyShiftH, ui.KeyShiftC, ui.KeyShiftV, tcell.KeyEnter},
+		"git/commits":         {ui.KeyZ, ui.KeyT, ui.KeyShiftD, ui.KeyShiftF, ui.KeyShiftG, ui.KeyShiftH, ui.KeyShiftC, ui.KeyShiftV, ui.KeyP, ui.KeyShiftP, tcell.KeyEnter},
 		"git/diff":            {tcell.KeyLeft, tcell.KeyRight, ui.KeyLeftBracket, ui.KeyRightBracket, ui.KeyW, ui.KeyShiftW, ui.KeyT, ui.KeyS, ui.KeyX, ui.KeyL},
 		"git/status":          {ui.KeySpace, ui.KeyU, ui.KeyA, ui.KeyC, ui.KeyP, ui.KeyShiftP, ui.KeyS, ui.KeyR, ui.KeyShiftR, ui.KeyM, tcell.KeyEnter, ui.KeyShiftD, ui.KeyShiftE},
 		"git/branches":        {ui.KeySpace, ui.KeyN, ui.KeyShiftN, ui.KeyP, ui.KeyShiftP, ui.KeyShiftD, ui.KeyShiftR, ui.KeyU, ui.KeyShiftM, tcell.KeyEnter},
@@ -329,6 +329,7 @@ func TestHelp_ListsEachGitViewHintsInTaskOrder(t *testing.T) {
 		"git/commits": {
 			tcell.KeyNames[tcell.KeyEnter], tcell.KeyNames[ui.KeyT],
 			tcell.KeyNames[ui.KeyShiftC], tcell.KeyNames[ui.KeyShiftV],
+			tcell.KeyNames[ui.KeyP], tcell.KeyNames[ui.KeyShiftP],
 			tcell.KeyNames[ui.KeyZ],
 			tcell.KeyNames[ui.KeyHelp],
 			tcell.KeyNames[ui.KeyShiftD], tcell.KeyNames[ui.KeyShiftF],

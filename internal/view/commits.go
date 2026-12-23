@@ -50,12 +50,14 @@ const (
 	colDate    = "DATE"
 )
 
-// Task ranks order this view's menu and help column: what reads the history leads, then the copy pair, then the load
-// control. The rebase family carries no rank of its own because the danger cluster ends every listing.
+// Task ranks order this view's menu and help column: what reads the history leads, then the copy pair, then the
+// upstream sync pair, then the load control. The rebase family carries no rank of its own because the danger cluster
+// ends every listing.
 const (
 	commitsRankRead = iota + 1
 	commitsRankCopy
 	commitsRankPaste
+	commitsRankSync
 	commitsRankLoad
 )
 
@@ -119,6 +121,8 @@ func (c *Commits) bindKeys(aa *ui.KeyActions) {
 		ui.KeyT:        keyActionTask(commitsRankRead, "View Tree", c.treeCmd),
 		ui.KeyShiftC:   keyActionTask(commitsRankCopy, "Copy For Cherry-pick", c.cherryCopyCmd),
 		ui.KeyShiftV:   keyActionTask(commitsRankPaste, "Cherry-pick Paste", c.cherryPasteCmd),
+		ui.KeyP:        keyActionTask(commitsRankSync, "Pull", c.pullUpstreamCmd),
+		ui.KeyShiftP:   keyActionTask(commitsRankSync, "Push", c.pushUpstreamCmd),
 		ui.KeyShiftD:   keyActionDanger("Rebase From Here", c.rebaseCmd),
 		ui.KeyShiftF:   keyActionDanger("Autosquash From Here", c.autosquashCmd),
 		ui.KeyShiftG:   keyActionDanger("Revert", c.revertCmd),
