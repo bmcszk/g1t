@@ -33,20 +33,17 @@ func (*Base) IsGeneric() bool {
 	return false
 }
 
-// applyCustomColumns rebuilds the row in the column order Header builds: a listed column keeps the cell the renderer
-// produced for it, and a spec that adds a column takes its computed value.
-func (b *Base) applyCustomColumns(dh model1.Header, r *model1.Row) {
-	if b.specs.isEmpty() {
-		return
-	}
-	o := model1.RowValues(dh, r)
+// fieldsFor projects source fields through the view's columns onto target's header order, computing any custom spec
+// column from the source row values.
+func (b *Base) fieldsFor(source, target model1.Header, fields model1.Fields) model1.Fields {
+	o := model1.RowValues(source, &model1.Row{Fields: fields})
 	added := make(map[string]string, len(b.specs))
 	for _, c := range b.specs {
-		if _, ok := dh.IndexOf(c.Header.Name, true); !ok {
+		if _, ok := source.IndexOf(c.Header.Name, true); !ok {
 			added[c.Header.Name] = c.value(o)
 		}
 	}
-	merged := b.specs.Header(dh)
+	merged := b.specs.Header(target)
 	ff := make(model1.Fields, 0, len(merged))
 	for _, h := range merged {
 		if v, ok := added[h.Name]; ok {
@@ -54,11 +51,12 @@ func (b *Base) applyCustomColumns(dh model1.Header, r *model1.Row) {
 
 			continue
 		}
-		if i, ok := dh.IndexOf(h.Name, true); ok && i < len(r.Fields) {
-			ff = append(ff, r.Fields[i])
+		if i, ok := source.IndexOf(h.Name, true); ok && i < len(fields) {
+			ff = append(ff, fields[i])
 		}
 	}
-	r.Fields = ff
+
+	return ff
 }
 
 func (b *Base) doHeader(dh model1.Header) model1.Header {

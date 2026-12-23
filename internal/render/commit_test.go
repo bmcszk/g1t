@@ -4,6 +4,7 @@
 package render_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/bmcszk/g1t/internal/config"
 	"github.com/bmcszk/g1t/internal/model1"
 	"github.com/bmcszk/g1t/internal/render"
 )
@@ -22,7 +24,7 @@ var (
 	graphParent = "1111111111111111111111111111111111111111"
 )
 
-func TestCommit_HeaderNamesTheSixCommitColumns(t *testing.T) {
+func TestCommit_DefaultHeaderNamesTheFiveCommitColumns(t *testing.T) {
 	// when
 	h := render.NewCommit(nil).Header("/repo")
 
@@ -31,7 +33,7 @@ func TestCommit_HeaderNamesTheSixCommitColumns(t *testing.T) {
 	for _, col := range h {
 		names = append(names, col.Name)
 	}
-	assert.Equal(t, []string{"GRAPH", "COMMIT", "SUBJECT", "REFS", "AUTHOR", "DATE"}, names)
+	assert.Equal(t, []string{"GRAPH", "COMMIT", "SUBJECT", "AUTHOR", "DATE"}, names)
 }
 
 func TestCommit_RendersFullSHAAsTheRowIdentity(t *testing.T) {
@@ -47,19 +49,22 @@ func TestCommit_RendersFullSHAAsTheRowIdentity(t *testing.T) {
 		Subject: "draw the graph",
 	}}
 	row := model1.NewRow(0)
+	c := render.NewCommit(page)
+	c.SetViewSetting(&config.ViewSetting{DateFormat: "absolute"})
 
 	// when
-	err = render.NewCommit(page).Render(page[0], "/repo", &row)
+	err = c.Render(page[0], "/repo", &row)
 
 	// then
 	require.NoError(t, err)
 	assert.Equal(t, graphSHA, row.ID)
-	assert.Equal(t, "*", row.Fields[0])
+	assert.Equal(t, "●", row.Fields[0])
 	assert.Equal(t, "0123456", row.Fields[1])
-	assert.Equal(t, "draw the graph", row.Fields[2])
-	assert.Equal(t, "HEAD -> main, tag: v1.0.0", row.Fields[3])
-	assert.Equal(t, "Ada Lovelace", row.Fields[4])
-	assert.Equal(t, "2026-01-02 03:04", row.Fields[5])
+	assert.Contains(t, row.Fields[2], "draw the graph")
+	assert.Contains(t, row.Fields[2], "main")
+	assert.Contains(t, row.Fields[2], "tag: v1.0.0")
+	assert.Equal(t, "Ada Lovelace", row.Fields[3])
+	assert.Equal(t, "2026-01-02 03:04", row.Fields[4])
 }
 
 func TestCommit_PageGraphFollowsParentOrder(t *testing.T) {
@@ -81,7 +86,7 @@ func TestCommit_PageGraphFollowsParentOrder(t *testing.T) {
 	}
 
 	// then
-	assert.Equal(t, []string{"*|", "*|", "|*", "*"}, graph)
+	assert.Equal(t, []string{"●─╮", "● │", "├─●", "●"}, graph)
 }
 
 func TestCommit_RejectsAnotherPayload(t *testing.T) {
@@ -194,7 +199,7 @@ func TestCommit_PaintsEachGraphGlyphFromTheLanePalette(t *testing.T) {
 	require.NoError(t, c.Render(page[0], "/repo", &row))
 
 	// then
-	assert.Equal(t, "[#111111]*[#222222]|", row.Fields[0])
+	assert.Equal(t, "[#111111]●[#222222]─[#222222]╮", row.Fields[0])
 }
 
 func TestCommit_LeavesTheGraphPlainWithoutAPalette(t *testing.T) {
@@ -207,5 +212,113 @@ func TestCommit_LeavesTheGraphPlainWithoutAPalette(t *testing.T) {
 	require.NoError(t, c.Render(page[0], "/repo", &row))
 
 	// then
-	assert.Equal(t, "*|", row.Fields[0])
+	assert.Equal(t, "●─╮", row.Fields[0])
+}
+
+func TestCommit_DefaultHeaderDropsTheStandaloneRefsColumn(t *testing.T) {
+	// when
+	h := render.NewCommit(nil).Header("/repo")
+
+	// then
+	var names []string
+	for _, col := range h {
+		names = append(names, col.Name)
+	}
+	assert.Equal(t, []string{"GRAPH", "COMMIT", "SUBJECT", "AUTHOR", "DATE"}, names)
+}
+
+func TestCommit_ViewSettingCanReAddTheRefsColumn(t *testing.T) {
+	// given a view setting that asks for REFS among its columns
+	page := []render.CommitRes{{
+		SHA:     graphSHA,
+		Parents: []string{graphParent},
+		Refs:    []string{"HEAD -> main"},
+		Author:  "Ada Lovelace",
+		Date:    time.Now(),
+		Subject: "draw the graph",
+	}}
+	c := render.NewCommit(page)
+	c.SetViewSetting(&config.ViewSetting{Columns: []string{"REFS", "SUBJECT"}})
+
+	// when
+	h := c.Header("/repo")
+	row := model1.NewRow(0)
+	require.NoError(t, c.Render(page[0], "/repo", &row))
+
+	// then REFS is back in the header and carries its value while the remaining default columns stay out of it
+	assert.Equal(t, "REFS", h[0].Name)
+	assert.Equal(t, "HEAD -> main", row.Fields[0])
+}
+
+func TestCommit_RendersRefLabelsInlineOrderedLocalRemoteTag(t *testing.T) {
+	// given refs arriving in an arbitrary order and a skin lane palette
+	page := []render.CommitRes{{
+		SHA:     graphSHA,
+		Parents: []string{graphParent},
+		Refs:    []string{"tag: v1.0.0", "origin/main", "HEAD -> main"},
+		Author:  "Ada Lovelace",
+		Date:    time.Now(),
+		Subject: "draw the graph",
+	}}
+	c := render.NewCommit(page)
+	c.SetLanePalette([]string{"#111111", "#222222", "#333333"})
+	row := model1.NewRow(0)
+
+	// when
+	require.NoError(t, c.Render(page[0], "/repo", &row))
+
+	// then the subject is followed on the same cell by local, remote, then tag labels; HEAD is emphasized
+	cell := row.Fields[2]
+	idxSubject := strings.Index(cell, "draw the graph")
+	idxLocal := strings.Index(cell, "[#111111::b]")
+	idxRemote := strings.Index(cell, "origin/main")
+	idxTag := strings.Index(cell, "tag: v1.0.0")
+	require.NotEqual(t, -1, idxSubject)
+	require.NotEqual(t, -1, idxLocal)
+	require.NotEqual(t, -1, idxRemote)
+	require.NotEqual(t, -1, idxTag)
+	assert.Less(t, idxSubject, idxLocal)
+	assert.Less(t, idxLocal, idxRemote)
+	assert.Less(t, idxRemote, idxTag)
+	assert.Contains(t, cell, "main")
+	assert.Contains(t, cell, "[#222222]")
+	assert.Contains(t, cell, "[#333333]")
+}
+
+func TestCommit_DefaultDateIsRelative(t *testing.T) {
+	// given a commit three and a half hours old
+	page := []render.CommitRes{{
+		SHA:     graphSHA,
+		Parents: []string{graphParent},
+		Author:  "Ada Lovelace",
+		Date:    time.Now().Add(-3*time.Hour - 30*time.Minute),
+		Subject: "draw the graph",
+	}}
+	row := model1.NewRow(0)
+
+	// when
+	require.NoError(t, render.NewCommit(page).Render(page[0], "/repo", &row))
+
+	// then the DATE column carries relative time
+	assert.Equal(t, "3 hours ago", row.Fields[4])
+}
+
+func TestCommit_AbsoluteDateIsAvailableFromTheViewSetting(t *testing.T) {
+	// given the absolute dateFormat view setting and a fixed date
+	page := []render.CommitRes{{
+		SHA:     graphSHA,
+		Parents: []string{graphParent},
+		Author:  "Ada Lovelace",
+		Date:    time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC),
+		Subject: "draw the graph",
+	}}
+	c := render.NewCommit(page)
+	c.SetViewSetting(&config.ViewSetting{DateFormat: "absolute"})
+	row := model1.NewRow(0)
+
+	// when
+	require.NoError(t, c.Render(page[0], "/repo", &row))
+
+	// then the DATE column carries the absolute timestamp
+	assert.Equal(t, "2026-01-02 03:04", row.Fields[4])
 }

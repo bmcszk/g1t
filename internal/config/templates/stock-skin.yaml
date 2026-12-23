@@ -58,12 +58,12 @@ k9s:
   views:
     graph:
       lanes:
-        - dodgerblue
-        - green
-        - fuchsia
-        - goldenrod
-        - aqua
-        - orange
+        - "#0072b2"
+        - "#e69f00"
+        - "#56b4e9"
+        - "#cc79a7"
+        - "#f0e442"
+        - "#009e73"
     diff:
       addColor: limegreen
       delColor: orangered
@@ -92,36 +92,36 @@ k9s:
       focusFgColor: white
       focusBgColor: orange
       defaultDialColors:
-      - palegreen
-      - orangered
+        - palegreen
+        - orangered
       defaultChartColors:
-      - palegreen
-      - orangered
+        - palegreen
+        - orangered
       resourceColors:
         cpu:
-        - dodgerblue
-        - darkslateblue
+          - dodgerblue
+          - darkslateblue
         mem:
-        - yellow
-        - goldenrod
+          - yellow
+          - goldenrod
         dirty:
-        - orangered
-        - firebrick
+          - orangered
+          - firebrick
         ahead:
-        - palegreen
-        - seagreen
+          - palegreen
+          - seagreen
         behind:
-        - goldenrod
-        - darkgoldenrod
+          - goldenrod
+          - darkgoldenrod
         stashes:
-        - mediumpurple
-        - plum
+          - mediumpurple
+          - plum
         unpushed:
-        - aquamarine
-        - cadetblue
+          - aquamarine
+          - cadetblue
         commits/7d:
-        - dodgerblue
-        - steelblue
+          - dodgerblue
+          - steelblue
     yaml:
       keyColor: steelblue
       valueColor: papayawhip

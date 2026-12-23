@@ -351,7 +351,7 @@ func newViews() Views {
 }
 
 func newGraph() Graph {
-	return Graph{Lanes: Colors{colorDodgerBlue, colorGreen, colorFuchsia, "goldenrod", colorAqua, colorOrange}}
+	return Graph{Lanes: Colors{"#0072b2", "#e69f00", "#56b4e9", "#cc79a7", "#f0e442", "#009e73"}}
 }
 
 func newDiff() Diff {

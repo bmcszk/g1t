@@ -5,6 +5,7 @@ package view
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -95,7 +96,7 @@ func TestJumpRowNamesACommitRow(t *testing.T) {
 
 	// then
 	assert.Equal(t, commitSHA(t, dir, "HEAD"), row["id"])
-	assert.Equal(t, "2026-01-02 00:00", row["date"])
+	assert.True(t, strings.HasSuffix(row["date"].(string), " ago"), row["date"])
 	assert.Equal(t, "G1t Test", row["author"])
 	assert.Empty(t, row["path"])
 	assert.Empty(t, row["branch"])

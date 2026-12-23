@@ -16,6 +16,13 @@ orange: &orange "#ffaf5f"
 yellow: &yellow "#e6e68c"
 add: &add "#5fd75f"
 del: &del "#ff5f5f"
+# Okabe-Ito colourblind-safe lane palette (deuteranopia-safe)
+lane1: &lane1 "#0072b2"
+lane2: &lane2 "#e69f00"
+lane3: &lane3 "#56b4e9"
+lane4: &lane4 "#cc79a7"
+lane5: &lane5 "#f0e442"
+lane6: &lane6 "#009e73"
 
 # Skin...
 k9s:
@@ -86,12 +93,12 @@ k9s:
   views:
     graph:
       lanes:
-        - *blue
-        - *green
-        - *magenta
-        - *yellow
-        - *cyan
-        - *orange
+        - *lane1
+        - *lane2
+        - *lane3
+        - *lane4
+        - *lane5
+        - *lane6
     diff:
       addColor: *add
       delColor: *del

@@ -5,8 +5,10 @@ package view
 
 import (
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"testing"
@@ -43,12 +45,12 @@ func TestCommits_ShowsTheLogColumns(t *testing.T) {
 	row := commitsRow(t, v, "commit two")
 
 	// then
-	assert.Equal(t, "[#1e90ff]*", strings.TrimSpace(row[0]))
+	assert.Equal(t, "[#0072b2]●", strings.TrimSpace(row[0]))
 	assert.Len(t, strings.TrimSpace(row[1]), 7)
-	assert.Equal(t, "commit two", strings.TrimSpace(row[2]))
-	assert.Equal(t, "HEAD -> main", strings.TrimSpace(row[3]))
-	assert.Equal(t, "G1t Test", strings.TrimSpace(row[4]))
-	assert.Equal(t, "2026-01-02 00:00", strings.TrimSpace(row[5]))
+	assert.Contains(t, row[2], "commit two")
+	assert.Contains(t, row[2], "main")
+	assert.Equal(t, "G1t Test", strings.TrimSpace(row[3]))
+	assert.True(t, strings.HasSuffix(strings.TrimSpace(row[4]), " ago"), row[4])
 }
 
 func TestCommits_KeepsTheFullSHAAsTheRowIdentity(t *testing.T) {
@@ -261,8 +263,8 @@ func commitsRow(t *testing.T, v *Commits, subject string) []string {
 	t.Helper()
 	for row := 1; row < v.GetTable().GetRowCount(); row++ {
 		if strings.Contains(v.GetTable().GetCell(row, 2).Text, subject) {
-			fields := make([]string, 0, 6)
-			for col := range 6 {
+			fields := make([]string, 0, v.GetTable().GetColumnCount())
+			for col := range v.GetTable().GetColumnCount() {
 				fields = append(fields, v.GetTable().GetCell(row, col).Text)
 			}
 
@@ -430,7 +432,7 @@ func TestCommits_FilterKeepsOnlyMatchingRows(t *testing.T) {
 
 	// then
 	require.Equal(t, 2, v.GetTable().GetRowCount())
-	assert.Equal(t, "commit three", strings.TrimSpace(v.GetTable().GetCell(1, 2).Text))
+	assert.Contains(t, v.GetTable().GetCell(1, 2).Text, "commit three")
 }
 
 func TestCommits_EnterWithoutADiffSeamReportsItInsteadOfPanicking(t *testing.T) {
@@ -458,7 +460,7 @@ func TestCommits_PaintsTheGraphCellFromTheLanePalette(t *testing.T) {
 	// then
 	require.NotEmpty(t, v.App().Styles.Views().Graph.Lanes)
 	require.NotNil(t, cell)
-	assert.Equal(t, "["+v.App().Styles.Views().Graph.Lanes[0].String()+"]*", strings.TrimSpace(cell.Text))
+	assert.Equal(t, "["+v.App().Styles.Views().Graph.Lanes[0].String()+"]●", strings.TrimSpace(cell.Text))
 }
 
 func TestCommits_KeepsTheLaneColorAcrossARefresh(t *testing.T) {
@@ -503,8 +505,8 @@ func TestCommits_CustomJQColumnComputesOnEachRow(t *testing.T) {
 	assert.Contains(t, v.GetTable().GetCell(0, 0).Text, "COMMIT")
 	assert.Contains(t, v.GetTable().GetCell(0, 1).Text, "SUBJECT")
 	assert.Contains(t, v.GetTable().GetCell(0, 2).Text, "UP")
-	assert.Equal(t, "commit two", strings.TrimSpace(v.GetTable().GetCell(1, 1).Text))
-	assert.Equal(t, "COMMIT TWO", strings.TrimSpace(v.GetTable().GetCell(1, 2).Text))
+	assert.Contains(t, v.GetTable().GetCell(1, 1).Text, "commit two")
+	assert.Contains(t, v.GetTable().GetCell(1, 2).Text, "COMMIT TWO")
 }
 
 func TestCommits_CutsAClippedSubjectWithItsOwnMarkerTag(t *testing.T) {
@@ -519,8 +521,9 @@ func TestCommits_CutsAClippedSubjectWithItsOwnMarkerTag(t *testing.T) {
 	table.SetRect(0, 0, narrowWidth, fixtureHeight)
 	drawTable(t, table, narrowWidth)
 
-	// then g1t cut the text itself and ended it with the tagged marker; tview's own bare cut is gone
-	assert.True(t, strings.HasSuffix(subjectCell(t, v), "["+ellipsisHex+"::]"+ellipsisMark), subjectCell(t, v))
+	// then g1t cut the text itself with the tagged marker before the inline labels; tview's own bare cut is gone
+	assert.Contains(t, subjectCell(t, v), "["+ellipsisHex+"::]"+ellipsisMark)
+	assert.Contains(t, subjectCell(t, v), "main")
 }
 
 func TestCommits_DrawsTheMarkerInTheConfiguredEllipsisColor(t *testing.T) {
@@ -567,14 +570,15 @@ func TestCommits_WideningTheViewportRestoresTheFullSubject(t *testing.T) {
 	table := v.GetTable()
 	table.SetRect(0, 0, narrowWidth, fixtureHeight)
 	drawTable(t, table, narrowWidth)
-	require.True(t, strings.HasSuffix(subjectCell(t, v), ellipsisMark))
+	require.Contains(t, subjectCell(t, v), ellipsisMark)
 
 	// when the viewport grows past the subject
 	table.SetRect(0, 0, fixtureWidth, fixtureHeight)
 	drawTable(t, table, fixtureWidth)
 
-	// then the cut is gone: the rebuild reads the model, not the cut cell
-	assert.Equal(t, longSubject, strings.TrimRight(subjectCell(t, v), " "))
+	// then the cut is gone: the rebuild reads the model, not the cut cell, and the inline labels stay beside the subject
+	assert.True(t, strings.HasPrefix(subjectCell(t, v), longSubject), subjectCell(t, v))
+	assert.NotContains(t, subjectCell(t, v), ellipsisMark)
 }
 
 func TestCommits_AShortRowCarriesNoMarkerInACutSubjectColumn(t *testing.T) {
@@ -757,17 +761,17 @@ func drawnLineShowing(t *testing.T, screen tcell.SimulationScreen, width int, te
 	return ""
 }
 
-// markerCell reports the screen cell the clipped subject row ends on, which is where the marker has to sit.
+// markerCell reports the screen cell the clipped subject row shows its ellipsis on.
 func markerCell(t *testing.T, screen tcell.SimulationScreen, table *Table) (x, y int) {
 	t.Helper()
-	x0, _, innerWidth, innerHeight := table.GetInnerRect()
-	for y := range innerHeight {
-		if !strings.Contains(screenLine(screen, y), longSubject[:16]) {
+	x0, y0, innerWidth, innerHeight := table.GetInnerRect()
+	for row := y0; row < y0+innerHeight; row++ {
+		if !strings.Contains(screenLine(screen, row), longSubject[:16]) {
 			continue
 		}
-		for x := x0 + innerWidth - 1; x >= x0; x-- {
-			if cell, _, _ := screen.Get(x, y); cell != " " {
-				return x, y
+		for col := x0 + innerWidth - 1; col >= x0; col-- {
+			if cell, _, _ := screen.Get(col, row); cell == ellipsisMark {
+				return col, row
 			}
 		}
 	}
@@ -783,4 +787,215 @@ func cellColor(t *testing.T, screen tcell.SimulationScreen, x, y int) tcell.Colo
 	color, _, _ := style.Decompose()
 
 	return color
+}
+
+func TestCommits_DefaultHeaderDropsTheRefsColumn(t *testing.T) {
+	// given a repo history
+	dir := buildCommitRepo(t, 2)
+	t.Chdir(dir)
+	v := launchCommits(t)
+
+	// then the six-column default is now five, with REFS rendered inline after the subject
+	assert.Equal(t, []string{"GRAPH", "COMMIT", "SUBJECT", "AUTHOR", "DATE"}, headerNames(v.GetTable()))
+}
+
+func TestCommits_InlineRefLabelsDrawBesideTheSubjectAt80Columns(t *testing.T) {
+	// given a branched repo whose tip carries a local branch, a remote branch and a tag
+	dir := buildBranchedLookRepo(t)
+	t.Chdir(dir)
+	v := launchCommits(t)
+	table := v.GetTable()
+	table.SetRect(0, 0, narrowWidth, fixtureHeight)
+
+	// when the 80-column frame is drawn
+	screen := drawTable(t, table, narrowWidth)
+
+	// then every column header and all three bracketed labels render on the row, local -> remote -> tag
+	header := drawnLineShowing(t, screen, narrowWidth, "SUBJECT")
+	for _, name := range []string{"GRAPH", "COMMIT", "SUBJECT", "AUTHOR", "DATE"} {
+		assert.Contains(t, header, name)
+	}
+	line := drawnLineShowing(t, screen, narrowWidth, "[origin/main]")
+	idxLocal := strings.Index(line, "[main]")
+	idxRemote := strings.Index(line, "[origin/main]")
+	idxTag := strings.Index(line, "[tag: v1.0.0]")
+	require.NotEqual(t, -1, idxLocal, line)
+	require.NotEqual(t, -1, idxRemote, line)
+	require.NotEqual(t, -1, idxTag, line)
+	assert.Less(t, idxLocal, idxRemote)
+	assert.Less(t, idxRemote, idxTag)
+}
+
+func TestCommits_DrawsBoxGraphGlyphsOnABranchedHistory(t *testing.T) {
+	// given a real branched repo with a merge and a branch point
+	dir := buildBranchedLookRepo(t)
+	t.Chdir(dir)
+	v := launchCommits(t)
+	table := v.GetTable()
+	table.SetRect(0, 0, fixtureWidth, fixtureHeight)
+
+	// when
+	screen := drawTable(t, table, fixtureWidth)
+	all := allDrawnLines(screen, fixtureWidth)
+
+	// then the graph uses the box glyph set and the merge row opens a lane with an arc
+	assert.Contains(t, all, "●")
+	assert.Contains(t, all, "│")
+	assert.Contains(t, all, "─")
+	assert.Contains(t, all, "╮")
+	assert.NotContains(t, all, "*")
+	line := drawnLineShowing(t, screen, fixtureWidth, "merge")
+	assert.Contains(t, line, "●─╮")
+}
+
+func TestCommits_DateIsRelativeByDefault(t *testing.T) {
+	// given a commit dated in the past
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	v := launchCommits(t)
+	table := v.GetTable()
+
+	// when the DATE cell is read
+	var date string
+	for row := 1; row < table.GetRowCount(); row++ {
+		cell := table.GetCell(row, 4)
+		if cell != nil && strings.Contains(cell.Text, "commit") {
+			continue
+		}
+	}
+	for row := 1; row < table.GetRowCount(); row++ {
+		subject := strings.TrimSpace(table.GetCell(row, 2).Text)
+		if strings.HasPrefix(subject, "commit two") {
+			date = strings.TrimSpace(table.GetCell(row, 4).Text)
+		}
+	}
+
+	// then relative time is drawn rather than the absolute timestamp
+	require.NotEmpty(t, date)
+	assert.True(t, strings.HasSuffix(date, " ago"), date)
+}
+
+func TestCommits_AbsoluteDateFromTheViewSetting(t *testing.T) {
+	// given a views file asking the commits view for absolute dates
+	views := filepath.Join(t.TempDir(), "views.yaml")
+	require.NoError(t, os.WriteFile(views, []byte("views:\n  git/commits:\n    columns:\n      - GRAPH\n      - COMMIT\n      - SUBJECT\n      - AUTHOR\n      - DATE\n    dateFormat: absolute\n"), 0o600))
+	config.AppViewsFile = views
+	t.Cleanup(func() { config.AppViewsFile = "" })
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	a := newViewApp(t)
+	require.NoError(t, a.RefreshCustomViews())
+	v := launchCommitsIn(t, a)
+	table := v.GetTable()
+
+	// when the DATE cell of a fixture commit is read
+	row := commitsRowOf(t, v, "commit two")
+
+	// then it carries the absolute timestamp
+	assert.Equal(t, "2026-01-02 00:00", strings.TrimSpace(table.GetCell(row, 4).Text))
+}
+
+func TestCommits_SelectionStaysReadableOverColoredLanesAndLabels(t *testing.T) {
+	// given the labeled merge row selected on an 80-column frame
+	dir := buildBranchedLookRepo(t)
+	t.Chdir(dir)
+	v := launchCommits(t)
+	table := v.GetTable()
+	table.SetRect(0, 0, narrowWidth, fixtureHeight)
+	row := commitsRowOf(t, v, "merge")
+	table.Select(row, 0)
+
+	// when
+	screen := drawTable(t, table, narrowWidth)
+
+	// then the whole row keeps the cursor background and foreground over the colored graph and labels
+	x0, y0, innerWidth, _ := table.GetInnerRect()
+	y := y0 + row
+	wantBg := v.App().Styles.Table().CursorBgColor.Color()
+	wantFg := v.App().Styles.Table().CursorFgColor.Color()
+	for x := x0; x < x0+innerWidth; x++ {
+		ch, style, _ := screen.Get(x, y)
+		if ch == " " {
+			continue
+		}
+		fg, bg, _ := style.Decompose()
+		assert.Equal(t, wantFg, fg, "cell %d fg", x)
+		assert.Equal(t, wantBg, bg, "cell %d bg", x)
+	}
+	line := drawnLine(screen, y, narrowWidth)
+	assert.Contains(t, line, "[main]")
+	assert.Contains(t, line, "[origin/main]")
+}
+
+func TestCommits_ViewSettingReAddsTheStandaloneRefsColumn(t *testing.T) {
+	// given a views file listing REFS for commits
+	views := filepath.Join(t.TempDir(), "views.yaml")
+	require.NoError(t, os.WriteFile(views, []byte("views:\n  git/commits:\n    columns:\n      - GRAPH\n      - COMMIT\n      - SUBJECT\n      - REFS\n      - AUTHOR\n      - DATE\n"), 0o600))
+	config.AppViewsFile = views
+	t.Cleanup(func() { config.AppViewsFile = "" })
+	dir := buildCommitRepo(t, 3)
+	t.Chdir(dir)
+	a := newViewApp(t)
+	require.NoError(t, a.RefreshCustomViews())
+	v := launchCommitsIn(t, a)
+
+	// when the header and row are read
+	table := v.GetTable()
+
+	// then the standalone REFS column is back
+	assert.Equal(t, []string{"GRAPH", "COMMIT", "SUBJECT", "REFS", "AUTHOR", "DATE"}, headerNames(table))
+	row := commitsRowOf(t, v, "commit two")
+	assert.Equal(t, "HEAD -> main", strings.TrimSpace(table.GetCell(row, 3).Text))
+}
+
+var headerTagRX = regexp.MustCompile(`\[[^]]*\]`)
+
+// headerNames lists the header cells of the commits table with their style tags stripped.
+func headerNames(table *Table) []string {
+	names := make([]string, 0, table.GetColumnCount())
+	for col := range table.GetColumnCount() {
+		cell := table.GetCell(0, col)
+		if cell == nil {
+			continue
+		}
+		names = append(names, strings.TrimSpace(headerTagRX.ReplaceAllString(cell.Text, "")))
+	}
+
+	return names
+}
+
+// allDrawnLines collects the drawn frame as text, one line per screen row.
+func allDrawnLines(screen tcell.SimulationScreen, width int) string {
+	var b strings.Builder
+	for y := range fixtureHeight {
+		b.WriteString(drawnLine(screen, y, width))
+		b.WriteRune('\n')
+	}
+
+	return b.String()
+}
+
+// buildBranchedLookRepo lays out a repo with a branch point and a merge, whose merge tip carries local, remote
+// and tag refs.
+func buildBranchedLookRepo(t *testing.T) string {
+	t.Helper()
+	dir := buildCommitRepo(t, 1)
+	runGit(t, dir, "branch", "feature")
+	runGit(t, dir, "checkout", "-q", "feature")
+	writeFile(t, dir, "feature.txt", "feature\n")
+	runGit(t, dir, "add", "feature.txt")
+	runGit(t, dir, "commit", "-q", "-m", "feature work")
+	runGit(t, dir, "checkout", "-q", "main")
+	writeFile(t, dir, "main.txt", "main\n")
+	runGit(t, dir, "add", "main.txt")
+	runGit(t, dir, "commit", "-q", "-m", "main work")
+	runGit(t, dir, "merge", "-q", "--no-ff", "feature", "-m", "merge")
+	runGit(t, dir, "tag", "v1.0.0")
+	bare := filepath.Join(filepath.Dir(dir), "origin.git")
+	runGit(t, filepath.Dir(dir), "init", "-q", "--bare", bare)
+	runGit(t, dir, "remote", "add", "origin", bare)
+	runGit(t, dir, "push", "-q", "-u", "origin", "main")
+	runGit(t, dir, "fetch", "-q", "origin")
+
+	return dir
 }

@@ -125,7 +125,7 @@ func (s *SelectTable) selectionChanged(r, c int) {
 	if cell := s.GetCell(r, c); cell != nil {
 		s.SetSelectedStyle(
 			tcell.StyleDefault.Foreground(s.selFgColor).
-				Background(cell.Color).Attributes(tcell.AttrBold))
+				Background(s.selBgColor).Attributes(tcell.AttrBold))
 	}
 }
 
