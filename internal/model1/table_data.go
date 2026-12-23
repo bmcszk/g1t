@@ -466,6 +466,27 @@ func (t *TableData) Delete(newKeys map[string]struct{}) {
 	t.rowEvents.DeleteBatch(victims)
 }
 
+// ReplaceRows rewrites existing rows' fields without emitting deltas, for a viewport refit of a projected row.
+func (t *TableData) ReplaceRows(rows Rows) {
+	t.mx.Lock()
+	defer t.mx.Unlock()
+
+	for _, row := range rows {
+		idx, ok := t.rowEvents.FindIndex(row.ID)
+		if !ok {
+			continue
+		}
+		ev, ok := t.rowEvents.At(idx)
+		if !ok {
+			continue
+		}
+		ev.Row = row
+		ev.Deltas = nil
+		ev.Kind = EventUnchanged
+		t.rowEvents.Set(idx, &ev)
+	}
+}
+
 // Diff checks if two tables are equal.
 func (t *TableData) Diff(t2 *TableData) bool {
 	if t2 == nil || t.namespace != t2.namespace || t.header.Diff(t2.header) {

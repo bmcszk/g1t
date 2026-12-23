@@ -35,6 +35,7 @@ type ViewConfigListener interface {
 type ViewSetting struct {
 	Columns    []string `yaml:"columns"`
 	SortColumn string   `yaml:"sortColumn"`
+	DateFormat string   `yaml:"dateFormat"`
 }
 
 func (v *ViewSetting) HasCols() bool {
@@ -42,7 +43,7 @@ func (v *ViewSetting) HasCols() bool {
 }
 
 func (v *ViewSetting) IsBlank() bool {
-	return v == nil || (len(v.Columns) == 0 && v.SortColumn == "")
+	return v == nil || (len(v.Columns) == 0 && v.SortColumn == "" && v.DateFormat == "")
 }
 
 func (v *ViewSetting) SortCol() (name string, asc bool, err error) {
@@ -69,8 +70,11 @@ func (v *ViewSetting) Equals(vs *ViewSetting) bool {
 	if c := slices.Compare(v.Columns, vs.Columns); c != 0 {
 		return false
 	}
+	if c := cmp.Compare(v.SortColumn, vs.SortColumn); c != 0 {
+		return false
+	}
 
-	return cmp.Compare(v.SortColumn, vs.SortColumn) == 0
+	return cmp.Compare(v.DateFormat, vs.DateFormat) == 0
 }
 
 // CustomView represents a collection of view customization.

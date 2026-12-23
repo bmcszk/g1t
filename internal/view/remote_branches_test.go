@@ -286,7 +286,7 @@ func TestRemoteBranches_PPushesTheCurrentBranch(t *testing.T) {
 func TestRemoteBranches_pPullBringsTheRemoteCommit(t *testing.T) {
 	// given origin/main moved ahead by the other clone
 	dir, bare := buildTwinRepo(t)
-	pushed := pushRemoteCommit(t, bare, "main", "remote.txt", "remote\n", "remote work")
+	pushed := pushRemoteCommit(t, bare, "remote.txt", "remote\n", "remote work")
 	t.Chdir(dir)
 	v := launchRemoteBranches(t)
 	require.NotEqual(t, pushed, headOf(t, dir))

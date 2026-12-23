@@ -669,6 +669,11 @@ func edgeColumn(widths MaxyPad, netWidth int) (col, left int) {
 	return -1, 0
 }
 
+// EllipsisMark returns the marker a clipped row ends with, tagged so it renders in its own color.
+func (t *Table) EllipsisMark() string {
+	return t.ellipsisMark()
+}
+
 // ellipsisMark returns the marker a clipped row ends with, tagged so it renders in its own color.
 func (t *Table) ellipsisMark() string {
 	return "[" + t.ellipsisColor().String() + "::]" + string(tview.SemigraphicsHorizontalEllipsis)

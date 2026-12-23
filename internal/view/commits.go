@@ -33,14 +33,31 @@ const (
 
 	// colOrdinal is the hidden log-order column: the table sorts rows, and any real column would scramble the graph.
 	colOrdinal = "ORDINAL"
+
+	// minCommitViewport is the narrowest drawable width a layout plans against; below it the component still sits on
+	// tview's default unlaid rect, which carries no viewport decision.
+	minCommitViewport = 20
+
+	// commitDrawGutter is the border cells tview reserves inside the table's inner rect when it lays columns out.
+	commitDrawGutter = 2
+
+	// Commit column names the layout planner keys on, matching render's default header.
+	colCommit  = "COMMIT"
+	colSubject = "SUBJECT"
+	colGraph   = "GRAPH"
+	colRefs    = "REFS"
+	colAuthor  = "AUTHOR"
+	colDate    = "DATE"
 )
 
-// Task ranks order this view's menu and help column: what reads the history leads, then the copy pair, then the load
-// control. The rebase family carries no rank of its own because the danger cluster ends every listing.
+// Task ranks order this view's menu and help column: what reads the history leads, then the copy pair, then the
+// upstream sync pair, then the load control. The rebase family carries no rank of its own because the danger cluster
+// ends every listing.
 const (
 	commitsRankRead = iota + 1
 	commitsRankCopy
 	commitsRankPaste
+	commitsRankSync
 	commitsRankLoad
 )
 
@@ -54,6 +71,10 @@ type Commits struct {
 	loadPath       string
 	stopped        bool
 	sequenceEditor string
+	renderer       *render.Commit
+	page           []render.CommitRes
+	byID           map[string]render.CommitRes
+	raw            map[string]model1.Fields
 }
 
 // NewCommits returns a new commits view.
@@ -77,6 +98,7 @@ func (c *Commits) Init(ctx context.Context) error {
 	c.GetTable().SetModel(c.model)
 	c.GetTable().SetEnvFn(c.commitsEnv)
 	c.GetTable().SetSortCol(colOrdinal, true)
+	c.GetTable().SetDecorateFn(c.planCommitColumns)
 	c.app = c.App()
 	c.worktree = func() (string, error) { return worktreeOf(c.App(), &c.path, c.loadPath) }
 	c.reload = c.load
@@ -99,6 +121,8 @@ func (c *Commits) bindKeys(aa *ui.KeyActions) {
 		ui.KeyT:        keyActionTask(commitsRankRead, "View Tree", c.treeCmd),
 		ui.KeyShiftC:   keyActionTask(commitsRankCopy, "Copy For Cherry-pick", c.cherryCopyCmd),
 		ui.KeyShiftV:   keyActionTask(commitsRankPaste, "Cherry-pick Paste", c.cherryPasteCmd),
+		ui.KeyP:        keyActionTask(commitsRankSync, "Pull", c.pullUpstreamCmd),
+		ui.KeyShiftP:   keyActionTask(commitsRankSync, "Push", c.pushUpstreamCmd),
 		ui.KeyShiftD:   keyActionDanger("Rebase From Here", c.rebaseCmd),
 		ui.KeyShiftF:   keyActionDanger("Autosquash From Here", c.autosquashCmd),
 		ui.KeyShiftG:   keyActionDanger("Revert", c.revertCmd),
@@ -344,12 +368,17 @@ func (c *Commits) load() {
 	}
 	page := commitPage(rows)
 	lanes := c.App().Styles.Views().Graph.Lanes
-	events, err := commitEvents(page, lanes, c.GetTable().GetViewSetting())
+	renderer := commitRenderer(page, lanes, c.GetTable().GetViewSetting())
+	events, err := commitEvents(page, renderer)
 	if err != nil {
 		c.App().Flash().Err(err)
 		return
 	}
-	c.GetTable().SetColorerFn(commitRenderer(page, lanes, c.GetTable().GetViewSetting()).ColorerFunc())
+	c.renderer = renderer
+	c.page = page
+	c.byID = indexCommitPage(page)
+	c.raw = rawFields(events)
+	c.GetTable().SetColorerFn(renderer.ColorerFunc())
 	c.GetTable().Extras = titleExtras(titleRepo, "", c.path, "")
 	c.model.Update(c.tableData(events))
 	c.draw()
@@ -436,13 +465,13 @@ func commitPage(rows []dao.CommitRow) []render.CommitRes {
 	return page
 }
 
-func commitEvents(page []render.CommitRes, lanes config.Colors, vs *config.ViewSetting) (*model1.RowEvents, error) {
+func commitEvents(page []render.CommitRes, renderer *render.Commit) (*model1.RowEvents, error) {
 	oo := make([]resource.Object, 0, len(page))
 	for _, res := range page {
 		oo = append(oo, res)
 	}
 	rendered := make(model1.Rows, len(oo))
-	if err := model1.Hydrate("", oo, rendered, commitRenderer(page, lanes, vs)); err != nil {
+	if err := model1.Hydrate("", oo, rendered, renderer); err != nil {
 		return nil, fmt.Errorf("render commits: %w", err)
 	}
 	ee := make([]model1.RowEvent, 0, len(rendered))
@@ -452,4 +481,240 @@ func commitEvents(page []render.CommitRes, lanes config.Colors, vs *config.ViewS
 	}
 
 	return model1.NewRowEventsWithEvts(ee...), nil
+}
+
+// indexCommitPage maps each commit identity to its payload for the refit render.
+func indexCommitPage(page []render.CommitRes) map[string]render.CommitRes {
+	byID := make(map[string]render.CommitRes, len(page))
+	for _, res := range page {
+		byID[res.SHA] = res
+	}
+
+	return byID
+}
+
+// rawFields snapshots the untruncated rendered row fields, which every refit plans from.
+func rawFields(events *model1.RowEvents) map[string]model1.Fields {
+	raw := make(map[string]model1.Fields, events.Len())
+	events.Range(func(_ int, re model1.RowEvent) bool {
+		raw[re.Row.ID] = append(model1.Fields(nil), re.Row.Fields...)
+
+		return true
+	})
+
+	return raw
+}
+
+// planCommitColumns plans commits columns from the viewport width and projects each row to that plan so tview never
+// silently drops a column or the inline ref labels at the end of the subject cell.
+func (c *Commits) planCommitColumns(data *model1.TableData) {
+	if c.renderer == nil || len(c.raw) == 0 {
+		return
+	}
+	width := c.GetTable().InnerWidth() - commitDrawGutter
+	if width < minCommitViewport {
+		return
+	}
+	header := data.Header()
+	plan := c.commitPlan(header, width)
+	if plan.subjectWidth <= 0 {
+		c.restoreRawRows(data, header)
+		return
+	}
+	c.renderer.SetSubjectWidth(plan.subjectWidth, c.GetTable().EllipsisMark())
+	rows := make(model1.Rows, 0, data.RowCount())
+	for i := range data.RowCount() {
+		re, ok := data.RowAt(i)
+		if !ok {
+			continue
+		}
+		fields, ok := c.plannedFields(re.Row, header, plan)
+		if !ok {
+			continue
+		}
+		rows = append(rows, model1.Row{ID: re.Row.ID, Age: re.Row.Age, Fields: fields})
+	}
+	data.ReplaceRows(rows)
+}
+
+func (c *Commits) restoreRawRows(data *model1.TableData, header model1.Header) {
+	c.renderer.SetSubjectWidth(0, "")
+	rows := make(model1.Rows, 0, data.RowCount())
+	for i := range data.RowCount() {
+		re, ok := data.RowAt(i)
+		if !ok {
+			continue
+		}
+		raw, ok := c.raw[re.Row.ID]
+		if !ok || len(raw) < len(header) {
+			continue
+		}
+		rows = append(rows, model1.Row{ID: re.Row.ID, Age: re.Row.Age, Fields: append(model1.Fields(nil), raw...)})
+	}
+	data.ReplaceRows(rows)
+}
+
+type commitColumnPlan struct {
+	widths       map[string]int
+	subjectWidth int
+}
+
+func (c *Commits) commitPlan(header model1.Header, viewport int) commitColumnPlan {
+	plan := commitColumnPlan{widths: map[string]int{}}
+	visible := visibleCommitColumns(header)
+	if len(visible) == 0 {
+		return plan
+	}
+	fixed, gaps := 0, len(visible)-1
+	hasSubject := false
+	for _, i := range visible {
+		name := header[i].Name
+		if name == colSubject {
+			hasSubject = true
+			continue
+		}
+		width := c.columnDesiredWidth(header, i, name)
+		plan.widths[name] = width
+		fixed += width
+	}
+	if !hasSubject {
+		return plan
+	}
+	subjectHeader := render.VisibleWidth(header[headerIndexOf(header, colSubject)].Name)
+	if viewport-fixed-gaps < subjectHeader {
+		return plan
+	}
+	plan.subjectWidth = viewport - fixed - gaps
+	minimum := c.subjectReserve()
+	plan.subjectWidth = tightenColumns(header, plan, plan.subjectWidth, minimum)
+
+	return plan
+}
+
+func headerIndexOf(header model1.Header, name string) int {
+	for i, h := range header {
+		if h.Name == name {
+			return i
+		}
+	}
+
+	return 0
+}
+
+func visibleCommitColumns(header model1.Header) []int {
+	cols := make([]int, 0, len(header))
+	for i, h := range header {
+		if h.Hide {
+			continue
+		}
+		cols = append(cols, i)
+	}
+
+	return cols
+}
+
+func (c *Commits) columnDesiredWidth(header model1.Header, col int, name string) int {
+	width := render.VisibleWidth(header[col].Name)
+	for _, fields := range c.raw {
+		if col < len(fields) {
+			width = max(width, render.VisibleWidth(fields[col]))
+		}
+	}
+
+	return min(width, commitColumnCap(name))
+}
+
+func commitColumnCap(name string) int {
+	switch name {
+	case colGraph:
+		return 9
+	case colCommit:
+		return 12
+	case colAuthor:
+		return 12
+	case colDate:
+		return 16
+	case colRefs:
+		return 20
+	default:
+		return 16
+	}
+}
+
+func (c *Commits) subjectReserve() int {
+	labels := 0
+	for _, res := range c.page {
+		labels = max(labels, c.renderer.LabelWidth(res.Refs))
+	}
+	if labels == 0 {
+		return 0
+	}
+
+	return labels + 3
+}
+
+func tightenColumns(header model1.Header, plan commitColumnPlan, width, minimum int) int {
+	for _, name := range []string{colAuthor, colRefs} {
+		if width >= minimum {
+			break
+		}
+		idx, ok := header.IndexOf(name, true)
+		if !ok {
+			continue
+		}
+		floor := render.VisibleWidth(header[idx].Name)
+		for plan.widths[name] > floor && width < minimum {
+			plan.widths[name]--
+			width++
+		}
+	}
+
+	return width
+}
+
+func (c *Commits) plannedFields(row model1.Row, header model1.Header, plan commitColumnPlan) (model1.Fields, bool) {
+	raw, ok := c.raw[row.ID]
+	if !ok {
+		return nil, false
+	}
+	res, ok := c.byID[row.ID]
+	if !ok {
+		return nil, false
+	}
+	fields, ok := c.renderFields(&res, raw, len(header))
+	if !ok {
+		return nil, false
+	}
+
+	return clipPlannedFields(fields, header, plan, c.GetTable().EllipsisMark()), true
+}
+
+func (c *Commits) renderFields(res *render.CommitRes, raw model1.Fields, size int) (model1.Fields, bool) {
+	tmp := model1.NewRow(0)
+	if err := c.renderer.Render(*res, "", &tmp); err != nil {
+		return nil, false
+	}
+	fields := append(model1.Fields(nil), tmp.Fields...)
+	if len(fields) < size {
+		fields = append(fields, raw[len(fields):]...)
+	}
+
+	return fields, true
+}
+
+func clipPlannedFields(fields model1.Fields, header model1.Header, plan commitColumnPlan, marker string) model1.Fields {
+	for i, h := range header {
+		if h.Hide || i >= len(fields) {
+			continue
+		}
+		width := plan.widths[h.Name]
+		if h.Name == colSubject {
+			width = plan.subjectWidth
+		}
+		if width > 0 {
+			fields[i] = render.TruncateMarked(fields[i], width, marker)
+		}
+	}
+
+	return fields
 }

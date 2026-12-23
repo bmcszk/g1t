@@ -11,6 +11,7 @@
         "additionalProperties": false,
         "properties": {
           "sortColumn": { "type": "string" },
+          "dateFormat": { "type": "string", "enum": ["relative", "absolute"] },
           "columns": {
             "type": "array",
             "items": { "type": "string" }
